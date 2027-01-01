@@ -81,7 +81,8 @@ func newAdopter(t *testing.T, plugins string, files map[string]string) *adopter 
 			"npm_config_store_dir=" + filepath.Join(home, "store")},
 	}
 	put(t, a.dir, files)
-	gitIn(t, a.dir, env, "init", "-q", "-b", "main")
+	// newFolder has run git init, and a second one names no branch
+	gitIn(t, a.dir, env, "symbolic-ref", "HEAD", "refs/heads/main")
 	commitAll(t, a.dir, env)
 	return a
 }
@@ -129,6 +130,10 @@ func (a *adopter) adopt(t *testing.T, part string) string {
 	}
 	installed.name(t, a.env)
 	if strings.Contains(flat(said.stdout), "type gragas upgrade") {
+		// --apply prints no plan, and only the plan says why a tool is left out
+		// of the record
+		planned := run(t, a.dir, a.env, "upgrade")
+		t.Logf("upgrade ended %d\n%s%s", planned.code, planned.stdout, planned.stderr)
 		ends(t, "upgrade --apply", run(t, a.dir, a.env, "upgrade", "--apply"), 0, "done")
 	}
 	commitAll(t, a.dir, a.env)

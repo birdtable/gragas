@@ -1376,3 +1376,5 @@ changes:
     reason: "A lock of several rulebooks holds the source of each, from which one taken out of the pin is read: model.LockRulebook gains Source. Internal."
   - step: "3c32d020b8b2de0a4b2f50b3cd9194337134a2df07e3a94af25cb5ebcf753dc6"
     reason: "model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental."
+  - step: "bb9d78dc2f369b9064edc37ac1038a8de87d655ec3f62217b78ee5916854814c"
+    reason: "model.Copied gains Whole, which keeps every line unbroken at any width, for a command a person pastes. Internal."

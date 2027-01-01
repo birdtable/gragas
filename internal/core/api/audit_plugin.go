@@ -48,7 +48,8 @@ type AuditPlugins struct {
 	// folder is the project's folder below Root, "" where Root is it.
 	folder string
 	// released says the configs read are the release's own, by bare names:
-	// each is read as if it stood in the project's folder.
+	// each is read as if it stood in the project's folder, and the plugin is
+	// handed it by its bare name.
 	released bool
 	// readRoot is the repository's root, which the configs a plugin reads are
 	// named from, where Root, the folder its plugins are asked at, may lie
@@ -172,7 +173,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{folder: a.folder, sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.reading(), asked: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
+	read := pluginRead{released: a.released, folder: a.folder, sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.reading(), asked: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}

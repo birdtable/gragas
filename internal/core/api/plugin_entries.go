@@ -128,6 +128,8 @@ type pluginRead struct {
 	more []plugin.Config
 	// placed are the files gragas placed for the tool, paths of the root.
 	placed []string
+	// released is AuditPlugins.released.
+	released bool
 	// untracked is given the first file a step of the read named in full that
 	// git does not track.
 	untracked *error

@@ -12,6 +12,10 @@ jobs:
   try:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,4 +26,6 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sh gate/ci-prepare.sh
-      - run: sh gate/ci-real-plugins.sh
+      - run: sh gate/ci-real-plugins.sh "$PART"
+        env:
+          PART: ${{ matrix.part }}

@@ -59,7 +59,7 @@ func (l Look) Screen(screen model.Screen) (string, error) {
 				}
 			}))
 		case model.Copied:
-			b.WriteString(l.copied(x.Lines))
+			b.WriteString(l.copied(x.Lines, x.Whole))
 		case model.Note:
 			b.WriteString(l.draw(func(s *ui.Session) { s.Log("%s", s.Note(Strip(x.Text))) }))
 		case model.DryRunFooter:
@@ -75,12 +75,13 @@ func (l Look) Screen(screen model.Screen) (string, error) {
 }
 
 // copied is lines as Say writes them: none broken off a terminal, whatever
-// COLUMNS says, and on one broken only where it is wider than the terminal.
-func (l Look) copied(lines []string) string {
+// COLUMNS says, and on one broken only where it is wider than the terminal,
+// and not even there where whole is set.
+func (l Look) copied(lines []string, whole bool) string {
 	var b strings.Builder
 	for _, line := range lines {
 		line = Strip(line)
-		if l.Terminal > 0 {
+		if l.Terminal > 0 && !whole {
 			line = Look{Width: l.Terminal}.wrapSaid(line)
 		}
 		b.WriteString(line + "\n")

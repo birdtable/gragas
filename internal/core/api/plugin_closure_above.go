@@ -63,7 +63,8 @@ func shaped(m plugin.Tool, name, dir string) bool {
 // folder it lies under, the links of its dependencies, and aboveConfig where
 // the scratch folder has the project's shape.
 func (r pluginRead) configIn(m plugin.Tool, name, dir string, links depLinks, level model.Level) (at, under string, _ depLinks, above *aboveConfig) {
-	if r.tree == nil || r.writer == nil || !shaped(m, name, dir) {
+	// a release's config is a file gragas places: it goes by its own name
+	if r.tree == nil || r.writer == nil || r.released || !shaped(m, name, dir) {
 		return path.Base(name), links.under, links, nil
 	}
 	above = aboveFor(r.tree, r.root, m, level)

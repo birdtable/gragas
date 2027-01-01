@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ba2c5e66469925749dca992126f90c1069acaea7fad9091719b06eb3ff6989fe`
+Listing digest: `sha256:224a5e848584f33a6ca5335ebb752234c55f7d544698b8bbda0a388b575acfa5`
 
-Listing sum: `d48fb5c46c1d9b3a867ed98b49f1708cf4131b79d0c8297d21544c5b533aa055`
+Listing sum: `902d2ea09b5436caeb6c9d060af4fb1adc9080d894be4b94d8e331ecbb8f21a1`
 
 ## internal/port
 
@@ -417,7 +417,7 @@ Listing sum: `d48fb5c46c1d9b3a867ed98b49f1708cf4131b79d0c8297d21544c5b533aa055`
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
 - `ContributionProposals` (const) **internal**: `Contribution = "proposals"` - The three contribution modes of a governance.
 - `Contributions` (func) **internal**: `func() []Contribution` - Contributions is the closed set.
-- `Copied` (type) **internal**: `struct{Lines []string}` - Copied is lines a person copies, such as the ones to add to a file.
+- `Copied` (type) **internal**: `struct{Lines []string; Whole bool}` - Copied is lines a person copies, such as the ones to add to a file.
 - `CorrectCite` (const) **internal**: `Correction = "cite"` - CorrectCite cites a source the book holds (rule edit --cite).
 - `CorrectConfirm` (const) **internal**: `Correction = "confirm"` - CorrectConfirm moves an overdue review-by on (rule confirm).
 - `CorrectOwner` (const) **internal**: `Correction = "owner"` - CorrectOwner names the rule's owner (rule edit --rule-owner).
@@ -2935,3 +2935,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b15937e8dcd07b800be64975dd7e1bd833d85e8bae970021da66e563fab1bbe5` gragas switch pairs an old rule with a new one: model.SwitchRulebook gains Same, the pairs of --same, and model.Book gains Replaced, the rules a project's own rules replace. Internal.
 - step `a9603fe19e94058287088b455988bd455e159fd59665b1e096cae3659775a8e8` A lock of several rulebooks holds the source of each, from which one taken out of the pin is read: model.LockRulebook gains Source. Internal.
 - step `3c32d020b8b2de0a4b2f50b3cd9194337134a2df07e3a94af25cb5ebcf753dc6` model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental.
+- step `bb9d78dc2f369b9064edc37ac1038a8de87d655ec3f62217b78ee5916854814c` model.Copied gains Whole, which keeps every line unbroken at any width, for a command a person pastes. Internal.

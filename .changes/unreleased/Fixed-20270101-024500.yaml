@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  check prints each line that runs a tool with the rules only reported whole, on a terminal narrower than the line too, so that a pasted line runs as it is printed.
+time: 2027-01-01T02:45:00Z
