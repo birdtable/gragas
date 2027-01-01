@@ -95,9 +95,7 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 			row.spoil(t, &m)
 			out, err := tool.New(m.config).TryCommand(t.Context(), m.c)
 			if row.interpreter && noScripts() {
-				if err != nil || out.Code == exit.Done || !strings.Contains(string(out.Stderr), "was not started") || fileThere(m.mark) {
-					t.Errorf("a script where none is a program = %+v, %v, ran %v; want it not started", out, err, fileThere(m.mark))
-				}
+				scriptNotStarted(t, out, err, m.mark)
 				return
 			}
 			if row.want != nil {
@@ -132,6 +130,15 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 				t.Errorf("held to %q and %q", h.ReadWrite, h.ReadOnly)
 			}
 		})
+	}
+}
+
+// scriptNotStarted holds a run to a file the system could not start: no error of
+// gragas's, a code that is not done, the held child saying why, and no mark.
+func scriptNotStarted(t *testing.T, out model.Output, err error, mark string) {
+	t.Helper()
+	if err != nil || out.Code == exit.Done || !strings.Contains(string(out.Stderr), "was not started") || fileThere(mark) {
+		t.Errorf("a script where none is a program = %+v, %v, ran %v; want it not started", out, err, fileThere(mark))
 	}
 }
 
