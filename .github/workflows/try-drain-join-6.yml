@@ -1,0 +1,116 @@
+# A throwaway run of the joined head's static task, three tasks, on its branch. It is never landed.
+name: try-drain-join-6
+
+on:
+  push:
+    branches: [try-drain-join-6]
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 54d946078b519938b8fda827e099a7fc2b531dd4
+          path: .birdtable-ci
+          persist-credentials: false
+      - run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - if: ${{ !cancelled() }}
+        name: the packages of core
+        env:
+          DOMAIN: core
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on core
+        env:
+          DOMAIN: core
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+      - if: ${{ !cancelled() }}
+        name: the packages of internal
+        env:
+          DOMAIN: internal
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on internal
+        env:
+          DOMAIN: internal
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+      - if: ${{ !cancelled() }}
+        name: the packages of journeys
+        env:
+          DOMAIN: journeys
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on journeys
+        env:
+          DOMAIN: journeys
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ci-lists, run: .tools/bin/task ci-lists}
+          - {name: ci-os-calls, run: .tools/bin/task ci-os-calls}
+          - {name: ci-generated, run: .tools/bin/task ci-generated}
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: ${{ matrix.run }}
