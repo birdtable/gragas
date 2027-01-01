@@ -18,7 +18,7 @@ import (
 // plugin refuses hides nothing of another's. It says whether all of the
 // project's own lines for tool were looked at.
 func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
-	one := toPlace{tested: c.from.tested}
+	one := toPlace{tested: c.from.tested, unshipped: c.from.unshipped}
 	if slices.Contains(c.from.builds, tool) {
 		one.builds = []string{tool}
 	}

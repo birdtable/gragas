@@ -46,7 +46,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, unshipped: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -105,13 +105,32 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 	if m.Build != nil && !slices.ContainsFunc(m.Build.Inputs, ofKept) {
 		out.builds = append(out.builds, m.Tool)
 	}
+	return placeNamed(tree, from, m, ofKept, out)
+}
+
+// placeNamed adds to out each file m names in place, as the release ships it,
+// but for one ofKept says is not written.
+func placeNamed(tree port.Tree, from pinnedRelease, m plugin.Tool, ofKept func(string) bool, out *toPlace) error {
 	// a file a release ships is not cut, so none that only a private rulebook
 	// ships is placed where its texts are not
 	for _, name := range m.Place {
 		if ofKept(name) {
 			continue
 		}
-		data, err := listedFile(tree, from.held, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
+		at := path.Join(presetsDir, m.Tool, name)
+		// a release lists none where its preset holds nothing of the tool: the
+		// project's build writes the file, once it has what the release left
+		if listedDigest(from.held, at) == "" {
+			none, err := presetless(from.book(), m)
+			if err != nil {
+				return err
+			}
+			if none {
+				out.unshipped[m.Tool] = true
+				continue
+			}
+		}
+		data, err := listedFile(tree, from.held, at, "the file its plugin places for "+m.Tool+" cannot be placed")
 		if err != nil {
 			return err
 		}
