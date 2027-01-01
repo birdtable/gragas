@@ -14,6 +14,10 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
+// builtDepguard is the file the golangci-lint plugin itself builds in a
+// project; placedPreset names the stand-in's.
+const builtDepguard = ".gragas/presets/golangci-lint/.golangci.yml"
+
 // flagInStore is placedBook with one rule more: depguard bans flag everywhere
 // but the folders the project names for it.
 func flagInStore() map[string]string {
@@ -77,7 +81,7 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 			ends(t, "fetch --apply", run(t, at, env, "fetch", "--apply"), 0, "done")
 
 			want := "!${base-path}/" + path.Join(project, "internal/store") + "/**"
-			if config := read(t, at, placedPreset); !strings.Contains(config, want) {
+			if config := read(t, at, builtDepguard); !strings.Contains(config, want) {
 				t.Fatalf("the built file has no %s:\n%s", want, config)
 			}
 			flagged(t, linter, at, project, banned, named)
@@ -88,7 +92,7 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 			// count from the run's own
 			copied := testenv.TempDir(t)
 			put(t, copied, files)
-			put(t, copied, map[string]string{placedPreset: replaced(t, read(t, at, placedPreset), "gitroot", "wd", 1)})
+			put(t, copied, map[string]string{builtDepguard: replaced(t, read(t, at, builtDepguard), "gitroot", "wd", 1)})
 			flagged(t, linter, copied, project, banned, named)
 		})
 	}
@@ -100,7 +104,7 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 func flagged(t *testing.T, linter, at, project string, banned []string, named string) {
 	t.Helper()
 	vars := []string{"PATH=" + os.Getenv("PATH"), homeKey + "=" + testenv.TempDir(t), "GOTOOLCHAIN=local", "GOLANGCI_LINT_CACHE=" + testenv.TempDir(t)}
-	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", placedPreset,
+	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", builtDepguard,
 		"--max-issues-per-linter=0", "--max-same-issues=0", "--output.text.print-issued-lines=false", "./..."}})
 	if err != nil || code != 1 {
 		t.Fatalf("golangci-lint in %s ended %d, %v:\n%s", at, code, err, out)
