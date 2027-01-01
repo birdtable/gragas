@@ -30,14 +30,15 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 		return nil, err
 	}
 	t.unlisted = side.unlisted
-	want, err := t.expected(ctx, plugin.Target(target), side.presets)
+	rel := r.releaseReader(t, book)
+	want, err := rel.expected(ctx, plugin.Target(target), side.presets)
 	if err != nil || want.Uncompared != "" {
 		return nil, err
 	}
 	if _, err := r.preset(ctx); err != nil {
 		return nil, err
 	}
-	want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: dir, placed: placed}, want)
+	want, err = r.sidedWant(ctx, rel, side, book, configAt{target: plugin.Target(target), folder: dir, placed: placed}, want)
 	if err != nil || want.Uncompared == "" && len(want.Entries) == 0 {
 		return nil, err
 	}
@@ -45,6 +46,15 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 	given := r.given(book)
 	r.dropUnjudged(book, tool, target, &want, &got)
 	return checkedWords(given.book(book, dir), tool, target, heldSides{want, got, side}), nil
+}
+
+// releaseReader is t reading the release's files alone, by their bare names,
+// as check reads them: each as if it stood in the project's folder.
+func (r *projectRead) releaseReader(t toolReader, book model.Book) toolReader {
+	own := r.ask.Plugins
+	own.released = true
+	t.entries = own.entries(book.Identity.Tested, sourcesOf(r.ask.Readers.Rows))
+	return t
 }
 
 // sidedWant is want, the release's side of t's tool, as check holds the config

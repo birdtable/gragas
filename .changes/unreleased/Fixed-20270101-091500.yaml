@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`check` and `explain`, called in a project''s folder or below it, read the rule files of a tool that keeps each rule in a file, and a tool that loads code is given the packages of that folder.'
+time: 2027-01-01T09:15:00Z
