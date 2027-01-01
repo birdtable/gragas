@@ -11,7 +11,6 @@ cmd/gragas/linked_held_test.go	gragas-model-root	1	row added in gate/oscode-rows
 cmd/gragas/main_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 cmd/gragas/names_quoted_test.go	code-backslashes	1	found when hatch oscode was first run
 cmd/gragas/persisted_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
-cmd/gragas/query_several_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 cmd/gragas/read_step_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 cmd/gragas/release_again_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 cmd/gragas/release_let_go_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
