@@ -9,6 +9,7 @@ import (
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -20,33 +21,38 @@ func (c *placedCheck) countsRun(file string, tools []string) {
 		return
 	}
 	for _, tool := range tools {
-		runs, unread := c.baselineRun(tool)
+		got := c.baselineRun(tool)
 		switch {
-		case runs:
-		case unread != "":
-			msg := "whether CI runs gragas baseline --check for " + c.say(tool) + " was not checked: " + c.say(unread)
+		case got.Runs:
+		case got.Unread != "":
+			msg := "whether CI runs gragas baseline --check for " + c.say(tool) + " was not checked: " + c.say(got.Unread)
 			c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: audit.Unjudged(audit.KeyBaselines, msg).String(), Counted: c.counts.must})
 		default:
-			c.exitFinding(file, "the CI step of the record of "+c.say(tool),
-				file+" holds the old findings of "+c.say(tool)+", and no CI step runs gragas baseline --check for it so that its failing counts",
-				"after the step that runs "+c.say(tool)+", add the step: gragas baseline <its report> --tool "+c.say(tool)+" --check")
+			msg := file + " holds the old findings of " + c.say(tool) + ", and no CI step runs gragas baseline --check for it so that its failing counts"
+			line := "gragas baseline <its report> --tool " + c.say(tool) + " --check"
+			fix := "after the step that runs " + c.say(tool) + ", add the step: " + line
+			if got.Why != "" {
+				msg += ": " + c.say(got.Why)
+				fix = "run the line in a step with no condition, on a line of its own: " + line
+			}
+			c.exitFinding(file, "the CI step of the record of "+c.say(tool), msg, fix)
 		}
 	}
 }
 
 // baselineRun reads the CI files for the line of tool.
-func (c *placedCheck) baselineRun(tool string) (runs bool, unread string) {
+func (c *placedCheck) baselineRun(tool string) (out project.BaselineCI) {
 	places := c.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 {
-		return false, "this gragas holds no tier table that names the CI files"
+		return project.BaselineCI{Unread: "this gragas holds no tier table that names the CI files"}
 	}
 	repo, err := c.tree.FS(c.l.Root)
 	if err != nil {
-		return false, "the CI files cannot be read: " + err.Error()
+		return project.BaselineCI{Unread: "the CI files cannot be read: " + err.Error()}
 	}
 	files, unlisted := wiredFiles(repo, c.l.Folder, places)
 	if len(unlisted) > 0 {
-		unread = unlisted[0]
+		out.Unread = unlisted[0]
 	}
 	read := func(name string) ([]byte, error) {
 		text, err := readCapped(repo, name)
@@ -58,16 +64,16 @@ func (c *placedCheck) baselineRun(tool string) (runs bool, unread string) {
 		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, f):
 			continue
 		case err != nil:
-			unread = firstSaid(unread, f+": "+err.Error())
+			out.Unread = firstSaid(out.Unread, f+": "+err.Error())
 		case !isWorkflow(f):
-			unread = firstSaid(unread, f+" is no GitHub workflow, the one kind of CI file gragas reads for the line")
+			out.Unread = firstSaid(out.Unread, f+" is no GitHub workflow, the one kind of CI file gragas reads for the line")
 		default:
 			got := c.ask.Readers.Words.read.ReadCIBaseline(read, c.l.Folder, f, data, tool)
 			if got.Runs {
-				return true, ""
+				return got
 			}
-			unread = firstSaid(unread, got.Unread)
+			out.Unread, out.Why = firstSaid(out.Unread, got.Unread), firstSaid(out.Why, got.Why)
 		}
 	}
-	return false, unread
+	return out
 }

@@ -96,6 +96,11 @@ func ciRunning(line string) string {
 	return "on: pull_request\njobs:\n  ci:\n    runs-on: ubuntu-latest\n    steps:\n      - run: " + line + "\n"
 }
 
+// ciBlock is a workflow whose one step runs the lines.
+func ciBlock(lines ...string) string {
+	return strings.TrimSuffix(ciRunning("|"), "\n") + "\n          " + strings.Join(lines, "\n          ") + "\n"
+}
+
 // TestACountedToolHasItsReportHeldInCI: a record that counts a tool's old
 // findings is a finding where no CI step runs gragas baseline --check for it,
 // and a row where a call gragas does not read may run it.
@@ -107,6 +112,7 @@ func TestACountedToolHasItsReportHeldInCI(t *testing.T) {
 	for name, c := range map[string]struct {
 		workflow, script string
 		found, unsure    bool
+		says             string
 	}{
 		"no CI at all":               {found: true},
 		"the step":                   {workflow: ciRunning(check)},
@@ -121,6 +127,13 @@ func TestACountedToolHasItsReportHeldInCI(t *testing.T) {
 		"a script that names it":     {workflow: ciRunning("./lint.sh"), script: check + "\n", unsure: true},
 		"a script that does not":     {workflow: ciRunning("./lint.sh"), script: "lint\n", found: true},
 		"another workflow is called": {workflow: "on: pull_request\njobs:\n  ci:\n    uses: acme/ci/.github/workflows/go.yml@main\n", unsure: true},
+		"behind if":                  {workflow: ciRunning("if " + check + "; then echo ok; fi"), found: true, says: "at the start of a line"},
+		"turned round with !":        {workflow: ciRunning("'! " + check + "'"), found: true, says: "at the start of a line"},
+		"behind a condition":         {workflow: ciRunning("test -f lint.json && " + check), found: true, says: "at the start of a line"},
+		"after set +e":               {workflow: ciBlock("set +e", check, "echo done"), found: true, says: "no set -e"},
+		"a step with a condition":    {workflow: strings.Replace(ciRunning(check), "- run:", "- if: false\n        run:", 1), found: true, says: "its step has"},
+		"filled in by the CI":        {workflow: ciRunning("gragas baseline ${{ runner.temp }}/lint.json --check"), unsure: true},
+		"in a subshell":              {workflow: ciRunning("(cd web && " + check + ")"), unsure: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -138,6 +151,9 @@ func TestACountedToolHasItsReportHeldInCI(t *testing.T) {
 			if (at >= 0) != c.found {
 				t.Errorf("a finding: %v, want %v: %+v rows %+v", at >= 0, c.found, got.Findings, got.NotChecked)
 			} else if at >= 0 {
+				if msg := got.Findings[at].Msg; !strings.Contains(msg, c.says) {
+					t.Errorf("the finding says %q, want %q in it", msg, c.says)
+				}
 				if f := got.Findings[at]; f.Advisory || f.Rule != "go.ratchets.4" || !f.New {
 					t.Errorf("the finding %+v: want it failing, of the rule", f)
 				}
