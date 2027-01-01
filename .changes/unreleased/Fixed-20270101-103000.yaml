@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An ESLint plugin that reads other files of the project checks the ESLint rules. A plugin takes the place of gragas''s own reading of ESLint only where it names the same config files, in the same order.'
+time: 2027-01-01T10:30:00.000000000Z
