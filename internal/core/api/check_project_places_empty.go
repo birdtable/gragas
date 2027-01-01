@@ -17,8 +17,8 @@ import (
 // emptyPlaces is a row for each place the pin names that takes in no file of
 // tracked while files are there that a rule that fills from it is about. For a
 // must rule in force the row ends the run; for any other rule it is a line. A
-// place that exempts takes in nothing at no cost, and a place of words names no
-// file.
+// place that exempts takes in nothing at no cost, unless a pattern of it holds a
+// sign gragas does not read: see exempting. A place of words names no file.
 func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, folder string, tracked []string, by waitingLook) []model.NotChecked {
 	named, err := newPlaceFill(book, pinned)
 	if err != nil || len(pinned) == 0 || !by.known {
@@ -30,7 +30,11 @@ func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, fol
 	}
 	found := emptyFound{at: map[string]*emptyPlace{}}
 	for _, r := range book.Rules {
-		if !slices.Contains(ids, r.ID) || len(r.Files) == 0 {
+		if !slices.Contains(ids, r.ID) {
+			continue
+		}
+		found.exempting(book, r, named.places, by)
+		if len(r.Files) == 0 {
 			continue
 		}
 		for _, label := range byGroup(allWaits(book, r.ID, none.places), named.places) {
@@ -46,6 +50,37 @@ func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, fol
 		}
 	}
 	return found.rows()
+}
+
+// exempting adds each place that lets the rule r through by a pattern gragas
+// does not read: a tool may read it and let files through, which nothing here
+// can see, whatever the merge base had.
+func (f *emptyFound) exempting(book model.Book, r model.Rule, named map[string]link.Place, by waitingLook) {
+	for _, label := range filledBy(r) {
+		set, _, _ := strings.Cut(label, ".")
+		place, values := declaredPlace(book, set), heldBy(set, named[set])[label]
+		if named[set].Exempts && place.Shape != "words" && unreadSign(place, values) != "" {
+			f.add(label, place, values, r, about(by.look().paths, r.Files))
+		}
+	}
+}
+
+// filledBy are the places, and groups of a set, that the bindings of r fill from.
+func filledBy(r model.Rule) []string {
+	var out []string
+	for _, b := range r.Bindings {
+		lines, ok := b.Fills.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, v := range lines {
+			if text, ok := v.(string); ok {
+				out = append(out, strings.TrimPrefix(link.PlaceNamed(text), "!"))
+			}
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // emptyPlace is a named place that takes in no file: rule is the one its line
@@ -70,7 +105,7 @@ func (f *emptyFound) add(label string, place model.Place, values []string, r mod
 		at = &emptyPlace{place: place, values: values}
 		f.at[label], f.labels = at, append(f.labels, label)
 	}
-	held := r.Status == model.Active && r.Strength == model.Must
+	held := match > 0 && r.Status == model.Active && r.Strength == model.Must
 	if held {
 		at.must = append(at.must, string(r.ID))
 	}
@@ -84,18 +119,27 @@ func (f *emptyFound) rows() []model.NotChecked {
 	var out []model.NotChecked
 	for _, label := range f.labels {
 		p := f.at[label]
-		said := "files that match what " + string(p.rule) + " is about (" + strings.Join(p.files, ", ") + "): " + strconv.Itoa(p.match)
-		if len(p.must) == 0 {
-			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and " + said + unreadSign(p.place, p.values)})
+		name, values := model.Shown(label), shown(p.values)
+		sign := unreadSign(p.place, p.values)
+		if p.place.Exempts && len(p.must) == 0 {
+			out = append(out, model.NotChecked{Msg: "what " + name + " lets through could not be matched" + sign})
 			continue
 		}
-		sign, how := unreadSign(p.place, p.values), " takes in no tracked file"
+		said := "files that match what " + string(p.rule) + " is about (" + strings.Join(p.files, ", ") + "): " + strconv.Itoa(p.match)
+		if len(p.must) == 0 {
+			out = append(out, model.NotChecked{Msg: name + " takes in 0 files, and " + said + sign})
+			continue
+		}
+		how, mend := " takes in no tracked file", "mend the pattern, take "+name+" out of the pin's places until the file is there, "
 		if sign != "" {
 			how = " could not be matched"
 		}
+		if p.place.Exempts {
+			mend = "mend the pattern, take " + name + " out of the pin's places, "
+		}
 		out = append(out, model.NotChecked{Contract: true, Counted: true, Cause: model.CauseEmptyPlace,
-			Msg: strings.Join(p.must, ", ") + " not checked in full: the place " + label + " (" + strings.Join(p.values, ", ") + ")" + how + ", and " + said +
-				"; mend the pattern, take " + label + " out of the pin's places until the file is there, or skip the rule with a reason in the pin" + sign})
+			Msg: strings.Join(p.must, ", ") + " not checked in full: the place " + name + " (" + values + ")" + how + ", and " + said +
+				"; " + mend + "or skip the rule with a reason in the pin" + sign})
 	}
 	return out
 }

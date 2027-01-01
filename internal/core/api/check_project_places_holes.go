@@ -7,6 +7,7 @@ package coreapi
 import (
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -73,8 +74,17 @@ func unreadSign(d model.Place, patterns []string) string {
 			rest = unholed(p, "x")
 		}
 		if at := strings.IndexAny(rest, `[]{}\`); at >= 0 {
-			return "; gragas does not read the sign " + rest[at:at+1] + " of " + p + " here: write a * for the part that holds it, or one pattern for each name"
+			return "; gragas does not read the sign " + rest[at:at+1] + " of " + shown([]string{p}) + " here: write a * for the part that holds it, or one pattern for each name"
 		}
 	}
 	return ""
+}
+
+// shown is the patterns of a pin as a row says them.
+func shown(patterns []string) string {
+	out := make([]string, len(patterns))
+	for i, p := range patterns {
+		out[i] = model.Shown(audit.Unlogged(p))
+	}
+	return strings.Join(out, ", ")
 }

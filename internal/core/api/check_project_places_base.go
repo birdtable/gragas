@@ -86,7 +86,11 @@ func ahead(d model.Place, label string, before, after, files []string) (out []mo
 	}
 	for _, p := range after {
 		if !slices.Contains(before, p) && !slices.ContainsFunc(files, func(f string) bool { return takes(readAs(d, []string{p}), f) }) {
-			out = append(out, model.NotChecked{Msg: "what " + label + " lets through by " + model.Shown(audit.Unlogged(p)) + " was not checked: it takes in no tracked file yet"})
+			why := "it takes in no tracked file yet"
+			if sign := unreadSign(d, []string{p}); sign != "" {
+				why = "it could not be matched" + sign
+			}
+			out = append(out, model.NotChecked{Msg: "what " + label + " lets through by " + shown([]string{p}) + " was not checked: " + why})
 		}
 	}
 	return out

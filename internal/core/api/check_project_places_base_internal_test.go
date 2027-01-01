@@ -114,6 +114,9 @@ func TestAnExemptingPatternThatTakesInNothingIsSaid(t *testing.T) {
 	if got := ahead(d, "generated", nil, []string{"later/**"}, files); len(got) != 1 {
 		t.Errorf("a new pattern that takes in nothing: %+v", got)
 	}
+	if got := ahead(d, "generated", nil, []string{"{gen,later}/**"}, files); len(got) != 1 || strings.Contains(got[0].Msg, "no tracked file") || !strings.Contains(got[0].Msg, "does not read the sign {") {
+		t.Errorf("a pattern with a sign that is not read: %+v", got)
+	}
 }
 
 // TestAPinWhosePlacesTheReleaseRefusesIsOneFinding. Risk: a made-up id in the
