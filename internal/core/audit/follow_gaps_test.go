@@ -549,7 +549,7 @@ func TestAFolderThatIsNotKnownPairsNoRuns(t *testing.T) {
 		t.Errorf("go -C: found %q", red)
 	}
 	both := "#!/bin/sh\nset -e\ngo -C web test -count=1 -run X ./p\ncd web\n" + all + "\n"
-	if red, open := judged(map[string]string{"hooks/pre-push": both}); len(red)+len(open) > 1 {
+	if red, open := judged(map[string]string{"hooks/pre-push": both}); len(red)+len(open) != 0 {
 		t.Errorf("go -C beside cd: found %q, not judged %q", red, open)
 	}
 	if found, rows := ownScriptsSaid(map[string]string{
@@ -601,5 +601,71 @@ func TestBunRunsAScriptOnlyWhereOneIsGiven(t *testing.T) {
 	t.Parallel()
 	if got := followed("bun build src/index.ts\nbun test a.test.ts", nil, nil); len(got.Lost) != 0 {
 		t.Errorf("lost %q", lost(got))
+	}
+}
+
+func TestTheFolderOfAGoCommandIsReadInEverySpelling(t *testing.T) {
+	t.Parallel()
+	const some = "go test -count=1 -run X ./p\n"
+	for _, hook := range []string{
+		some + "go test -C web -count=1 ./...",
+		some + "go test -C=web -count=1 ./...",
+		some + "go --C=web test -count=1 ./...",
+		some + "gotestsum -- -C web -count=1 ./...",
+	} {
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		if !slices.Equal(red, []string{audit.KeySelected}) {
+			t.Errorf("%q: found %q", hook, red)
+		}
+	}
+	red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\ngo -C=web test ./...\n"})
+	if !slices.Equal(red, []string{audit.KeyCached}) {
+		t.Errorf("go -C=web: found %q", red)
+	}
+	for _, line := range []string{"go test -C web ./...", "go -C=web test ./..."} {
+		found, rows := ownScriptsSaid(map[string]string{"tools/leak.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck tools/leak.sh\n" + line + "\n"})
+		if len(found) != 0 || len(rows) != 1 {
+			t.Errorf("%q: found %+v, rows %+v", line, found, rows)
+		}
+	}
+}
+
+func TestGoingBackAndStayingAreReadAsTheyAre(t *testing.T) {
+	t.Parallel()
+	const some, all = "go test -count=1 -run X ./p", "go test -count=1 ./..."
+	red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/bash\nset -e\npushd web\n" + some + "\npopd\n" + all + "\n"})
+	if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
+		t.Errorf("popd: found %q, not judged %q", red, open)
+	}
+	for _, move := range []string{"cd \".\"\n" + all, "go -C ./ test -count=1 ./..."} {
+		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\n" + move + "\n"})
+		if len(red) != 0 || len(open) != 0 {
+			t.Errorf("%q: found %q, not judged %q", move, red, open)
+		}
+	}
+}
+
+func TestWordsReadForEachValueAreInTheBound(t *testing.T) {
+	t.Parallel()
+	run := "go test" + strings.Repeat(" a", 2000) + "\n"
+	values := "if x; then\n" + names("export GOFLAGS=-a%d\n", 400) + "fi\n"
+	if followed(strings.Repeat(run, 100), nil, nil).Over {
+		t.Error("runs with no value to ask are past the bound")
+	}
+	if got := followed(values+strings.Repeat(run, 100), nil, nil); !got.Over {
+		t.Errorf("within the bound with %d steps", len(got.Steps))
+	}
+}
+
+func TestATasksFolderHoldsItsIncludesFolder(t *testing.T) {
+	t.Parallel()
+	const task = "version: '3'\ntasks:\n  t:\n    dir: sub\n    cmds:\n      - go test ./...\n"
+	got := followGates("task a:t\ntask b:t", fstest.MapFS{
+		"Taskfile.yml": {Data: []byte("version: '3'\nincludes:\n  a: {taskfile: ./A.yml, dir: ./a}\n  b: {taskfile: ./B.yml, dir: ./b}\n")},
+		"A.yml":        {Data: []byte(task)},
+		"B.yml":        {Data: []byte(task)},
+	}, nil)
+	if len(got.Steps) != 2 || got.Steps[0].Away == got.Steps[1].Away {
+		t.Errorf("steps %q, lost %q", said(got), lost(got))
 	}
 }

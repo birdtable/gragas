@@ -130,7 +130,8 @@ func unknownFolder(away string) string {
 
 // knownFolder says where a step runs is known.
 func knownFolder(away string) bool {
-	return !strings.HasPrefix(away, notKnown) && !strings.Contains(away, unknownWord)
+	return !strings.HasPrefix(away, notKnown) && !strings.Contains(away, unknownWord) &&
+		strings.Count(away, "{{") == strings.Count(away, "{{.ROOT_DIR}}")
 }
 
 // tidy is a folder's path without the "./" before it and the "/" after it.
@@ -144,6 +145,9 @@ func tidy(dir string) string {
 // moved is the folder after a move to dir from away: known for one plain path
 // from the root.
 func moved(away, dir string) string {
+	if dir != "" && (tidy(dir) == "" || tidy(dir) == ".") {
+		return away
+	}
 	plain := dir != "" && !strings.ContainsAny(dir, "$`") && !strings.Contains(dir, "..") &&
 		!strings.HasPrefix(dir, "/") && !strings.HasPrefix(dir, "~") && !strings.HasPrefix(dir, "-") && !strings.Contains(dir, unknownWord)
 	dir = tidy(dir)
@@ -459,6 +463,10 @@ func (f *follower) substituted(node syntax.Node, s shellState) {
 
 // changeDir notes where the steps after a cd run.
 func (s *shellState) changeDir(c *syntax.CallExpr, words []string) {
+	if words[0] == "popd" {
+		s.away = unknownFolder("after `popd`")
+		return
+	}
 	to := ""
 	if len(words) == 2 {
 		to = printed(c.Args[len(c.Args)-1])
@@ -493,7 +501,7 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 		// set runs nothing: what it changes is kept
 		s.set(words[1:])
 		return
-	case "cd", "pushd":
+	case "cd", "pushd", "popd":
 		s.changeDir(c, words)
 	case ".", "source":
 		f.sourced(words[1:], s, counts)
@@ -559,15 +567,28 @@ func (f *follower) step(words []string, s shellState) {
 	step := f.at
 	step.Words, step.Vars, step.May, step.Counts, step.Away = words, s.vars, s.may, s.counts, s.away
 	// a step holds its variables, and the rules read them for each run
-	f.spend(1 + len(step.Vars) + len(step.May))
+	// and read its words again for each value a variable they ask may have
+	if !f.spend(1 + len(step.Vars) + len(step.May) + len(words)*asked(step.May)) {
+		return
+	}
 	step.Chain = slices.Clone(f.at.Chain)
-	if len(words) > 2 && path.Base(words[0]) == "go" && words[1] == "-C" && tidy(words[2]) != "." {
-		step.Away = moved(step.Away, words[2])
+	if dir := goDir(words); dir != "" {
+		step.Away = moved(step.Away, dir)
 	}
 	f.out.Steps = append(f.out.Steps, step)
 	if hidesFlags(step) {
 		f.lose("a test run's flags hold a variable, which may leave tests out or write files")
 	}
+}
+
+// asked counts the values of the variables a run's rules ask.
+func asked(may []string) (n int) {
+	for _, a := range may {
+		if name, _, _ := strings.Cut(a, "="); slices.Contains([]string{"GOFLAGS", "TURBO_FORCE", "NX_SKIP_NX_CACHE"}, name) {
+			n++
+		}
+	}
+	return n
 }
 
 // set reads the options of set that say what a failure does.

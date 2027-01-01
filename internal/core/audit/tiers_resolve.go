@@ -79,7 +79,7 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 		flatten, excludes, aliases := includeShape(v)
 		away := sc.away
 		if m, ok := v.(*ordered.Map); ok {
-			away = cmp.Or(folderOf(m.Str("dir")), away)
+			away = below(away, m.Str("dir"))
 		}
 		child := &scope{away: away, doc: doc, data: data, file: name, parent: strings.TrimSuffix(prefix, ":"), flatten: flatten, excludes: excludes}
 		t.scopes[prefix+ns] = child
@@ -315,7 +315,7 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 	// the tasks it calls (each of those has its own). go-task joins the root's set: to every task and
 	// drops the set: of an included file when it merges it in.
 	pipefail := setsPipefail(t.scopes[""].doc) || setsPipefail(task)
-	away := cmp.Or(folderOf(task.Str("dir")), sc.away)
+	away := below(sc.away, task.Str("dir"))
 	for i, v := range task.List("cmds") {
 		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail, lists: listed(task), away: away}, seen)...)
 	}
@@ -339,6 +339,16 @@ type cmdCtx struct {
 	lists map[string]bool
 	// away says the task's commands run in a folder that is not the root.
 	away string
+}
+
+// below is the folder a dir: gives under the folder outer, which it holds in its
+// words: two of the same name below two includes are two folders.
+func below(outer, dir string) string {
+	inner := folderOf(dir)
+	if inner == "" || outer == "" {
+		return cmp.Or(inner, outer)
+	}
+	return inner + ", " + outer
 }
 
 // folderOf is how a dir: takes a command from the root, "" where it does not.
