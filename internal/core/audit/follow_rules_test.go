@@ -129,11 +129,12 @@ func TestWhatTheTestRulesDoNotSeeIsNotJudged(t *testing.T) {
 	t.Parallel()
 	all := []string{"gragas cached-tests", "gragas selected-tests", "gragas golden-written"}
 	for name, files := range map[string]map[string]string{
-		"no gate":           {"a.go": "package a\n"},
-		"no test run":       {"hooks/pre-push": "#!/bin/sh\ngolangci-lint run\n"},
-		"a file not there":  {"hooks/pre-push": "#!/bin/sh\n./missing-tool\n"},
-		"compiled, not run": {"hooks/pre-push": "#!/bin/sh\ngo test -c ./p\n"},
-		"reusable workflow": {".github/workflows/ci.yml": "jobs:\n  t:\n    uses: o/r/.github/workflows/x.yml@v1\n"},
+		"no gate":                       {"a.go": "package a\n"},
+		"no test run":                   {"hooks/pre-push": "#!/bin/sh\ngolangci-lint run\n"},
+		"a file not there":              {"hooks/pre-push": "#!/bin/sh\n./missing-tool\n"},
+		"compiled, not run":             {"hooks/pre-push": "#!/bin/sh\ngo test -c ./p\n"},
+		"a run and a step not followed": {"hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\n./missing-tool\n"},
+		"reusable workflow":             {".github/workflows/ci.yml": "jobs:\n  t:\n    uses: o/r/.github/workflows/x.yml@v1\n"},
 	} {
 		if red, open := judged(files); len(red) != 0 || !slices.Equal(open, all) {
 			t.Errorf("%s: found %q, not judged %q", name, red, open)
