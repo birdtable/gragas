@@ -144,7 +144,11 @@ func (c *placedCheck) raised(file, tool string, was, now []model.BaselineRow) {
 		f := gateFinding(model.GateToolConfig, "record "+c.say(g.Rule), file, 0,
 			file+" counts "+strconv.Itoa(g.Now)+" of "+c.say(g.Rule)+" in "+c.say(g.Path)+", where the merge base counted "+before,
 			"put the count back in "+file+": a count only goes down")
-		f = ruleFinding(c.counts.rule, f)
+		// a finding of a rule on trial is only listed, and a grown count fails
+		// with no rule at all: such a rule is not put on it
+		if !c.counts.trial {
+			f = ruleFinding(c.counts.rule, f)
+		}
 		f.New = true
 		c.out.Findings = append(c.out.Findings, f)
 	}
