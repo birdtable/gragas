@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -88,6 +89,24 @@ func byKey(entries []plugin.Entry) map[string][]plugin.Entry {
 	return out
 }
 
+// sameExcepts says whether both sides hold the same exceptions, by what each
+// says. A plugin judges each exception by itself, so their order says nothing.
+func sameExcepts(want, got []plugin.Except) bool {
+	texts := func(list []plugin.Except) []string {
+		out := make([]string, 0, len(list))
+		for _, x := range list {
+			b, err := canon.Encode(x.ToCanon(), canon.Canonical)
+			if err != nil {
+				b = []byte(err.Error())
+			}
+			out = append(out, string(b))
+		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(texts(want), texts(got))
+}
+
 // heldWord is the word for the entries of one key. An entry that is off, or
 // not there, is below every entry that is on.
 func heldWord(want, got []plugin.Entry) (HeldWord, string) {
@@ -129,7 +148,7 @@ func heldWord(want, got []plugin.Entry) (HeldWord, string) {
 		return HeldDiffers, "the value differs from the release's"
 	case stable(plain(w.Options)) != stable(plain(g.Options)):
 		return HeldDiffers, "the options differ from the release's"
-	case stable(w.Except) != stable(g.Except):
+	case !sameExcepts(w.Except, g.Except):
 		return HeldDiffers, "the entry's exceptions differ from the release's"
 	case rank == tighter:
 		return HeldTighter, ""
