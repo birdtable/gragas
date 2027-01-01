@@ -39,10 +39,14 @@ type aboveConfig struct {
 	tool     string   // the tool, whose folder in .gragas/presets holds its built files
 	exts     []string // the extensions of the manifest's config names, in lower case
 	isolated bool     // the run is at the isolated level
+	// in is the project's folder, "" where the root is it: its built files and
+	// its lock are the ones a read is given.
+	in string
 	// resolveFrom is the manifest's folder of installed packages, "" where it
 	// has none.
 	resolveFrom string
-	// locked is the digest the lock holds for each placed file, by its path.
+	// locked is the digest the lock holds for each placed file, by its path
+	// in the project.
 	locked func() (map[string]string, error)
 }
 
@@ -62,7 +66,9 @@ func (r pluginRead) configIn(m plugin.Tool, name, dir string, links depLinks, le
 	if r.tree == nil || r.writer == nil || !shaped(m, name, dir) {
 		return path.Base(name), links.under, links, nil
 	}
-	return path.Join(dir, path.Base(name)), "", links.fromTop(r.root), aboveFor(r.tree, r.root, m, level)
+	above = aboveFor(r.tree, r.root, m, level)
+	above.in = r.folder
+	return path.Join(dir, path.Base(name)), "", links.fromTop(r.root), above
 }
 
 // aboveFor is the aboveConfig of a read of m's config at level.
@@ -80,22 +86,31 @@ func aboveFor(tree port.Tree, root model.Root, m plugin.Tool, level model.Level)
 	if m.ResolveFrom != nil {
 		resolveFrom = *m.ResolveFrom
 	}
-	return &aboveConfig{tool: m.Tool, exts: exts, isolated: level == model.Isolated, resolveFrom: resolveFrom, locked: func() (map[string]string, error) {
-		return lockedPlaces(tree, root)
-	}}
+	a := &aboveConfig{tool: m.Tool, exts: exts, isolated: level == model.Isolated, resolveFrom: resolveFrom}
+	a.locked = func() (map[string]string, error) { return lockedPlaces(tree, root, a.in) }
+	return a
+}
+
+// inProject is p as a path of the project's folder, "" where it does not lie
+// in it: a folder of gragas outside holds none of the project's built files.
+func (a aboveConfig) inProject(p string) string {
+	if rel, below := under(a.in, p); below {
+		return rel
+	}
+	return ""
 }
 
 // lockedPlaces is the digest the project's lock holds for each placed file,
 // none where the project has no lock.
-func lockedPlaces(tree port.Tree, root model.Root) (map[string]string, error) {
-	data, err := tree.ReadWithin(root, project.LockPath, plugin.MaxFiles, port.AnyName)
+func lockedPlaces(tree port.Tree, root model.Root, in string) (map[string]string, error) {
+	data, err := tree.ReadWithin(root, path.Join(in, project.LockPath), plugin.MaxFiles, port.AnyName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the lock could not be read: %w", err)
 	}
-	lock, err := project.ReadLockRecord(project.LockPath, data)
+	lock, err := project.ReadLockRecord(path.Join(in, project.LockPath), data)
 	if err != nil {
 		return nil, lockRefused(tree, root, fmt.Errorf("the lock could not be read: %w", err))
 	}
@@ -188,7 +203,7 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 func (c closing) whyUntracked(p string, entries []model.Entry) (string, error) {
 	// a config at the project's root has no above, and a built file of this
 	// project is the project's to add
-	if c.above != nil && project.PlacedTool(p) == "" {
+	if c.above != nil && project.PlacedTool(c.above.inProject(p)) == "" {
 		if why := c.above.folder(p); why != "" {
 			return why, nil
 		}
@@ -218,7 +233,7 @@ func (a aboveConfig) level(p string) string {
 // allowed is why p is not a path this read gives from outside the config's
 // folder, "" where it is one.
 func (a aboveConfig) allowed(p string) (string, error) {
-	switch built := project.PlacedTool(p); built {
+	switch built := project.PlacedTool(a.inProject(p)); built {
 	case "":
 		return a.kind(p), nil
 	case a.tool:
@@ -255,14 +270,14 @@ func (c closing) bytesOfAbove(p string) ([]byte, string, error) {
 		return nil, linkedWhy, nil
 	case err != nil:
 		return nil, "it could not be read: " + err.Error(), nil
-	case project.PlacedTool(p) == "":
+	case project.PlacedTool(c.above.inProject(p)) == "":
 		return data, "", nil
 	}
 	locked, err := c.above.locked()
 	if err != nil {
 		return nil, "", err
 	}
-	want, ok := locked[p]
+	want, ok := locked[c.above.inProject(p)]
 	switch {
 	case !ok:
 		return nil, "it is not in the lock, so it is no file gragas built", nil

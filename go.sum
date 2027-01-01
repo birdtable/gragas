@@ -28,8 +28,8 @@ github.com/aymanbagabas/go-udiff v0.4.1 h1:OEIrQ8maEeDBXQDoGCbbTTXYJMYRCRO1fnodZ
 github.com/aymanbagabas/go-udiff v0.4.1/go.mod h1:0L9PGwj20lrtmEMeyw4WKJ/TMyDtvAoK9bf2u/mNo3w=
 github.com/birdtable/go-console v0.30.0 h1:ftB9UfaBN0U/BSLbzZWrB9OzBgGgNqwEJgBe4+6dHug=
 github.com/birdtable/go-console v0.30.0/go.mod h1:5AFJ0jeQgbYsBziF7TD7nNPs2j34DuBVaLZCRhCb4yI=
-github.com/birdtable/go-files v0.42.0 h1:HpMfJBp1esY6VuOlzXpAiacg3uJuuXk8DL+V+wyZsfQ=
-github.com/birdtable/go-files v0.42.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
+github.com/birdtable/go-files v0.45.0 h1:E1WtdZFHQ+LZYmWGmstmRTmTWO+961WOd07CdS6ELCk=
+github.com/birdtable/go-files v0.45.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-gitrun v0.14.0 h1:C046ycr3f81hsl74HIU129ccfJnJe4mWX8z2UdSs4qk=
 github.com/birdtable/go-gitrun v0.14.0/go.mod h1:h1QQYidTcJb/oNXGcA5AAFff/h6ap09AuJ7hgPTOTnY=
 github.com/birdtable/go-proc v0.57.0 h1:yhED//JWYnU3lHVILcL7favkH2QaR/1wJUUCXVep7uE=
@@ -46,8 +46,8 @@ github.com/birdtable/go-testkit v0.21.0 h1:dLgYBE3mBjguyoBtP7GOTL7lUxH6iFsOIemb+
 github.com/birdtable/go-testkit v0.21.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
 github.com/birdtable/go-testkit/contain v0.1.5 h1:mKUC4Taz8YmPO8bvOfxGrtZjGtcmQ9LzLonAjtVKn8c=
 github.com/birdtable/go-testkit/contain v0.1.5/go.mod h1:/oJD4Y8CSpRY1tJ16E81WYwI8VIXf55l8Ej1pQVGxmI=
-github.com/birdtable/hatch v0.35.0 h1:vJlxzwkAHnTQXsi4H7xLBL8p3pR10KtO0phGGAsnK/k=
-github.com/birdtable/hatch v0.35.0/go.mod h1:IWgvxRKH2uuPI5mj8JayOVCgzCSpEsgZY4WfLWD+W9M=
+github.com/birdtable/hatch v0.37.0 h1:0svj7V4ozYc6sQy/+HZgl4HaqWM8hIYRQmD9DBZpfmQ=
+github.com/birdtable/hatch v0.37.0/go.mod h1:IWgvxRKH2uuPI5mj8JayOVCgzCSpEsgZY4WfLWD+W9M=
 github.com/bmatcuk/doublestar/v4 v4.10.7 h1:zcFCzVP2tosKRCXLXISX2dQ9YWXAvB3u7bhc1CDLc64=
 github.com/bmatcuk/doublestar/v4 v4.10.7/go.mod h1:xBQ8jztBU6kakFMg+8WGxn0c6z1fTSPVIjEY1Wr7jzc=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80 h1:O7c0CDkfGaIa7eNktOIBoPpuaq0zazOqB3iTghXIySw=

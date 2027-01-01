@@ -84,8 +84,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		keeps = keeps || f.Own != ""
 	}
 	if !keeps {
-		c.sayNoConfig(tool, all)
-		return all, nil
+		return all, c.sayNothingOwn(ctx, tool, built.files, all)
 	}
 	compared, err := c.compare(ctx, tool, built.files, configs)
 	return all && compared, err

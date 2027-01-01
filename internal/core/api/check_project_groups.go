@@ -127,7 +127,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		of[i] = readSource(ctx, configsOf{tree, l, in, units, sc}, in.Sources[i])
 	})
 	for i, src := range in.Sources {
-		rows = append(rows, of[i].rows...)
+		rows = append(append(rows, of[i].rows...), of[i].unrun...)
 		if len(of[i].rows) > 0 {
 			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
 		}
@@ -161,6 +161,8 @@ type sourceRead struct {
 	rows   []model.NotChecked
 	groups []configGroup
 	got    []audit.Result
+	// unrun are the rows of the configs that no command runs.
+	unrun []model.NotChecked
 }
 
 // at is group i as a row says it, nil where it is the source's one group.
@@ -204,7 +206,9 @@ func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead 
 	}
 	if len(configs) > 0 {
 		of.sc.by.judgeLeft(src.Tool, configs, bindings, of.in.Tracked, out.got)
+		out.unrun = of.sc.by.unrun(of.tree, of.l, src.Tool, configs, of.units, of.in.Tracked)
 	}
+	out.unrun = append(out.unrun, of.sc.by.modulesUnrun(of.tree, of.l, src, of.units, of.sc.inUnit, of.in.Tracked)...)
 	return out
 }
 

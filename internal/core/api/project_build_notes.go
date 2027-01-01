@@ -57,6 +57,12 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	if o.ways == nil {
 		noteLines(lines, to)
 		to.asked = append(to.asked, lines...)
+		if m.Wiring != nil && m.Wiring.RunLineConfig != nil {
+			if to.gives == nil {
+				to.gives = map[string]plugin.Tool{}
+			}
+			to.gives[m.Tool] = m
+		}
 	}
 	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
 	o.ways.take(m.Tool, lines...)

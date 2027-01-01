@@ -91,7 +91,7 @@ jobs:
       test-timeout: 20m
       # The unit jobs on Linux are cut by the time each package's tests took, not by their count, so they end close together.
       # gate/ci-prepare.sh gives the times of gate/test-times.json where no cache holds newer ones.
-      split: '{"linux": {"by": "time", "parts": 15}}'
+      split: '{"linux": {"by": "time", "parts": 18}}'
       prepare: gate/ci-prepare.sh
       # The release binaries of tools.lock (task) in .tools/bin, from the nightly's cache; gate/ci-prepare.sh builds task only where it is not there.
       tools-bin: .tools/bin

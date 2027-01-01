@@ -25,6 +25,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// read of it from here on is read as it was walked
 	p, refused := heldUncontained(p, l, got)
 	ask.Plugins = ask.Plugins.following(atRelease(p.Tree, l.Rulebook, got))
+	ask.Plugins.readRoot = l.Root
+	if l.Folder != "." {
+		ask.Plugins.folder = l.Folder
+	}
 	engineRow, ships, err := mayRun(ctx, p, l, ask, rep.Book, got)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -98,7 +102,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: underFormer(liveRowsAt(repo, date), rep.Book.Rules), show: show, pinned: l.Pin.Places, judged: followed,
-			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l),
+			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l), commands: ask.Tiers.commandPlaces(), nested: nested.Projects,
+			ci:     packageLines{words: ask.Readers.Words.read, places: ask.Tiers.table.Wired[string(model.WiringCI)]},
 			pinOut: pinLeftOut(rep.Book, l.Folder, project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, date)}
 		var said []audit.Source
 		reading := ask.Plugins.sharingReads(ctx)

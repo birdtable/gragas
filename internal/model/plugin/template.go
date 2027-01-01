@@ -30,6 +30,9 @@ const (
 	// HoleShown is the path of the built file of the role shown, in
 	// wiring.run_line_shown.
 	HoleShown = "shown"
+	// HoleConfig is the path of a config of the tool below the project's root,
+	// in wiring.run_line_config.
+	HoleConfig = "config"
 	// HoleName and HoleVersions are a required package's name and version
 	// range, in wiring.install_plugin.
 	HoleName     = "name"

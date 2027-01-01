@@ -341,7 +341,8 @@ var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightl
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
 // not go-nightly at main or whose job is not named nightly (the name the release's vulnerability read
-// takes, "nightly / deps"), a job the report does not read, or a token with more than its job needs.
+// takes, "nightly / deps"), a dry run not given attest, a job the report does not read, or a token with more than
+// its job needs.
 func longRunsProblems(w longRuns) []string {
 	var out []string
 	if len(w.On.Schedule) != 1 {
@@ -356,6 +357,9 @@ func longRunsProblems(w longRuns) []string {
 		out = append(out, "it has no job named nightly, so the release's vulnerability read finds no job \"nightly / deps\"")
 	} else if !nightlyCall.MatchString(nightly.Uses) {
 		out = append(out, "job nightly does not call birdtable/ci's go-nightly.yml at main: "+nightly.Uses)
+	}
+	if got := w.Jobs["release-dry-run"].With["attest"]; got != "true" {
+		out = append(out, "job release-dry-run does not give go-release attest true, as the tag's run does: it gives "+strconv.Quote(got))
 	}
 	report, ok := w.Jobs["report"]
 	if !ok {
@@ -422,7 +426,7 @@ func TestAScanDispatchRunsTheScanAndNothingElseRunsLess(t *testing.T) {
 // the hour, its call is go-nightly at main in a job named nightly, every job's result reaches the
 // report, and only the report may write issues and actions (its keeper enables the workflow each night).
 // Plants: a schedule on the hour, a call at a tag, the job renamed, a job the report leaves out, a write token
-// on the call, and a report that runs on a dispatch.
+// on the call, a dry run with attest gone or off, and a report that runs on a dispatch.
 func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 	t.Parallel()
 	var w longRuns
@@ -460,6 +464,8 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"the dry run without attestations", "      attestations: write\n", ""},
 		{"the dry run with one right more", "      attestations: write\n", "      attestations: write\n      packages: write\n"},
 		{"id-token on the night", "      contents: read\n      actions: read\n    uses:", "      contents: read\n      actions: read\n      id-token: write\n    uses:"},
+		{"the dry run without attest", "      attest: true\n", ""},
+		{"the dry run with attest off", "      attest: true\n", "      attest: false\n"},
 		{"attestations on the night", "      contents: read\n      actions: read\n    uses:", "      contents: read\n      actions: read\n      attestations: write\n    uses:"},
 		{"attestations on the workflow", "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -219,7 +220,7 @@ func (w *World) Seed(dir string, files map[string]string) model.Root {
 }
 
 func (w *World) seed(dir string, files map[string]string) model.Root {
-	r := model.Root(path.Clean(dir))
+	r := model.Root(path.Clean(filepath.ToSlash(dir)))
 	t := &tree{files: map[string]string{}, exec: map[string]bool{}, links: map[string]string{},
 		names: map[string]map[string]bool{}, at: string(r)}
 	maps.Copy(t.files, files)

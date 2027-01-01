@@ -108,11 +108,11 @@ func programOf(p plugin.Program) (grant, *string) {
 // all, the find is a NotFound. note journals the version ask of the program
 // found before it is started; when it fails, nothing is started and its
 // error ends the find.
-func (t *Tool) locateGrant(ctx context.Context, root model.Root, g grant, pinned bool, note func(context.Context, model.Found) error) (model.Found, error) {
+func (t *Tool) locateGrant(ctx context.Context, root, folder model.Root, g grant, pinned bool, note func(context.Context, model.Found) error) (model.Found, error) {
 	if fault := pathFault(string(root)); fault != "" {
 		return model.Found{}, refused("the root "+hosttrust.Quote(string(root))+" "+fault, "open the project through the Tree port")
 	}
-	places, nf, late, err := t.grantPlaces(root, g, pinned)
+	places, nf, late, err := t.grantPlaces(root, cmp.Or(folder, root), g, pinned)
 	if err != nil {
 		return model.Found{}, err
 	}
@@ -147,7 +147,7 @@ func (t *Tool) locateGrant(ctx context.Context, root model.Root, g grant, pinned
 	return model.Found{}, nf
 }
 
-// grantPlaces is every place of g's find at root, in order (item 2): the one
+// grantPlaces is every place of g's find for the project at folder, below root, in order (item 2): the one
 // path the settings give the id for root, of any version, since a settings
 // find chooses no key; the grant's own place below the project, its path or
 // its script's manifest, which a pinned find never takes and names in the
@@ -156,10 +156,10 @@ func (t *Tool) locateGrant(ctx context.Context, root model.Root, g grant, pinned
 // settings and the tools file alone. late is the not-ready a find that
 // reaches no program ends in when the tools file pins the id outside the
 // range alone.
-func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, nf *NotFound, late, err error) {
+func (t *Tool) grantPlaces(root, folder model.Root, g grant, pinned bool) (out []place, nf *NotFound, late, err error) {
 	nf = &NotFound{Tool: g.id, Version: g.versions}
 	var named []string
-	for k := range t.cfg.Paths[string(root)] {
+	for k := range t.cfg.Paths[string(folder)] {
 		if id, _, ok := strings.Cut(k, "@"); ok && id == g.id {
 			named = append(named, k)
 		}
@@ -168,12 +168,12 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 	switch len(named) {
 	case 0:
 	case 1:
-		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(root)][named[0]], runs: g.runs()})
+		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(folder)][named[0]], runs: g.runs()})
 	default:
-		return nil, nil, nil, refused("the settings name "+g.id+" at "+strings.Join(named, " and ")+" for "+string(root)+
+		return nil, nil, nil, refused("the settings name "+g.id+" at "+strings.Join(named, " and ")+" for "+string(folder)+
 			": a project runs one version of a tool", "keep one of them under tool-paths in the settings file")
 	}
-	own, ok, err := t.grantPlace(root, g)
+	own, ok, err := t.grantPlace(folder, g)
 	if err != nil {
 		return nil, nil, nil, err
 	}

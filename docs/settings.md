@@ -185,8 +185,8 @@ clone:
 3. Run `gragas fetch --apply`. Fetched releases are kept by source, so the new one is fetched
    once more, from the `ssh://` source. This works with the agent.
 
-The `signing-key` key and the `signer` program are gone: gragas signs no release, since a
-release is pinned by its content hash ([release-pin-by-hash](reasons/release-pin-by-hash.md)).
+The `signing-key` key and the `signer` program are gone: gragas signs no rulebook release, since one is
+pinned by its content hash ([release-pin-by-hash](reasons/release-pin-by-hash.md)).
 A file that still holds either is refused, naming the key, why it is gone and the page that
 gives the reason, so it is not read as a misspelling; remove the line.
 

@@ -44,6 +44,12 @@ type AuditPlugins struct {
 	OpenHistory func() (port.History, error)
 	// Root is the repository the plugins are installed under.
 	Root model.Root
+	// folder is the project's folder below Root, "" where Root is it.
+	folder string
+	// readRoot is the repository's root, which the configs a plugin reads are
+	// named from, where Root, the folder its plugins are asked at, may lie
+	// below it. "" is Root.
+	readRoot model.Root
 	// Command and Engine name the run in the journal.
 	Command, Engine string
 	// Found, when set, is told each tool a read bound, for the state file.
@@ -159,7 +165,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
+	read := pluginRead{folder: a.folder, sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.reading(), asked: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}
@@ -193,4 +199,12 @@ func (a AuditPlugins) installed(ctx context.Context) (string, error) {
 		b.WriteString(ref.Name + "@" + ref.Version + "\n")
 	}
 	return b.String(), nil
+}
+
+// reading is the root a plugin's reads are counted from.
+func (a AuditPlugins) reading() model.Root {
+	if a.readRoot != "" {
+		return a.readRoot
+	}
+	return a.Root
 }

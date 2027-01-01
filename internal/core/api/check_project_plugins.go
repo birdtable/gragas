@@ -41,6 +41,14 @@ type pluginTools struct {
 	// naming is namingUnopened where the rows of add say why in its place
 	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
+	// commands are the places of the files that may hold a command of the
+	// project's; with none, which configs a command runs is not asked.
+	commands []string
+	// ci reads the CI files for the line a plugin gives for one package's
+	// config: words and places alone are set.
+	ci packageLines
+	// nested are the folders that are projects of their own.
+	nested []string
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
 	bound map[string]plugin.Tool

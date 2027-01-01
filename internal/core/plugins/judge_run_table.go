@@ -26,6 +26,9 @@ func judgeRunTable(m plugin.Tool) error {
 	if err := judgeNoRunWords("/wiring/run_line_all", w.RunLineAll); err != nil {
 		return err
 	}
+	if err := judgeNoRunWords("/wiring/run_line_config", w.RunLineConfig); err != nil {
+		return err
+	}
 	if b := w.Baseline; b != nil {
 		if err := judgeNoRunWords("/wiring/baseline/command", b.Command); err != nil {
 			return err

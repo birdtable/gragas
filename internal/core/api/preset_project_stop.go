@@ -37,6 +37,9 @@ func heldToPlace(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 // presetLine is the line a refusal of preset in a project says to type after.
 const presetLine = "gragas preset"
 
+// presetApplyLine is the line that writes a project's placed files.
+const presetApplyLine = presetLine + " --apply"
+
 // presetStop is err as a run that has no plan yet ends on it: what a plan
 // ends refused or not ready on is a stop with that word, its hint advice where
 // the error says so.

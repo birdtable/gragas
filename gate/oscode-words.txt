@@ -1,16 +1,150 @@
+.github/scripts/compiler-refused.sh	build-exe	1	found by hatch v0.36.0
+.github/scripts/install-leg.sh	script-tool	1	found by hatch v0.36.0
+.github/scripts/npm-release.sh	build-exe	1	found by hatch v0.36.0
+.github/scripts/npm-release.sh	script-tool	1	found by hatch v0.36.0
+.github/scripts/release-build.sh	build-exe	1	found by hatch v0.36.0
+.github/scripts/release-build.sh	script-tool	1	found by hatch v0.36.0
+Taskfile.yml	build-exe	1	found by hatch v0.36.0
+cmd/gragas-crash/releases.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/fix_steps_test.go	prog-icacls	2	found by hatch v0.36.0
+cmd/gragas/linked_held_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/main_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 cmd/gragas/names_quoted_test.go	code-backslashes	1	found when hatch oscode was first run
+cmd/gragas/persisted_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/query_several_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/read_step_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/release_again_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/release_let_go_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/release_load_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/scratch_sum_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/store_world_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+cmd/gragas/version_held_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/cli/root/release_advice_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/cli/root/rule_new_layer_test.go	prog-powershell	1	found by hatch v0.36.0
 internal/config/config_test.go	env-XDG	1	found when hatch oscode was first run
+internal/config/config_test.go	prog-powershell	1	found by hatch v0.36.0
+internal/core/api/baseline_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_folder_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_project_holds_places_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_project_ignore_patterns_said.go	error-no-such-file	1	found by hatch v0.36.0
+internal/core/api/check_project_placed_read_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_project_policy_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_project_unadded.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_project_weaker_value_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/check_renderings.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/fetch_withdrawn_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/init_project_asked_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/init_project_root_file_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/installed_release_internal_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/kept_answers_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/leave_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/mask_refusal_test.go	error-does-not-exist	1	found by hatch v0.36.0
+internal/core/api/newer_gragas_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
 internal/core/api/page_mask_read_test.go	code-drive	1	found when hatch oscode was first run
+internal/core/api/pin_parted_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/placed_add_internal_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plan_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/core/api/plugin_add_held_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_closure_above_entries_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_closure_above_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/core/api/plugin_closure_own_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/core/api/plugin_closure_placed_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/core/api/plugin_closure_test.go	gragas-model-root	7	row added in gate/oscode-rows.txt
+internal/core/api/plugin_deps.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_entries.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_folder_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_get_internal_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/plugin_names_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/plugin_unapproved.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/private_marker_upgrade_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/project_wiring_outside_internal_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/prove_key_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/read_after_rollback_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/release_answer_mask_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/release_folder_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/release_tag_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/api/rev_tree_folders.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/rule_bind_no_tool_test.go	prog-apt	2	found by hatch v0.36.0
+internal/core/api/scope_after_kill_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/typed_login_test.go	code-drive	2	found when hatch oscode was first run
+internal/core/api/typed_words_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/typed_write_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/upgrade_install.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/upgrade_target_test.go	gragas-model-root	5	row added in gate/oscode-rows.txt
+internal/core/api/upgrade_wiring_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/format/conformance_test.go	prog-apt	1	found by hatch v0.36.0
 internal/core/format/names_read_test.go	code-drive	4	found when hatch oscode was first run
+internal/core/project/fetch_late_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/project/index_cache_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/core/proof/folder_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/fs/account_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/fs/contract_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/fs/lock_moved_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/fs/lock_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/fs/lock_wait_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/fs/private_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/fs/tree.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/fs/view_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/discard_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/emptied_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/equals_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/filled.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/git/filled_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/git/folder.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/git/folder_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/git/git_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/history_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/git/land_wait_test.go	error-canceled	1	found by hatch v0.36.0
+internal/host/git/merging_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/git/remote.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/git/remote_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/tagfolder_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/top_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/git/work_paths_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/git/workin_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/plugin/trial_compiled_test.go	error-not-permitted	1	found by hatch v0.36.0
+internal/host/sandbox/sandbox.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/store/copy.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/store/copy_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/host/store/temp_test.go	code-separator	1	found when hatch oscode was first run
+internal/host/tool/cannot_start_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/claim_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/tool/export_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/held_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/tool/leftout_internal_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/tool/probe_home_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_grant_test.go	gragas-model-root	9	row added in gate/oscode-rows.txt
+internal/host/tool/step_hold_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_path_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_pinned_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_scope_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_script_place_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/step_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
+internal/host/tool/stood_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/try_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/host/tool/version_said_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/tool/walk_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/host/trust/fix.go	prog-icacls	1	found by hatch v0.36.0
 internal/host/trust/fix_test.go	code-drive	26	found when hatch oscode was first run
 internal/host/trust/fix_test.go	code-octal	11	found when hatch oscode was first run
 internal/host/trust/fix_test.go	path-opt	12	found when hatch oscode was first run
+internal/host/trust/fix_test.go	prog-icacls	15	found by hatch v0.36.0
+internal/journeys/dialect_test.go	prog-powershell	12	found by hatch v0.36.0
+internal/journeys/journal_test.go	prog-powershell	1	found by hatch v0.36.0
 internal/journeys/main_test.go	code-separator	1	found when hatch oscode was first run
 internal/journeys/query_hostile_test.go	code-backslashes	1	found when hatch oscode was first run
 internal/model/shown_test.go	code-backslashes	1	found when hatch oscode was first run
+internal/port/contracttest/remote.go	gragas-model-root	3	row added in gate/oscode-rows.txt
+internal/port/testing/unseeded_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/port/testing/world.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/port/testing/world_files.go	gragas-model-root	4	row added in gate/oscode-rows.txt
+internal/port/testing/world_git.go	gragas-model-root	8	row added in gate/oscode-rows.txt
+internal/port/testing/world_medium.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/port/testing/world_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/preset_gosec_family_plants_test.go	path-tmp	1	found when hatch oscode was first run
+internal/release_pipes_test.go	prog-ldd	3	found by hatch v0.36.0
+internal/release_workflow_test.go	prog-ldd	1	found by hatch v0.36.0
 internal/source_test.go	code-drive	2	found when hatch oscode was first run
 internal/taskfile_test.go	end-exe	1	found when hatch oscode was first run
 internal/taskfile_test.go	path-dev	1	found when hatch oscode was first run
+internal/taskfile_test.go	prog-uname	3	found by hatch v0.36.0

@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,8 +30,13 @@ type scene struct {
 	steps []string
 	// asked does the rest of what check's rows ask of a person before it ends 0.
 	asked func(t *testing.T, dir string, env map[string]string)
-	// found are planted after check has ended 0; each tool names its file.
+	// finds is, by project, how the one finding begins that check there ends 1 on; check ends 0 everywhere else.
+	finds map[string]string
+	// found are planted after check has ended; each tool names its file.
 	found []broken
+	// logged are planted with them: what the tool's line says of the file is
+	// logged, and nothing is asked of it.
+	logged []broken
 	// silent are planted with them: no tool run from its folder names the file.
 	silent []broken
 	// weaker are lines added one at a time; check in its folder then ends 1 and
@@ -38,6 +44,9 @@ type scene struct {
 	weaker []broken
 	// unheld are folders check names a not-checked row for and never counts as held.
 	unheld []broken
+	// unfollowed are the files whose printed line of tsc is left out, as for a
+	// package that was added after init.
+	unfollowed []string
 }
 
 const (
@@ -48,8 +57,27 @@ const (
 	tsBreak  = "export const two: number = \"two\";\n"
 	noLang   = "# Title\n\n```\ncode\n```\n"
 	manifest = `{"name":"example","private":true}` + "\n"
+	goStep   = "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml"
 	strictTS = `{"compilerOptions":{"strict":true},"include":["src"]}` + "\n"
 )
+
+// weakerWeb turns web's strict off.
+func weakerWeb() broken {
+	return broken{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"}
+}
+
+// below is the files of a repository whose root has a .gragas and two packages
+// below it, web with a config of tsc and lib without, with root's added.
+func below(root map[string]string) map[string]string {
+	const own = `{"format":1,"kinds":[],"parts":["go"]}` + "\n"
+	files := map[string]string{
+		"package.json":     manifest,
+		"web/package.json": manifest, "web/.gragas/manifest.json": own, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
+		"lib/package.json": manifest, "lib/.gragas/manifest.json": own, "lib/src/one.ts": tsMain,
+	}
+	maps.Copy(files, root)
+	return files
+}
 
 func scenes() []scene {
 	return []scene{
@@ -80,16 +108,19 @@ func scenes() []scene {
 					`"reason":"written by a generator","owner":"team-a","expires":"2099-01-01","exit":"go.mod"}]}` + "\n",
 				"svc2/go.mod": strings.Replace(goMod, "svc", "svc2", 1), "svc2/main.go": goMain, "svc2/gen/doc.go": "package gen\n",
 			},
-			// the placed file is what the printed line passes, so svc's own config is read no more
+			// the placed file is what the printed line passes, so svc's own config is read no more. Its rows count from
+			// the repository's root, and a path left out takes every linter off it, which is a weaker line
 			asked: func(t *testing.T, dir string, env map[string]string) {
 				t.Helper()
 				svc := filepath.Join(dir, "svc")
-				put(t, svc, map[string]string{".gragas/presets/golangci-lint/project.yml": read(t, svc, ".golangci.yml")})
+				own := strings.Replace(read(t, svc, ".golangci.yml"), "^gen/", "^svc/gen/", 1)
+				put(t, svc, map[string]string{".gragas/presets/golangci-lint/project.yml": own})
 				ends(t, "preset in svc", run(t, svc, env, "preset", "--apply"), 0, "done")
 				if err := os.Remove(filepath.Join(svc, ".golangci.yml")); err != nil {
 					t.Fatal(err)
 				}
 			},
+			finds: map[string]string{"svc": "svc/.gragas/presets/golangci-lint/project.yml:5: golangci-lint "},
 			silent: []broken{
 				{tool: "golangci-lint", at: "svc", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n"},
 			},
@@ -114,22 +145,44 @@ func scenes() []scene {
 			},
 		},
 		{
-			name:     "packages below the root's .gragas",
+			name:     "a package without a config below the root's .gragas",
+			projects: []string{"."},
+			files:    below(nil),
+			steps:    []string{goStep},
+			weaker:   []broken{weakerWeb()},
+			// no line adds lib's config, nor one at the root that would take lib in
+			unfollowed: []string{"tsconfig.json", "lib/tsconfig.json"},
+			unheld:     []broken{{tool: "tsc", at: ".", file: "lib", says: "no config of tsc was found for lib"}},
+		},
+		{
+			name:       "a root config that names its files over a package without one",
+			projects:   []string{"."},
+			files:      below(map[string]string{"tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain}),
+			steps:      []string{goStep},
+			weaker:     []broken{weakerWeb()},
+			unfollowed: []string{"lib/tsconfig.json"},
+			unheld:     []broken{{tool: "tsc", at: ".", file: "lib", says: "a setting was not read whole, in tsconfig.json at files"}},
+		},
+		{
+			name:     "a root config that names its files over packages no command runs tsc on",
+			projects: []string{"."},
+			files:    below(map[string]string{"tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain}),
+			steps:    []string{goStep},
+			weaker:   []broken{weakerWeb()},
+			unheld: []broken{
+				{tool: "tsc", at: ".", file: "web", says: "no command was found that runs tsc on web/tsconfig.json"},
+				{tool: "tsc", at: ".", file: "lib", says: "no command was found that runs tsc on lib/tsconfig.json"},
+			},
+		},
+		{
+			name:     "a Go module below the root's",
 			projects: []string{"."},
 			files: map[string]string{
-				"package.json": manifest, "tsconfig.json": `{"compilerOptions":{"strict":true},"include":["one.ts"]}` + "\n", "one.ts": tsMain,
-				"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
-				"lib/package.json": manifest, "lib/src/one.ts": tsMain,
+				"go.mod": goMod, "main.go": goMain,
+				"sub/go.mod": strings.Replace(goMod, "svc", "sub", 1), "sub/main.go": goMain,
 			},
-			steps: []string{"golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml"},
-			asked: func(t *testing.T, dir string, _ map[string]string) {
-				t.Helper()
-				put(t, dir, map[string]string{"web/.gragas/manifest.json": `{"format":1,"kinds":[],"parts":["go"]}` + "\n"})
-			},
-			weaker: []broken{
-				{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"},
-			},
-			unheld: []broken{{tool: "tsc", at: ".", file: "lib", says: "no config of tsc was found for lib"}},
+			unheld: []broken{{tool: "golangci-lint", at: ".", file: "sub", says: "no command was found that runs golangci-lint in sub"}},
+			logged: []broken{{tool: "golangci-lint", at: ".", file: "sub/drop.go", text: unchecks}},
 		},
 	}
 }
@@ -170,7 +223,7 @@ func TestPlacedNames(t *testing.T) {
 func TestPlacedSceneFolders(t *testing.T) {
 	t.Parallel()
 	for _, s := range scenes() {
-		for _, b := range slices.Concat(s.found, s.silent, s.weaker, s.unheld) {
+		for _, b := range slices.Concat(s.found, s.logged, s.silent, s.weaker, s.unheld) {
 			if !slices.Contains(s.projects, b.at) {
 				t.Errorf("%s: %s runs in %s, which is none of %v", s.name, b.file, b.at, s.projects)
 			}

@@ -150,7 +150,7 @@ func unseen(p model.WiringPlace) string {
 	if p.Unknown != "" {
 		return p.Unknown
 	}
-	if path.Dir(p.File) == gitHooks {
+	if inGitsHooks(p.File) {
 		return "git's own hook is not in the repository"
 	}
 	return ""

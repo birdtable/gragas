@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` names each package that has no `tsconfig.json` of its own or above it, as not checked. A config that a command in CI, a hook or a script names with `-p`, `--project`, `-b` or `--build` counts for its own folder.
+time: 2026-12-31T23:49:00Z

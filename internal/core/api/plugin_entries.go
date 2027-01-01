@@ -96,12 +96,17 @@ func configsFloor(names []string, loadsCode bool) (plugin.Level, model.Level) {
 // with: a scratch folder holding the config, the plan's rounds run by the
 // host's step runner bound to the manifest's grants, and the one entries call.
 type pluginRead struct {
+	// folder is AuditPlugins.folder.
+	folder string
 	// follows is AuditPlugins.follows.
 	follows *releaseAt
 	sandbox port.Sandbox
 	steps   port.Steps
 	note    func(ctx context.Context, n plugin.Noted) error
 	root    model.Root
+	// asked is the folder the plugins were asked at, which a project in a
+	// folder has its tool-paths and its grants' own places under.
+	asked model.Root
 	// tree and writer mirror the files a read step matches into the scratch
 	// folder; a read with neither mirrors nothing.
 	tree   port.Tree
@@ -215,7 +220,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}()
 	sc = links.within(made)
 	p = madeIn(p, sc.Made)
-	steps, err := bindSteps(ctx, r.steps, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note}, packagesOf{tree: r.tree, of: r.follows, from: dir})
+	steps, err := bindSteps(ctx, r.steps, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Folder: r.asked, Scratch: sc, Floor: floor, Note: r.note}, packagesOf{tree: r.tree, of: r.follows, from: dir})
 	if err != nil {
 		if errors.Is(err, port.ErrStepNotReady) {
 			return plugin.EntriesResponse{}, fmt.Errorf("%s is not ready on this machine: %w", tool, err)
@@ -265,7 +270,9 @@ func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir str
 			own = path.Join(dir, own)
 		}
 		// no level: a built file is judged by the lock and not by its kind
-		c.own = &configOnly{tool: m.Tool, config: own, judge: aboveFor(r.tree, r.root, m, model.Sandboxed)}
+		judge := aboveFor(r.tree, r.root, m, model.Sandboxed)
+		judge.in = r.folder
+		c.own = &configOnly{tool: m.Tool, config: own, judge: judge}
 	}
 	return c
 }

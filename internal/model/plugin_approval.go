@@ -81,6 +81,9 @@ type PluginApproval struct {
 	// RunLineShown is the line that runs the tool with the file of the role
 	// shown, {shown} standing for that file's path; "" for none.
 	RunLineShown string `json:"run_line_shown,omitempty"`
+	// RunLineConfig is the line that runs the tool on one config of the project
+	// below its root, {config} standing for that config's path; "" for none.
+	RunLineConfig string `json:"run_line_config,omitempty"`
 	// BaselineCommand is the command a person runs once, so that only new
 	// findings count; BaselineAt and BaselineValue are the key of the tool's
 	// settings and the value a person writes there for the same. A manifest

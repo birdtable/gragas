@@ -273,7 +273,7 @@ func (a upgradingAll) placed(u upgrading, lines []model.WiringLine, mask func(st
 	at := func(l model.WiringLine) model.WiringLine {
 		l.Where += ", in the folder " + saidBy("/", u.folder, mask)
 		switch {
-		case path.Dir(l.Place.File) == gitHooks:
+		case inGitsHooks(l.Place.File):
 			l.Place = model.WiringPlace{How: l.Place.How, Unknown: "git's hooks are those of the whole repository"}
 		case l.Place.File != "":
 			l.Place.File = path.Join(below, l.Place.File)

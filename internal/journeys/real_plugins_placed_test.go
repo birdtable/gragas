@@ -124,7 +124,7 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				ends(t, "init --apply in "+p, run(t, at, env, append(args, "--apply")...), 0, "done")
 				ends(t, "fetch --apply in "+p, run(t, at, env, "fetch", "--apply"), 0, "done")
 				lines[p] = wiringLines(t, plan.stdout)
-				ci = append(ci, follow(t, dir, p, host, programs, lines[p])...)
+				ci = append(ci, follow(t, dir, p, host, programs, followed(t, p, s.unfollowed, lines[p]))...)
 				programs.astGrep(t, filepath.Join(dir, p), host, lines[p])
 			}
 			for _, line := range s.steps {
@@ -142,18 +142,18 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 			for _, p := range s.projects {
 				r := run(t, filepath.Join(dir, p), env, "check")
 				t.Logf("%s: check ended %d\n%s%s", p, r.code, r.stdout, r.stderr)
-				if r.code != 0 {
+				if want := s.finds[p]; want != "" {
+					oneWeakerLine(t, p, run(t, filepath.Join(dir, p), env, "check", "--json"), want)
+				} else if r.code != 0 {
 					t.Errorf("%s: check after the printed lines ended %d, want 0", p, r.code)
 				}
-				// logged, not asked: check's row for a folder with no config is one it
-				// writes for a tool compared by its own print alone, which tsc is not
 				for _, b := range s.unheld {
-					if b.at == p {
-						t.Logf("%s: check says %q: %v", p, b.says, strings.Contains(flat(r.stdout+r.stderr), b.says))
+					if b.at == p && !strings.Contains(flat(r.stdout+r.stderr), b.says) {
+						t.Errorf("%s: check does not say %q", p, b.says)
 					}
 				}
 			}
-			for _, b := range slices.Concat(s.found, s.silent) {
+			for _, b := range slices.Concat(s.found, s.logged, s.silent) {
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: b.text})
 			}
 			for _, b := range s.found {
@@ -161,6 +161,9 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				if !names(out, b) {
 					t.Errorf("%s in %s does not find %s by its path:\n%s", b.tool, b.at, b.file, out)
 				}
+			}
+			for _, b := range s.logged {
+				toolOutput(t, filepath.Join(dir, b.at), host, b.tool, lines[b.at])
 			}
 			for _, b := range s.silent {
 				out := toolOutput(t, filepath.Join(dir, b.at), host, b.tool, lines[b.at])
@@ -178,6 +181,18 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: was})
 			}
 		})
+	}
+}
+
+// oneWeakerLine holds r, check --json in the project p, to end 1 on one finding: a weaker line, said from want.
+func oneWeakerLine(t *testing.T, p string, r result, want string) {
+	t.Helper()
+	var doc struct{ Findings []struct{ Msg string } }
+	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
+		t.Fatalf("%s: check --json gave no JSON document: %v\n%s%s", p, err, r.stdout, r.stderr)
+	}
+	if r.code != 1 || len(doc.Findings) != 1 || !strings.HasPrefix(doc.Findings[0].Msg, want) || !strings.Contains(doc.Findings[0].Msg, " is weaker than ") {
+		t.Errorf("%s: check ended %d, want 1 on one weaker line from %q\n%s", p, r.code, want, r.stdout)
 	}
 }
 
@@ -303,6 +318,23 @@ func (o *programs) name(t *testing.T, env map[string]string) {
 	env["PATH"] = filepath.Join(moduleRoot(), ".tools", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 }
 
+// followed is lines without the line of tsc for each of unfollowed, each of
+// which lines must hold.
+func followed(t *testing.T, p string, unfollowed []string, lines []wiringLine) []wiringLine {
+	t.Helper()
+	out := slices.Clone(lines)
+	for _, file := range unfollowed {
+		was := len(out)
+		out = slices.DeleteFunc(out, func(l wiringLine) bool { return l.Tool == "tsc" && l.Place.File == file })
+		if len(out) == was {
+			t.Errorf("%s: init printed no line of tsc for %s", p, file)
+			continue
+		}
+		t.Logf("%s: left out: the line of tsc for %s", p, file)
+	}
+	return out
+}
+
 // follow does what each line init printed in the project p of the repository at dir says, and gives the CI steps.
 // A line it has no way to follow fails the case. The golangci-lint of task tools stands in for its go install line.
 func follow(t *testing.T, dir, p string, host []string, out *programs, lines []wiringLine) (ci []string) {
@@ -314,6 +346,11 @@ func follow(t *testing.T, dir, p string, host []string, out *programs, lines []w
 			t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
 		// words of the command line that runs the tool: the run and CI lines hold them
 		case l.Place.How == "words":
+			if l.Kind == "setting" && l.Tool == "golangci-lint" && !slices.ContainsFunc(lines, func(o wiringLine) bool {
+				return o.Tool == l.Tool && (o.Kind == "run" || o.Kind == "ci") && strings.Contains(o.Text, l.Text)
+			}) {
+				t.Errorf("%s: no run or CI line of %s holds the words %q", p, l.Tool, l.Text)
+			}
 			t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
 		case l.Kind == "ci":
 			// a step at the root names no folder: check counts no step that has a working-directory for the root
@@ -338,12 +375,6 @@ func follow(t *testing.T, dir, p string, host []string, out *programs, lines []w
 		case l.Place.File == "":
 			t.Errorf("%s: the line %q names no file: %s", p, l.Text, l.Place.Unknown)
 		case l.Place.How == "line" || l.Place.How == "head" || l.Place.How == "first":
-			// git's hooks lie at the repository's root, wherever in it the project is. init names them from the
-			// project's folder, as every other file: this stands in until it names the place
-			at := at
-			if strings.HasPrefix(l.Place.File, ".git/") {
-				at = dir
-			}
 			was := placedText(t, at, l.Place.File)
 			if l.Place.How == "line" {
 				was += l.Text + "\n"

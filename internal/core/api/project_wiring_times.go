@@ -3,7 +3,6 @@ package coreapi
 // Which hook a tool's own command goes to, and the lines that have no hook.
 
 import (
-	"path"
 	"slices"
 	"strings"
 
@@ -135,7 +134,7 @@ func stopAtTheFirst(lines []model.WiringLine, words project.Words) []model.Wirin
 		line := func(how model.WiringHow, text, note string) model.WiringLine {
 			place.How = how
 			// check can only hold a script the repository carries to it
-			unread := how == model.WiringAsHead || place.New || path.Dir(place.File) == gitHooks
+			unread := how == model.WiringAsHead || place.New || inGitsHooks(place.File)
 			return atPlace(model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Optional: unread}, place, note)
 		}
 		first := []model.WiringLine{line(model.WiringAsFirst, "set -e", "so that a failing command fails the hook")}

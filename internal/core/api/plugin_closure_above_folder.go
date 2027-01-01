@@ -46,15 +46,16 @@ func sameNames(a, b string) bool {
 	return slices.EqualFunc(x, y, model.SameName)
 }
 
-// copyAbove writes into the scratch folder, at its own path, the file p outside
-// the config's folder that a step names, where it is given.
-func (c closing) copyAbove(ctx context.Context, p string, entries []model.Entry) error {
+// copyAbove writes into the scratch folder at to the file at p that a step
+// names and that is no file of the config's own folder to mirror, where it is
+// given.
+func (c closing) copyAbove(ctx context.Context, p, to string, entries []model.Entry) error {
 	data, ok, err := c.admit(ctx, p, entries)
 	if err != nil || !ok {
 		return err
 	}
 	var into model.Root
-	if err := c.put(&into, p, data); err != nil {
+	if err := c.put(&into, to, data); err != nil {
 		return fmt.Errorf("the file %s could not be mirrored: %w", p, err)
 	}
 	return nil

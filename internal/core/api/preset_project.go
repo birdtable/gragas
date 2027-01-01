@@ -225,7 +225,9 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			// a plan that places nothing says no note
 			asked = nil
 			if len(notes) > 0 {
-				asked = askedSaid(mask, r.files.asked)
+				more, said := r.packageAsked(p, mask)
+				notes = append(notes, said...)
+				asked = askedSaid(mask, slices.Concat(r.files.asked, more))
 			}
 			switch {
 			case err != nil:
