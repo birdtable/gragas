@@ -387,13 +387,18 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 	const strict = "node_modules/.bin/eslint --max-warnings 0 src/a.ts src/v.ts"
 	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
 	beforeBroken := a.passes(t, []string{strict})
+	// the same file passes the project's own tsc run, which must still pass it at report
+	tsc := []string{"node_modules/.bin/tsc --noEmit"}
+	beforeClean := a.passes(t, tsc)
+	if !strings.Contains(beforeClean, ": true\n") {
+		t.Fatalf("tsc fails before gragas: %s", beforeClean)
+	}
 	if err := confine.Remove(configtest.Root(t, a.dir), "src/v.ts"); err != nil {
 		t.Fatal(err)
 	}
 
 	// a file that only tsc's strict setting, which TypeScript 6 has by default, refuses
 	loose := map[string]string{"src/s.ts": "export const w = (s?: string) => s.length;\n"}
-	tsc := []string{"node_modules/.bin/tsc --noEmit"}
 	put(t, a.dir, loose)
 	beforeTsc := a.passes(t, tsc)
 	if !strings.Contains(beforeTsc, ": false\n") {
@@ -415,6 +420,9 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
 	if after := a.passes(t, []string{strict}); after != beforeBroken {
 		t.Errorf("at report:\n%sbefore gragas:\n%s", after, beforeBroken)
+	}
+	if after := a.passes(t, tsc); after != beforeClean {
+		t.Errorf("tsc at report:\n%sbefore gragas:\n%s", after, beforeClean)
 	}
 	// ast-grep had no step before gragas, so its step at report passes
 	if got := a.passes(t, []string{"node_modules/.bin/ast-grep scan"}); !strings.Contains(got, ": true\n") {
