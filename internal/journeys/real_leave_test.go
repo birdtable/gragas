@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -78,6 +79,9 @@ type leaver struct {
 	// linter line then says of them.
 	breaches map[string]string
 	reports  map[string]string
+	// moved is the file of each tool's own lines, which init had the project
+	// move out of it
+	moved map[string]string
 }
 
 func typeScriptLeaver(t *testing.T, plugins string) leaver {
@@ -105,6 +109,7 @@ func goLeaver(t *testing.T, plugins string) leaver {
 	return leaver{
 		a:     a,
 		build: []string{"golangci-lint run"},
+		moved: map[string]string{"golangci-lint": ".golangci.yml"},
 		setUp: func() {
 			a.adopt(t, "go")
 			a.moveOwn(t, own)
@@ -198,38 +203,39 @@ func sameJSON(t *testing.T, one, two string) bool {
 	return string(x) == string(y)
 }
 
-// leaveSections are the sections of leave's plan, by their title.
-func leaveSections(t *testing.T, doc string) map[string][]string {
+// leaveSections are the sections of the plan leave prints, by their title, each
+// item on one line again.
+func leaveSections(t *testing.T, plan string) map[string][]string {
 	t.Helper()
-	var v any
-	if err := json.Unmarshal([]byte(doc), &v); err != nil {
-		t.Fatalf("leave --json gave no JSON document: %v\n%s", err, doc)
+	// where an item of a section starts: a section not named here is one item,
+	// however it wraps
+	items := map[string]string{
+		"what stays": `^(\.gragas/\S+|each file that stays |keep installed )`,
+		"lines to take out by hand": `^((install|import|setting|ci|hook|run|pointer|env)( (ast-grep|eslint|tsc|golangci-lint))?( pre-commit| pre-push)?: ` +
+			`|take out a line only |lines of your own that |where you set )`,
 	}
 	out := map[string][]string{}
-	var walk func(any)
-	walk = func(v any) {
-		switch v := v.(type) {
-		case map[string]any:
-			title, ok := v["title"].(string)
-			if lines, has := v["lines"].([]any); ok && has {
-				for _, l := range lines {
-					s, _ := l.(string)
-					out[title] = append(out[title], s)
-				}
-				return
-			}
-			for _, k := range slices.Sorted(maps.Keys(v)) {
-				walk(v[k])
-			}
-		case []any:
-			for _, below := range v {
-				walk(below)
-			}
+	title := ""
+	for line := range strings.Lines(plan) {
+		line = strings.TrimRight(line, "\r\n")
+		text, indented := strings.CutPrefix(line, "  ")
+		if !indented {
+			title = line
+			continue
 		}
+		text = strings.TrimSpace(text)
+		if title == "" {
+			continue
+		}
+		start := items[title]
+		if have := out[title]; len(have) > 0 && (start == "" || !regexp.MustCompile(start).MatchString(text)) {
+			have[len(have)-1] += " " + text
+			continue
+		}
+		out[title] = append(out[title], text)
 	}
-	walk(v)
-	if len(out) == 0 {
-		t.Fatalf("leave --json holds no section\n%s", doc)
+	if len(out["what is written where"]) == 0 {
+		t.Fatalf("leave printed no plan\n%s", plan)
 	}
 	return out
 }
@@ -241,7 +247,7 @@ func leaves(t *testing.T, a *adopter, flags ...string) map[string][]string {
 	args := append([]string{"leave"}, flags...)
 	said := run(t, a.dir, a.env, args...)
 	t.Logf("%q ended %d\n%s%s", args, said.code, said.stdout, said.stderr)
-	sections := leaveSections(t, run(t, a.dir, a.env, append(slices.Clone(args), "--json")...).stdout)
+	sections := leaveSections(t, said.stdout)
 	applied := run(t, a.dir, a.env, append(slices.Clone(args), "--apply")...)
 	t.Logf("%q --apply ended %d\n%s%s", args, applied.code, applied.stdout, applied.stderr)
 	ends(t, "leave --apply", applied, 0, "done")
@@ -249,10 +255,14 @@ func leaves(t *testing.T, a *adopter, flags ...string) map[string][]string {
 }
 
 var (
-	takeOutLine = regexp.MustCompile(`(?s)^(install|import|setting|ci|hook|run|pointer|env)( [^:]+)?: (.*)(?:, in |, which init puts in )(.*)$`)
+	takeOutLine = regexp.MustCompile(`(?s)^(install|import|setting|ci|hook|run|pointer|env)( [^:]+)?: (.*?)(?:, in |, which init puts in )(.*)$`)
 	valuePlace  = regexp.MustCompile(`(?:the value|an entry of the list) at (/\S+) in ([^ ,;:]+)`)
 	wholeFile   = regexp.MustCompile(`^ci: the whole file (.*), whose one job, gragas, runs gragas$`)
 	atLine      = regexp.MustCompile(`^([^ :]+):[0-9]+: (.*)$`)
+	folderLine  = regexp.MustCompile(`(?:^a line of |^)([^ ;:]+)(?:; each line that names|: that file is not there)`)
+	hookFile    = regexp.MustCompile(`^a line of (\.git/hooks/[a-z-]+)`)
+	moveBack    = regexp.MustCompile(`^(\S+): where you moved lines here out of a config of (\S+)'s own, move them back there, ` +
+		`then delete this file and the folders that leaves empty$`)
 	emptiedLeft = regexp.MustCompile(`^nothing is left in (.*): delete what you do not want to keep of these by hand$`)
 )
 
@@ -263,46 +273,22 @@ const (
 )
 
 // followLeave does what each printed line says, and nothing more. A line it cannot
-// follow fails the case.
-func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
+// follow fails the case. had are the packages the project had before gragas,
+// which it needs itself.
+func followLeave(t *testing.T, a *adopter, l leaver, sections map[string][]string, was map[string]string) {
 	t.Helper()
 	trailer := []string{"take out a line only where", "lines of your own that you took out", "where you set "}
 	for _, line := range sections["lines to take out by hand"] {
-		if slices.ContainsFunc(trailer, func(p string) bool { return strings.HasPrefix(line, p) }) {
-			continue
-		}
-		if m := wholeFile.FindStringSubmatch(line); m != nil {
-			remove(t, a, m[1])
-			continue
-		}
-		if m := atLine.FindStringSubmatch(line); m != nil {
-			takeOutText(t, a, m[1], m[2], line)
-			continue
-		}
-		m := takeOutLine.FindStringSubmatch(line)
-		if m == nil {
-			t.Errorf("no way to follow the printed line %q", line)
-			continue
-		}
-		kind, text, where := m[1], m[3], m[4]
-		if bare, err := strconv.Unquote(text); err == nil {
-			text = bare
-		}
-		switch {
-		case kind == "install":
-			uninstall(t, a, text)
-		case kind == "ci":
-			takeOutStep(t, a, text, strings.Contains(where, "with the steps before it"), line)
-		case valuePlace.MatchString(where):
-			place := valuePlace.FindStringSubmatch(where)
-			takeOutValue(t, a, place[2], place[1], text)
-		default:
-			takeOutText(t, a, "", text, line)
+		if !slices.ContainsFunc(trailer, func(p string) bool { return strings.HasPrefix(line, p) }) {
+			followLine(t, a, line, had(t, was["package.json"]))
 		}
 	}
-	// "delete a file that then holds nothing of yours": a workflow with no step left
-	if strings.HasSuffix(placedText(t, a.dir, workflow), "steps:\n") {
-		remove(t, a, workflow)
+	// "delete a file that then holds nothing of yours": a workflow with no step
+	// left, and a settings file gragas's lines alone were in
+	for name, empty := range map[string]string{workflow: "steps:\n", "sgconfig.yml": "ruleDirs:\n"} {
+		if _, there := was[name]; !there && strings.HasSuffix(placedText(t, a.dir, name), empty) {
+			remove(t, a, name)
+		}
 	}
 	for _, dir := range []string{".github/workflows", ".github"} {
 		if left, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(dir))); err == nil && len(left) == 0 {
@@ -311,6 +297,11 @@ func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
 	}
 	for _, line := range sections["recorded lines of yours that are no longer in your files, to put back by hand"] {
 		t.Errorf("no way to put back %q", line)
+	}
+	for _, line := range sections["what stays"] {
+		if m := moveBack.FindStringSubmatch(line); m != nil {
+			moveLinesBack(t, a, m[1], l.moved[m[2]])
+		}
 	}
 	for _, line := range sections["folders left empty"] {
 		m := emptiedLeft.FindStringSubmatch(line)
@@ -321,6 +312,124 @@ func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
 		for dir := range strings.SplitSeq(m[1], ", ") {
 			remove(t, a, strings.TrimSuffix(dir, "/"))
 		}
+	}
+}
+
+// followLine does what one line to take out says.
+func followLine(t *testing.T, a *adopter, line string, had []string) {
+	t.Helper()
+	if m := wholeFile.FindStringSubmatch(line); m != nil {
+		remove(t, a, m[1])
+		return
+	}
+	if m := atLine.FindStringSubmatch(line); m != nil {
+		takeOutText(t, a, m[1], m[2], line)
+		return
+	}
+	m := takeOutLine.FindStringSubmatch(line)
+	if m == nil {
+		t.Errorf("no way to follow the printed line %q", line)
+		return
+	}
+	kind, text, where := m[1], m[3], m[4]
+	if bare, err := strconv.Unquote(text); err == nil {
+		text = bare
+	}
+	switch {
+	case kind == "install":
+		uninstall(t, a, text, had)
+	case kind == "ci":
+		takeOutStep(t, a, text, strings.Contains(where, "with the steps before it"), line)
+	case kind == "setting" && strings.HasSuffix(text, "/") && folderLine.MatchString(where):
+		takeOutFolder(t, a, folderLine.FindStringSubmatch(where)[1], strings.TrimSuffix(text, "/"))
+	case kind == "hook" && hookFile.MatchString(where):
+		takeOutText(t, a, hookFile.FindStringSubmatch(where)[1], text, line)
+	case valuePlace.MatchString(where):
+		place := valuePlace.FindStringSubmatch(where)
+		takeOutValue(t, a, place[2], place[1], text)
+	default:
+		takeOutText(t, a, "", text, line)
+	}
+}
+
+// had are the packages manifest, a package.json or "", depends on.
+func had(t *testing.T, manifest string) []string {
+	t.Helper()
+	if manifest == "" {
+		return nil
+	}
+	var doc struct {
+		Dev map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal([]byte(manifest), &doc); err != nil {
+		t.Fatal(err)
+	}
+	return slices.Collect(maps.Keys(doc.Dev))
+}
+
+// takeOutFolder takes out of file each line that names a file of folder, and
+// each entry of the exported list with the name such a line imports. In a JSON
+// file, which is one line here, it is the value that names one.
+func takeOutFolder(t *testing.T, a *adopter, file, folder string) {
+	t.Helper()
+	was := placedText(t, a.dir, file)
+	if !strings.Contains(was, folder) {
+		t.Logf("%s names no file of %s, so nothing to take out", file, folder)
+		return
+	}
+	if strings.HasSuffix(file, ".json") {
+		var doc map[string]any
+		if err := json.Unmarshal([]byte(was), &doc); err != nil {
+			t.Fatalf("%s is no JSON object: %v", file, err)
+		}
+		maps.DeleteFunc(doc, func(_ string, v any) bool {
+			s, ok := v.(string)
+			return ok && strings.Contains(s, folder)
+		})
+		data, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		put(t, a.dir, map[string]string{file: string(data) + "\n"})
+		return
+	}
+	var now strings.Builder
+	var names []string
+	for l := range strings.Lines(was) {
+		if strings.Contains(l, folder) {
+			if rest, ok := strings.CutPrefix(l, "import "); ok {
+				name, _, _ := strings.Cut(rest, " ")
+				names = append(names, "..."+name+",")
+			}
+			continue
+		}
+		if slices.Contains(names, strings.TrimSpace(l)) {
+			continue
+		}
+		now.WriteString(l)
+	}
+	put(t, a.dir, map[string]string{file: now.String()})
+}
+
+// moveLinesBack moves the lines of own back into config, deletes own and the
+// folders that leaves empty.
+func moveLinesBack(t *testing.T, a *adopter, own, config string) {
+	t.Helper()
+	if config == "" {
+		t.Errorf("the project moved no lines into %s", own)
+		return
+	}
+	put(t, a.dir, map[string]string{config: read(t, a.dir, own)})
+	remove(t, a, own)
+	for dir := path.Dir(own); dir != "."; dir = path.Dir(dir) {
+		left, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(dir)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(left) > 0 {
+			return
+		}
+		remove(t, a, dir)
 	}
 }
 
@@ -422,9 +531,10 @@ func remove(t *testing.T, a *adopter, name string) {
 	}
 }
 
-// uninstall takes out what an install line of pnpm put in. A line that installs
-// outside the project leaves nothing in it to take out.
-func uninstall(t *testing.T, a *adopter, line string) {
+// uninstall takes out what an install line of pnpm put in, but for had, which
+// the project needs itself. A line that installs outside the project leaves
+// nothing in it to take out.
+func uninstall(t *testing.T, a *adopter, line string, had []string) {
 	t.Helper()
 	words, ok := strings.CutPrefix(line, "pnpm add ")
 	if !ok || strings.Contains(line, outsideThe) {
@@ -432,6 +542,7 @@ func uninstall(t *testing.T, a *adopter, line string) {
 		return
 	}
 	var names []string
+	there := placedText(t, a.dir, "package.json")
 	for w := range strings.FieldsSeq(words) {
 		if strings.HasPrefix(w, "-") {
 			continue
@@ -440,9 +551,36 @@ func uninstall(t *testing.T, a *adopter, line string) {
 		if at := strings.LastIndex(w, "@"); at > 0 {
 			w = w[:at]
 		}
-		names = append(names, w)
+		// two linters' lines name one package, which goes once
+		if !slices.Contains(had, w) && strings.Contains(there, strconv.Quote(w)+":") {
+			names = append(names, w)
+		}
 	}
-	a.shell(t, "corepack pnpm remove "+strings.Join(names, " "))
+	if len(names) > 0 {
+		a.shell(t, "corepack pnpm remove "+strings.Join(names, " "))
+	}
+}
+
+const keptHead = "keep installed what this line installed, as long as you use the files of "
+
+// onlyKept leaves installed what the project had before gragas and what the run
+// names to keep.
+func onlyKept(t *testing.T, a *adopter, stays []string, was map[string]string) {
+	t.Helper()
+	if was["package.json"] == "" {
+		return
+	}
+	put(t, a.dir, map[string]string{"package.json": was["package.json"], "pnpm-lock.yaml": was["pnpm-lock.yaml"]})
+	a.shell(t, "corepack pnpm install --frozen-lockfile")
+	for _, line := range stays {
+		rest, ok := strings.CutPrefix(line, keptHead)
+		if !ok {
+			continue
+		}
+		if _, install, _ := strings.Cut(rest, " that stay: "); strings.HasPrefix(install, "pnpm add ") {
+			a.shell(t, "corepack "+install)
+		}
+	}
 }
 
 // leavesAsBefore notes the project, sets it up, leaves and does the printed
@@ -451,7 +589,7 @@ func leavesAsBefore(t *testing.T, l leaver) {
 	t.Helper()
 	was, before := wholeTree(t, l.a.dir), built(t, l.a, l.build)
 	l.setUp()
-	followLeave(t, l.a, leaves(t, l.a))
+	followLeave(t, l.a, l, leaves(t, l.a), was)
 	if diff := differs(t, was, wholeTree(t, l.a.dir)); len(diff) > 0 {
 		t.Errorf("the project after leaving is not as it was:\n%s", strings.Join(diff, "\n"))
 	}
@@ -461,21 +599,23 @@ func leavesAsBefore(t *testing.T, l leaver) {
 }
 
 // leavesKeeping leaves with --keep-settings: the run that follows has no gragas
-// and no plugin, every file that stayed is one the run names, and the linters
-// still report a breach.
+// and no plugin and only the packages the run names to keep, every file that
+// stayed is one the run names or one the project wrote its linters' lines into,
+// and the linters still report a breach.
 func leavesKeeping(t *testing.T, l leaver) {
 	t.Helper()
 	was := wholeTree(t, l.a.dir)
 	l.setUp()
 	sections := leaves(t, l.a, "--keep-settings")
-	followLeave(t, l.a, sections)
+	followLeave(t, l.a, l, sections, was)
+	onlyKept(t, l.a, sections["what stays"], was)
 	if out, err := pasted(t, l.a.dir, l.a.host, "command -v gragas"); err == nil {
 		t.Fatalf("gragas is on the path of the run afterwards: %s", out)
 	}
 	stays := strings.Join(sections["what stays"], "\n")
 	for p := range wholeTree(t, l.a.dir) {
 		_, there := was[p]
-		if there || strings.HasSuffix(p, "/") || p == ".github/workflows/ci.yml" {
+		if there || strings.HasSuffix(p, "/") || p == workflow || p == "sgconfig.yml" {
 			continue
 		}
 		if !strings.Contains(stays, p+" ") {
