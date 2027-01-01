@@ -141,6 +141,9 @@ a rule is run on, with which no rule is said to be held.
 
 The order is the order the tools are reported in. The core names no tool;
 this is the one place that does.
+
+shown_in_folders, beside folders, lists the tools of folders whose paths a run
+on a hosted runner has shown counted right in a project in a folder.
 ```
 
 ### golangci-lint

@@ -268,3 +268,17 @@ func TestCompareReadsTheGlobsTheBuiltFileHolds(t *testing.T) {
 		}
 	}
 }
+
+// TestTheReadersFileSaysWhichToolsWereShownInAFolder. Risk: a name that is
+// served nowhere stands in the list, or the list is not read.
+func TestTheReadersFileSaysWhichToolsWereShownInAFolder(t *testing.T) {
+	t.Parallel()
+	folders := map[string]string{"a": "project"}
+	got, err := shownTools([]byte(`{"shown_in_folders":["a"]}`), folders)
+	if err != nil || !reflect.DeepEqual(got, []string{"a"}) {
+		t.Errorf("read %v, %v", got, err)
+	}
+	if _, err := shownTools([]byte(`{"shown_in_folders":["b"]}`), folders); err == nil {
+		t.Error("a tool that folders does not hold is taken")
+	}
+}

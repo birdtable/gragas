@@ -48,6 +48,26 @@ func toolFolders(data []byte) (map[string]string, error) {
 	return out, nil
 }
 
+// shownTools reads the readers file's shown_in_folders: the tools whose paths a
+// run on a hosted runner has shown counted right in a project in a folder. Each
+// is one of folders.
+func shownTools(data []byte, folders map[string]string) ([]string, error) {
+	v, err := project.ParseTable(data)
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		return nil, fmt.Errorf("it is no mapping: %w", err)
+	}
+	var shown []string
+	for _, item := range doc.List("shown_in_folders") {
+		tool, text := item.(string)
+		if !text || folders[tool] == "" {
+			return nil, errors.New("shown_in_folders holds only tools of folders")
+		}
+		shown = append(shown, tool)
+	}
+	return shown, nil
+}
+
 // frame turns the folders of one tool's build. A folder below held is counted
 // without it, and one not below it gets added in front: to is the way to the
 // plugin, and back the way from it.

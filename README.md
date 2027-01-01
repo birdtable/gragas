@@ -169,7 +169,7 @@ Every command gragas has, from one registry. The full table, with where each run
 
 After `gragas init`, `upgrade` or `preset` writes files into `.gragas/presets`, add them to git, with the `git add` the run ends on, before `gragas check`: check holds a placed file only once git tracks it.
 
-A project in a folder below its repository's root is set up and checked from that folder: run `gragas init` there and the install lines it prints. The globs of its rules count from that folder; a glob that names `.github` is meant from the repository's root, and `gragas check` names a rule with such a glob. A tool that needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do, is served there too, and a tool gragas doesn't know to serve there is refused by name. No trial on a hosted runner has shown this yet for a tool that needs such a line.
+A project in a folder below its repository's root is set up and checked from that folder: run `gragas init` there and the install lines it prints. The globs of its rules count from that folder; a glob that names `.github` is meant from the repository's root, and `gragas check` names a rule with such a glob. A tool that needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do, is served there too, and a tool gragas doesn't know to serve there is refused by name. No trial on a hosted runner has shown this yet for ESLint.
 
 ## The checks
 

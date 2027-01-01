@@ -240,10 +240,10 @@ func (c *placedCheck) notServed(tool string, err error) bool {
 	return ok
 }
 
-// unshown adds the row of a tool that is served in a project in a folder since
-// its build asks for no line, and whose paths nobody has shown right there.
+// unshown adds the row of a tool that is served in a project in a folder and
+// whose paths nobody has shown right there.
 func (c *placedCheck) unshown(tool string) {
-	if belowRoot(c.l.Folder) {
+	if belowRoot(c.l.Folder) && !slices.Contains(c.ask.Readers.Shown, tool) {
 		c.counted(tool, tool+": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
 	}
 }
