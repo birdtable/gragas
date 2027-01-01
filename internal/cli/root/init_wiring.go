@@ -62,7 +62,9 @@ func (s *session) sayBlock(ctx context.Context, behind []string) {
 	s.sayQuoted(blockLine(behind, c.SettingsFile))
 }
 
-// blockLine names the setting, the file it goes in and what it allows. It says
+// blockLine names the setting, the file it goes in, what it stops and what it
+// allows. No manifest says whether a tool can work behind the block, so it says
+// that in general and names no such tool. It says
 // what the block does, and never that it makes a tool safe to run. The file may
 // not be there yet, so the line says what else one holds.
 func blockLine(behind []string, file string) string {
@@ -71,7 +73,8 @@ func blockLine(behind []string, file string) string {
 		run = " run"
 	}
 	return strings.Join(behind, ", ") + run + " only behind the network block, which is off. To turn it on, write \"sandbox\": \"netblock\" in " + file +
-		", a JSON object that also holds \"version\": 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
+		", a JSON object that also holds \"version\": 1. With it every program of every tool runs behind the block: " +
+		"one that can't work there is not run, and gragas check then ends not ready. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
 		"The setting is your own, and holds for every project where you run it."
 }
 

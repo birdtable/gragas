@@ -2,7 +2,10 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -108,3 +111,28 @@ func TestWithTheBlockSetProveRunsAtTheSandboxedLevel(t *testing.T) {
 }
 
 var _ port.Sandbox = (*allHeld)(nil)
+
+// noBlock is allHeld on a system that gives no block.
+type noBlock struct{ allHeld }
+
+func (*noBlock) Prepare(context.Context, model.Prepare) (model.Scratch, error) {
+	return model.Scratch{}, fmt.Errorf("this system gives none: %w", port.ErrUnavailable)
+}
+
+// TestWithTheBlockSetAReadWithNoBlockEndsAsSandboxMissing: a plugin's read on
+// a system with no block is "sandbox missing", and nothing runs. Risk: a read
+// fails with no word of what is missing.
+func TestWithTheBlockSetAReadWithNoBlockEndsAsSandboxMissing(t *testing.T) {
+	t.Parallel()
+	ran := false
+	_, a, _ := auditWorld(t, someEntry, func(plugin.PlanRequest) (plugin.PlanResponse, error) {
+		ran = true
+		return plugin.PlanResponse{Final: true}, nil
+	})
+	a.Sandbox = &noBlock{}
+	call, _, _ := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+	_, err := call(t.Context(), plugin.PlanRequest{Config: []plugin.Config{}, For: plugin.ForConfig, Target: plugin.TargetSource})
+	if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "sandbox missing") || ran {
+		t.Errorf("a read with no block: %v, planned %v; want sandbox missing, nothing run", err, ran)
+	}
+}

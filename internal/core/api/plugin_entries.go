@@ -209,7 +209,11 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	defer r.reads.apart(level)()
 	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))
+		err = fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))
+		if errors.Is(err, port.ErrUnavailable) && r.sandbox.Floor() == model.Sandboxed {
+			err = fmt.Errorf("sandbox missing: %w", err)
+		}
+		return plugin.EntriesResponse{}, err
 	}
 	reached = sc.Level
 	made := sc

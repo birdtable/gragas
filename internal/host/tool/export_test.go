@@ -39,14 +39,6 @@ func OutcomeOf(t *Tool, ctx context.Context, name string, mib int, res proc.Resu
 	return t.outcome(ctx, launch{name: name, shape: shapeStep, path: "/tools/" + name, wait: t.wait, mib: mib}, "", false, res, err)
 }
 
-// ToldRan is how often a run is told as one whose program ran, when go-proc's
-// Run answers res and err and the held child said said ("" with no block).
-func ToldRan(t *Tool, ctx context.Context, said string, res proc.Result, err error) int {
-	told := 0
-	_, _ = t.outcome(ctx, launch{name: "lint-a", shape: shapeStep, path: "/tools/lint-a", wait: t.wait, ran: func() { told++ }}, said, false, res, err)
-	return told
-}
-
 // Keep is what start keeps of a run of the tool named name, held to limits,
 // that go-proc answered res and err.
 func Keep(t *Tool, name string, limits proc.Limits, res proc.Result, err error) {

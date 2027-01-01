@@ -250,7 +250,11 @@ func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	say := s.noLogin()
 	for _, t := range got.Unserved {
-		out = append(out, model.Note{Text: say(t + ": " + unservedWhy(got, t))})
+		why := unservedWhy(got, t)
+		if s.p.Config.Settings.Sandbox == "netblock" && slices.Contains(got.Unversioned, t) {
+			why += " (" + model.WithoutBlock + ")"
+		}
+		out = append(out, model.Note{Text: say(t + ": " + why)})
 	}
 	return out
 }

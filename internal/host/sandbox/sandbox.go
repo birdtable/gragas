@@ -144,6 +144,10 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	dir := filepath.Join(base, made.Name())
 	if err := s.fill(ctx, top, dir, p); err != nil {
+		if s.cfg.Block && errors.Is(err, port.ErrUnavailable) {
+			// no level is below the block with the setting netblock
+			err = fmt.Errorf("%w. Or: %s", err, model.WithoutBlock)
+		}
 		if rm := made.Remove(); rm != nil {
 			err = errors.Join(err, fmt.Errorf("and the scratch folder %s could not be removed: %w", filepath.ToSlash(dir), rm))
 		}

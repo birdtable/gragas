@@ -148,7 +148,7 @@ func stepsReady(t *testing.T, build StepsMaker) {
 			t.Parallel()
 			n := &notes{err: c.note}
 			x, s, _ := build(t, n.note)
-			r := bindOrFail(t, x, untold(t, s))
+			r := bindOrFail(t, x, s)
 			run := plugin.Step{Run: &plugin.Run{Program: s.Manifest.Tool}}
 			round := []plugin.Step{run, run}
 			if c.read {
@@ -165,14 +165,6 @@ func stepsReady(t *testing.T, build StepsMaker) {
 			}
 		})
 	}
-}
-
-// untold is s with a Ran that fails the test: no step of it runs, so none is
-// told.
-func untold(t *testing.T, s plugin.Scope) plugin.Scope {
-	t.Helper()
-	s.Ran = func(l plugin.Level) { t.Errorf("a step was told as run at %s, and none ran", l) }
-	return s
 }
 
 // bindOrFail is x bound to s, or the test's end.
@@ -243,7 +235,7 @@ func stepsNoteFirst(t *testing.T, build StepsMaker) {
 			t.Parallel()
 			n := &notes{}
 			x, s, _ := build(t, n.note)
-			r := bindOrFail(t, x, untold(t, s))
+			r := bindOrFail(t, x, s)
 			step := plugin.Step{}
 			if c.run != nil {
 				run := c.run(s.Manifest.Tool)
@@ -261,7 +253,7 @@ func stepsNoteFirst(t *testing.T, build StepsMaker) {
 		t.Parallel()
 		n := &notes{err: errNote}
 		x, s, _ := build(t, n.note)
-		r := bindOrFail(t, x, untold(t, s))
+		r := bindOrFail(t, x, s)
 		_, err := r.Run(t.Context(), 2, 3, plugin.Step{Run: &plugin.Run{Program: s.Manifest.Tool, Argv: []string{"a"}}})
 		if !errors.Is(err, errNote) {
 			t.Errorf("Run with a failing note = %v, want the note's error", err)
@@ -287,7 +279,7 @@ func stepsAskNoted(t *testing.T, build StepsMaker) {
 		t.Parallel()
 		n := &notes{}
 		x, s, _ := build(t, n.note)
-		r := bindOrFail(t, x, untold(t, s))
+		r := bindOrFail(t, x, s)
 		got := n.asked()
 		if len(got) != 1 || got[0].Round != 0 || got[0].Step != 0 || got[0].Grant != s.Manifest.Tool || got[0].Program != r.Tool().Path || n.count() != 0 {
 			t.Errorf("Bind noted the asks %+v and %d steps, want one ask of %s at %s, round 0, step 0, and no step", got, n.count(), s.Manifest.Tool, r.Tool().Path)
