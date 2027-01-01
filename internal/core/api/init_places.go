@@ -114,15 +114,12 @@ func placesSection(book model.Book, was, now map[string]any, files []string, say
 		return model.Section{}, err
 	}
 	_, known := examples(book.Vocabulary.Places)
-	words := map[string]bool{}
-	for _, d := range book.Vocabulary.Places {
-		words[d.ID] = d.Shape == "words"
-	}
 	said := func(id string, values []string) string {
-		if words[id] || files == nil {
+		place := declaredPlace(book, id)
+		if place.Shape == "words" || files == nil {
 			return strings.Join(values, ", ")
 		}
-		return strings.Join(withCounts(values, files), ", ")
+		return strings.Join(withCounts(place, values, files), ", ")
 	}
 	var lines, open []string
 	for _, id := range slices.Sorted(maps.Keys(after.places)) {
@@ -172,12 +169,12 @@ func askedBy(book model.Book, id string) string {
 }
 
 // withCounts is each pattern with the number of files it takes in.
-func withCounts(patterns, files []string) []string {
+func withCounts(d model.Place, patterns, files []string) []string {
 	out := make([]string, len(patterns))
 	for i, p := range patterns {
 		n := 0
 		for _, file := range files {
-			if takes(patterns[i:i+1], file) {
+			if takes(readAs(d, patterns[i:i+1]), file) {
 				n++
 			}
 		}

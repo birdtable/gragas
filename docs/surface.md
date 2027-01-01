@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c39971b7c7253953ced82ac3247b12429d75a388e9ac7c21ff48bbf6332fca0e`
+Listing digest: `sha256:ff626f8ee6e39ff4c183ae9eb2fe837b7475e4545c99b2b1f92c4a0c773f4033`
 
-Listing sum: `5d8b5c50a5126062f46c81084365cde6177813f50b6b2f81b4921b00dd558973`
+Listing sum: `990ef42350213a7fb129e22fe90fa952fe478398d30d78975273174d3f2cc6f3`
 
 ## internal/port
 
@@ -247,7 +247,7 @@ Listing sum: `5d8b5c50a5126062f46c81084365cde6177813f50b6b2f81b4921b00dd558973`
 
 ## internal/model
 
-1183 exported names.
+1184 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -320,6 +320,7 @@ Listing sum: `5d8b5c50a5126062f46c81084365cde6177813f50b6b2f81b4921b00dd558973`
 - `CauseBaseCopy` (const) **internal**: `GateCause = "base-copy"` - CauseBaseCopy: a file's copy at the merge base is past the read cap and the file now holds a counted line, which cannot be told from an old one.
 - `CauseBuild` (const) **internal**: `GateCause = "installed-build"` - CauseBuild: a must rule's tool reads its release from an installed build, and none was found, or loads packages that are not installed.
 - `CauseConfig` (const) **internal**: `GateCause = "config"` - CauseConfig: a tool config changed and what it switches off cannot be told.
+- `CauseEmptyPlace` (const) **internal**: `GateCause = "empty-place"` - CauseEmptyPlace: a place the pin names takes in no tracked file, and a must rule that fills from it has files it is about.
 - `CauseFile` (const) **internal**: `GateCause = "file"` - CauseFile: a file that is new or changed since the merge base could not be read, or is past the read cap, so it was not counted.
 - `CauseFolders` (const) **internal**: `GateCause = "check-folders"` - CauseFolders: a must rule binds the script check, and the checks file names no folder to look in.
 - `CauseHistory` (const) **internal**: `GateCause = "history"` - CauseHistory: the repository's history could not be opened or read (no git is named, git refused, or its files could not be listed or read).
@@ -2946,3 +2947,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `453f8e48a273fd3815d4c336966a66d0c3934679c56ad49bc65ab04ff165dd49` port gains ErrCacheUnread, what Medium's Held matches for a tag the releases cache holds and could not read. Internal.
 - step `f987898d5be683fd2989738259e08653b32be899cc5289d97368ca70b3877e2f` port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal
 - step `8e9715da0b63a862c9a1ad494825e5a6c4286408e4ef8577a1eb6e537cd90c5a` The sandbox setting netblock holds every program of a tool: port.Sandbox gains Floor, model.Prepare gains Claim, model gains WithoutBlock, MayBeTheBlock and SettingOff, and port gains ErrMayBeTheBlock. Internal.
+- step `3b8397d2ab0eda1cbcbd6127a5a9db6ce6cf6fa3c7a249159de0fc4c61d73d80` model gains CauseEmptyPlace, listed by GateCauses: a named place that takes in no tracked file ends check not ready for a must rule in force. A new value of cause in check --json, with a Next line of its own. Internal.

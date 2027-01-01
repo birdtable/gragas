@@ -181,7 +181,7 @@ func TestAPlainRuleOnAFilledRulesKeyIsJudgedWithoutThePlaces(t *testing.T) {
 			more := projectWithPlaced()
 			more["a.json"] = c.config
 			var plain model.RuleID
-			ports, root, ask := projectWithBook(t, denyAt{"", `"places":{"views":["ui/**"]},`}, more, map[string]any{"/deny/0": "views"},
+			ports, root, ask := projectWithBook(t, denyAt{member: `"places":{"views":["ui/**"]},`}, more, map[string]any{"/deny/0": "views"},
 				func(book *model.Book) {
 					for i, r := range book.Rules {
 						for k := range r.Bindings {
@@ -234,5 +234,66 @@ func TestSidesStatedApartHoldWithoutThePlaces(t *testing.T) {
 		if len(found) != want {
 			t.Errorf("%q: findings about max %q, want %d\n%s", config, found, want, placeRows(got))
 		}
+	}
+}
+
+// TestCheckNamesAnEditedPlacedFileOfAConfigInCode: a placed file that was
+// edited is named and fails the check where the tool's config is code, and the
+// tool answers what the config holds without a fault.
+//
+// Risk: a config that is code takes the placed file in, so its print shows the
+// edit as the project's own settings, and check passes. Planted: the placed
+// files taken out of installedChecks loses the edit.
+func TestCheckNamesAnEditedPlacedFileOfAConfigInCode(t *testing.T) {
+	t.Parallel()
+	const config = "a.mjs"
+	for name, c := range map[string]struct {
+		edited map[string]string
+		want   []string
+	}{
+		"as placed": {},
+		"edited":    {edited: map[string]string{firstPlaced: "another\n"}, want: []string{firstPlaced}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			more := projectWithPlaced()
+			delete(more, "a.json")
+			more[config] = "import placed from \"./" + firstPlaced + "\";\nexport default [...placed];\n"
+			printed := false
+			ports, root, ask := projectWithBook(t, denyAt{member: `"places":{"views":["ui/**"]},`, edited: c.edited}, more,
+				map[string]any{"/deny/0": "views"}, func(*model.Book) {}, func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) {
+					p.Facts.Config = &plugin.ToolConfig{Files: []string{config}, Beside: []string{}}
+					p.Facts.Needs = []string{plugin.FeaturePlacedHeld}
+					p.OnEntries = func(q plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+						read := plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "deny", On: true}}}
+						if q.Config[0].Path == config {
+							printed, read.Held = true, []string{firstPlaced, secondPlaced}
+						}
+						return read, nil
+					}
+				})
+			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !printed || strings.Contains(placeRows(got), "isn't held") {
+				t.Errorf("the config was read %v, rows %s, want a print without a fault", printed, placeRows(got))
+			}
+			var differs []string
+			// the world's placed files are not the release's, which another
+			// finding says; this one is of the lock's digest
+			for _, f := range ofKind(got, model.GateInstalledFileDiffers) {
+				if !strings.Contains(f.Msg, "and the lock holds sha256:") {
+					continue
+				}
+				differs = append(differs, f.File)
+				if !f.Fails() {
+					t.Errorf("finding %+v does not fail the check", f)
+				}
+			}
+			if !slices.Equal(differs, c.want) {
+				t.Errorf("files that differ %v, want %v; findings %+v", differs, c.want, got.Findings)
+			}
+		})
 	}
 }

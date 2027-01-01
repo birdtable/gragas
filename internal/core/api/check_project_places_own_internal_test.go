@@ -117,8 +117,9 @@ func TestAnOwnGroupsListedNameIsInNoRowOfTheListing(t *testing.T) {
 func TestAGroupOfAWholeSetThatTakesInNoFileIsSaid(t *testing.T) {
 	t.Parallel()
 	pinned := map[string]any{"libs": map[string]any{"mail": []any{"lib/mial/**"}, "cache": []any{"lib/cache/**"}}}
-	got := emptyPlaces(ownBook(), pinned, []model.RuleID{"go.a.1"}, "", waitingLook{known: true, look: func() markLook {
-		return markLook{paths: []string{"lib/cache/a.go", "lib/mail/a.go"}}
+	paths := []string{"lib/cache/a.go", "lib/mail/a.go"}
+	got := emptyPlaces(ownBook(), pinned, []model.RuleID{"go.a.1"}, "", paths, waitingLook{known: true, look: func() markLook {
+		return markLook{paths: paths}
 	}})
 	// cache takes in a file the rule is about, so only mail takes in none
 	if len(got) != 1 || !strings.HasPrefix(got[0].Msg, "libs.mail takes in 0 files") {

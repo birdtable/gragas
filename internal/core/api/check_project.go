@@ -258,7 +258,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	})}
 	unplaced, placeExempt, standing := unplacedRules(rep.Book, bs, sc.by, out, heldOff{elsewhere, skipped, clears}, looked)
 	out.NotChecked = append(out.NotChecked, standing...)
-	out.NotChecked = append(out.NotChecked, emptyPlaces(rep.Book, l.Pin.Places, mustHeldBy(rep.Book, bs, toolsInPlay(bs), skipped), l.Folder, looked)...)
+	out.NotChecked = append(out.NotChecked, emptyPlaces(rep.Book, l.Pin.Places, heldByAny(rep.Book, bs, skipped), l.Folder, aboutFiles(tracked().Paths, l.Folder, nil, nil), looked)...)
 	out.Exempt = append(out.Exempt, slices.Concat(exempt, placeExempt)...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
