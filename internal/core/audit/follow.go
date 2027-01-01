@@ -37,7 +37,10 @@ type Target struct {
 type TargetRun struct {
 	Text     string
 	Forgiven bool
-	Vars     []string
+	// Loose says the shell of the command goes on after a failed line, and
+	// Pipefail that a pipeline fails when any command of it does.
+	Loose, Pipefail bool
+	Vars            []string
 }
 
 // FollowInput is what the follower reads.
@@ -181,17 +184,17 @@ func (f *follower) targets(tool string, args []string, s shellState) {
 
 func (f *follower) target(tool, name string, s shellState) {
 	f.into(tool+" "+name, func() {
+		// what is read of a target is followed, whatever else of it is not
 		t, why := f.in.Target(tool, name)
 		if why != "" {
 			f.lose(why)
-			return
 		}
 		for _, call := range t.Calls {
 			f.target(tool, call, s)
 		}
 		// a failed command ends a target, so each one counts
 		for _, run := range t.Runs {
-			inner := shellState{errexit: true, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars)}
+			inner := shellState{errexit: !run.Loose, pipefail: run.Pipefail, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars)}
 			f.shell(t.File, run.Text, inner)
 		}
 	})

@@ -308,6 +308,11 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 	for i, v := range task.List("cmds") {
 		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail, lists: listed(task)}, seen)...)
 	}
+	if env := envOf(task); len(env) > 0 {
+		for i := range out {
+			out[i].env = slices.Concat(env, out[i].env)
+		}
+	}
 	if !top {
 		out = t.heldBy(task, name, out)
 	}

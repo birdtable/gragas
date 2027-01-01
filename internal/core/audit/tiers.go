@@ -442,6 +442,9 @@ type command struct {
 	// pipefail says a set: of the member, its task or the file turns the shell
 	// option pipefail on, so a pipeline fails when any command of it does.
 	pipefail bool
+	// env are the variables the file and the tasks set for the command, each
+	// NAME=value.
+	env []string
 }
 
 // setNames are the shell options a set: value names, from a string or a list.
