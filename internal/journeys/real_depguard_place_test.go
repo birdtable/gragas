@@ -1,7 +1,6 @@
 package journeys
 
 import (
-	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -81,24 +80,37 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 			if config := read(t, at, placedPreset); !strings.Contains(config, want) {
 				t.Fatalf("the built file has no %s:\n%s", want, config)
 			}
-			host := maps.Clone(map[string]string{"PATH": os.Getenv("PATH"), homeKey: testenv.TempDir(t), "GOTOOLCHAIN": "local", "GOLANGCI_LINT_CACHE": testenv.TempDir(t)})
-			vars := make([]string, 0, len(host))
-			for _, k := range slices.Sorted(maps.Keys(host)) {
-				vars = append(vars, k+"="+host[k])
+			flagged(t, linter, at, project, banned, named)
+			if project != "" {
+				return
 			}
-			out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", placedPreset,
-				"--max-issues-per-linter=0", "--max-same-issues=0", "--output.text.print-issued-lines=false", "./..."}})
-			if err != nil || code != 1 {
-				t.Fatalf("golangci-lint ended %d, %v:\n%s", code, err, out)
-			}
-			for _, folder := range banned {
-				if file := path.Join(project, folder, "p.go") + ":"; !strings.Contains(out, file) {
-					t.Errorf("flag in %s is not found:\n%s", folder, out)
-				}
-			}
-			if file := path.Join(project, named, "p.go") + ":"; strings.Contains(out, file) {
-				t.Errorf("flag in the named folder is found:\n%s", out)
-			}
+			// an example's run: a copy that no repository holds, whose folders
+			// count from the run's own
+			copied := testenv.TempDir(t)
+			put(t, copied, files)
+			put(t, copied, map[string]string{placedPreset: replaced(t, read(t, at, placedPreset), "gitroot", "wd", 1)})
+			flagged(t, linter, copied, project, banned, named)
 		})
+	}
+}
+
+// flagged runs the real golangci-lint in at with the built file and a cache of
+// its own, and holds that flag is found in each banned folder of project and
+// not in named.
+func flagged(t *testing.T, linter, at, project string, banned []string, named string) {
+	t.Helper()
+	vars := []string{"PATH=" + os.Getenv("PATH"), homeKey + "=" + testenv.TempDir(t), "GOTOOLCHAIN=local", "GOLANGCI_LINT_CACHE=" + testenv.TempDir(t)}
+	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", placedPreset,
+		"--max-issues-per-linter=0", "--max-same-issues=0", "--output.text.print-issued-lines=false", "./..."}})
+	if err != nil || code != 1 {
+		t.Fatalf("golangci-lint in %s ended %d, %v:\n%s", at, code, err, out)
+	}
+	for _, folder := range banned {
+		if file := path.Join(project, folder, "p.go") + ":"; !strings.Contains(out, file) {
+			t.Errorf("flag in %s is not found:\n%s", folder, out)
+		}
+	}
+	if file := path.Join(project, named, "p.go") + ":"; strings.Contains(out, file) {
+		t.Errorf("flag in the named folder is found:\n%s", out)
 	}
 }
