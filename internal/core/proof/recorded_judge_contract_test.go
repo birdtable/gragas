@@ -146,6 +146,11 @@ func goodRegenerated() []side {
 	}}}
 }
 
+// goodFresh is the good side of the judge that holds a list of generated files.
+func goodFresh() []side {
+	return []side{{judge: "generated-fresh", good: []string{generatedLine("gen/a.txt", "routes.out")}}}
+}
+
 // openWritten opens a run that holds the items and the generator's file.
 func openWritten(t *testing.T, items []string, written string) proof.OpenedRun {
 	t.Helper()
@@ -564,11 +569,31 @@ func TestAListOfGeneratedFilesIsHeldEachToItsGenerator(t *testing.T) {
 				held.Files = held.Files[:1]
 			}
 			v := proof.HoldRecorded(run, proof.RecordedAsk{
-				Judge: "catalogue-regenerated", Words: words, Commit: madeAt(), Tree: madeOf(), Beside: new(int), Facts: held,
+				Judge: "generated-fresh", Words: words, Commit: madeAt(), Tree: madeOf(), Beside: new(int), Facts: held,
 			})
 			if v.Answer != c.answer || c.why != "" && !said(v, c.answer, c.why) {
 				t.Errorf("got %+v, want %d: %s", v, c.answer, c.why)
 			}
 		})
+	}
+}
+
+// TestNeitherJudgeOfGeneratedFilesTakesTheOthersRecord holds the two judges apart.
+//
+// Risk: a list that names any file stands in for the catalogue of routes, which is then never compared.
+func TestNeitherJudgeOfGeneratedFilesTakesTheOthersRecord(t *testing.T) {
+	t.Parallel()
+	for judgeName, items := range map[string][]string{
+		"catalogue-regenerated": {generatedLine("gen/a.txt", "routes.out")},
+		"generated-fresh":       goodRegenerated()[0].good,
+	} {
+		run := openWritten(t, items, committed)
+		if run.Err != nil {
+			t.Fatal(run.Err)
+		}
+		v, ok := proof.JudgeRecorded(judgeName, run.Record, served())
+		if !ok || v.Answer != proof.RecordNotChecked || !said(v, proof.RecordNotChecked, "a needed item is missing") {
+			t.Errorf("%s: got %+v and %v", judgeName, v, ok)
+		}
 	}
 }

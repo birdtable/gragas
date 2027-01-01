@@ -138,7 +138,9 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 func generatorItems(judge string) []string {
 	switch judge {
 	case "catalogue-regenerated":
-		return []string{"regenerated", "generated"}
+		return []string{"regenerated"}
+	case "generated-fresh":
+		return []string{"generated"}
 	case "surface-marks":
 		return []string{"surface-written"}
 	}

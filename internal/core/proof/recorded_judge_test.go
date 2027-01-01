@@ -82,7 +82,7 @@ func TestARecordedJudgeGoodSides(t *testing.T) {
 	for _, s := range goodSupply() {
 		tested = append(tested, s.judge) // TestAJudgeOfSupplyGoodSides judges them
 	}
-	for _, s := range goodRegenerated() {
+	for _, s := range append(goodRegenerated(), goodFresh()...) {
 		tested = append(tested, s.judge) // TestAJudgeOfACatalogueReadsWhatItsGeneratorWrote judges it
 	}
 	for _, s := range goodFaults() {

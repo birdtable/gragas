@@ -13,6 +13,7 @@ func contractJudges() []RecordedJudge {
 	return []RecordedJudge{
 		{"setting-observed", []string{"setting-probe"}, judgeSettingObserved},
 		{"catalogue-regenerated", []string{"catalogue", "regenerated"}, judgeCatalogueRegenerated},
+		{"generated-fresh", []string{"generated"}, judgeGeneratedFresh},
 		{"hidden-refused", []string{"catalogue", "refusals", "shown-action", "hidden-action"}, judgeHiddenRefused},
 		{
 			"unvouched-refused", []string{"catalogue", "refusals", "unvouched", "uncatalogued", "listener-request"},
@@ -279,17 +280,20 @@ func (b *bench) cited(it RecordItem) {
 	b.ran(slices.Contains(b.facts.Files, file), it, labelled("path", file.Path), "the digest is not the file's")
 }
 
-// judgeCatalogueRegenerated holds each committed generated file to what its
-// generator writes now: every file of a record's list, and the catalogue of
-// routes, which a record without a list must hold.
-func judgeCatalogueRegenerated(b *bench) {
+// judgeGeneratedFresh holds each committed file of a record's list to what its
+// generator writes now. The list holds one at least.
+func judgeGeneratedFresh(b *bench) {
 	list := b.each("generated")
+	if len(list) == 0 {
+		b.missing("generated", nil, "")
+	}
 	for _, it := range list {
 		b.generated(it)
 	}
-	if len(list) > 0 && len(b.each("catalogue"))+len(b.each("regenerated")) == 0 {
-		return
-	}
+}
+
+// judgeCatalogueRegenerated holds the committed catalogue to what its generator writes now.
+func judgeCatalogueRegenerated(b *bench) {
 	catalogue, held := b.catalogue()
 	again, ran := b.one("regenerated")
 	if !held || !ran {
