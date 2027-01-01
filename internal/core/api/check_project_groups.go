@@ -199,7 +199,11 @@ func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead 
 			got, said := of.sc.by.group(ctx, read, of.l, src, g)
 			out.got, configs, bindings = append(out.got, got), append(configs, said...), append(bindings, g.bindings...)
 		} else {
-			out.got = append(out.got, checkGroup(ctx, one, src, g))
+			in := one
+			if of.sc.judges != nil {
+				in.Weigh, in.Against = of.sc.judges(folderOr(g.dir, of.l.Folder))
+			}
+			out.got = append(out.got, checkGroup(ctx, in, src, g))
 		}
 	}
 	if len(configs) > 0 {

@@ -16,7 +16,10 @@ import (
 // lifts in a unit.
 type scoped struct {
 	// by judges the tools read by their plugin.
-	by     pluginTools
+	by pluginTools
+	// judges, when set, are the weighing of the other tools' configs of a
+	// folder, counted from the repository's root.
+	judges func(folder string) (audit.Weigh, audit.Against)
 	all    []audit.Binding
 	inUnit [][]audit.Binding
 	exempt []string

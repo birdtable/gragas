@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` and `gragas explain` hold a config against the value a line of the pin's `change` gives a setting, in the folders the line covers.
+time: 2027-01-01T01:00:00Z

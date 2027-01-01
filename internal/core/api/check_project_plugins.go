@@ -69,6 +69,8 @@ type pluginTools struct {
 	waits  map[waitingBinding]bool
 	// pinOut is what the pin's lines of skip and take leave out.
 	pinOut []plugin.RuleLeftOut
+	// given are the values of the pin's change.
+	given givenValues
 }
 
 // pluginManifests are the manifests of the approved plugins of the tools bs
@@ -149,6 +151,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
+		want.Entries = p.given.entries(src.Tool, unit, want.Entries)
 		p.dropUnjudged(src.Tool, at, &want, &got)
 		var aside []takenAway
 		got.Entries, aside = setAside(at, want.Entries, got.Entries)
