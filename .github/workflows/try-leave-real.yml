@@ -1,0 +1,45 @@
+# A throwaway run of the four leave cases with the real linters, on its branch. It is never landed.
+name: try-leave-real
+
+on:
+  push:
+    branches: [try-leave-real]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - TestRealPluginsATypeScriptProjectBuildsAsBeforeOnceItLeft
+          - TestRealPluginsATypeScriptProjectKeepingItsSettingsStillLints
+          - TestRealPluginsAGoProjectBuildsAsBeforeOnceItLeft
+          - TestRealPluginsAGoProjectKeepingItsSettingsStillLints
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the plugins at the commit the real-plugin jobs name
+        run: |
+          plugins=$(sed -n 's/^plugins=//p' gate/ci-real-plugins.sh)
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git .gragas/real-plugins
+          git -C .gragas/real-plugins checkout --quiet --detach "$plugins"
+          [ "$(git -C .gragas/real-plugins rev-parse HEAD)" = "$plugins" ]
+      - name: the case
+        env:
+          CASE: ${{ matrix.case }}
+        run: go test -count=1 -v -timeout 6m -run "^${CASE}\$" ./internal/journeys
