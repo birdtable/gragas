@@ -184,7 +184,7 @@ func TestAJudgeOfACatalogueReadsWhatItsGeneratorWrote(t *testing.T) {
 		answer  proof.RecordAnswer
 		why     string
 	}{
-		"another catalogue written": {good, committed + "PUT /notes\n", proof.RecordFinding, "writes another catalogue"},
+		"another catalogue written": {good, committed + "PUT /notes\n", proof.RecordFinding, "writes another file than the committed one"},
 		"nothing written":           {good, "", proof.RecordNotChecked, "output is empty"},
 		"a digest not the file's": {[]string{catalogueLine("old\n", goodRoutes, ""), good[1]}, "old\n",
 			proof.RecordRefused, "not the file's"},
@@ -513,5 +513,62 @@ func TestAValueOfAContractThatIsNotOfTheFormIsRefused(t *testing.T) {
 	twice := side{good: []string{settingLine("limit", "a", "a", "b"), settingLine("limit", "a", "a", "b")}}
 	if _, err := proof.ReadRecord("acme", []byte(recordText(twice))); err == nil || !strings.Contains(err.Error(), "a second item") {
 		t.Errorf("one setting twice: got %v", err)
+	}
+}
+
+func generatedLine(path, output string) string {
+	return fmt.Sprintf(`{"item":"generated","path":%q,"output":%q}`, path, output)
+}
+
+// TestAListOfGeneratedFilesIsHeldEachToItsGenerator holds each committed file of a list to what its generator wrote.
+//
+// Risk: one file of several lags, is not committed, or stands as a failed generator left it, and the run passes.
+func TestAListOfGeneratedFilesIsHeldEachToItsGenerator(t *testing.T) {
+	t.Parallel()
+	facts := proof.RecordFacts{Files: []proof.RecordedFile{
+		{Path: "gen/a.txt", Digest: digest.Prefixed([]byte("a\n"))}, {Path: "gen/b.txt", Digest: digest.Prefixed([]byte("b\n"))},
+	}}
+	both := []string{generatedLine("gen/a.txt", "a.out"), generatedLine("gen/b.txt", "b.out")}
+	words := []string{"task", "generate"}
+	for name, c := range map[string]struct {
+		items  []string
+		b      string
+		exit   int64
+		answer proof.RecordAnswer
+		why    string
+	}{
+		"as committed":        {items: both, b: "b\n", answer: proof.RecordNothingFound},
+		"a file that differs": {items: both, b: "other\n", answer: proof.RecordFinding, why: "writes another file than the committed one"},
+		"a file that is gone": {items: both, b: "b\n", answer: proof.RecordFinding, why: "is no committed file"},
+		"a new file git does not track": {
+			items: []string{both[0], generatedLine("gen/new.txt", "b.out")}, b: "b\n", answer: proof.RecordFinding, why: "is no committed file",
+		},
+		"a generator that failed": {items: both, b: "b\n", exit: 1, answer: proof.RecordRefused, why: "did not exit 0"},
+		"nothing written":         {items: both, answer: proof.RecordNotChecked, why: "output is empty"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			runs, err := opened(t, joined(runFolder(t, "first", map[string]string{
+				"record.jsonl": recordText(side{good: c.items}), "a.out": "a\n", "b.out": c.b,
+			})), nil)
+			if err != nil || len(runs) != 1 || runs[0].Err != nil {
+				t.Fatalf("got %+v and %v", runs, err)
+			}
+			run := runs[0]
+			run.Run.Tree = madeOf()
+			run.Run.Commands = []proof.RecordedCommand{
+				wrote(0, words[0], words[1:], "record.jsonl"), wrote(0, "gen", nil, "a.out"), wrote(c.exit, "gen", nil, "b.out"),
+			}
+			held := facts
+			if name == "a file that is gone" {
+				held.Files = held.Files[:1]
+			}
+			v := proof.HoldRecorded(run, proof.RecordedAsk{
+				Judge: "catalogue-regenerated", Words: words, Commit: madeAt(), Tree: madeOf(), Beside: new(int), Facts: held,
+			})
+			if v.Answer != c.answer || c.why != "" && !said(v, c.answer, c.why) {
+				t.Errorf("got %+v, want %d: %s", v, c.answer, c.why)
+			}
+		})
 	}
 }

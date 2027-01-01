@@ -279,8 +279,17 @@ func (b *bench) cited(it RecordItem) {
 	b.ran(slices.Contains(b.facts.Files, file), it, labelled("path", file.Path), "the digest is not the file's")
 }
 
-// judgeCatalogueRegenerated holds the committed catalogue to what its generator writes now.
+// judgeCatalogueRegenerated holds each committed generated file to what its
+// generator writes now: every file of a record's list, and the catalogue of
+// routes, which a record without a list must hold.
 func judgeCatalogueRegenerated(b *bench) {
+	list := b.each("generated")
+	for _, it := range list {
+		b.generated(it)
+	}
+	if len(list) > 0 && len(b.each("catalogue"))+len(b.each("regenerated")) == 0 {
+		return
+	}
 	catalogue, held := b.catalogue()
 	again, ran := b.one("regenerated")
 	if !held || !ran {
@@ -295,6 +304,28 @@ func judgeCatalogueRegenerated(b *bench) {
 	// The digest is counted from the output's own bytes: no byte of it is said.
 	written := digest.Prefixed(output)
 	labels := labelled("path", catalogue.Values.Text("path"))
-	b.finds(written != catalogue.Values.Text("digest"), catalogue, labels, "the generator writes another catalogue than the committed one", 0)
+	b.finds(written != catalogue.Values.Text("digest"), catalogue, labels, anotherFile, 0)
 	b.judged([]RecordItem{again})
+}
+
+// anotherFile is the fault of a committed file its generator would write otherwise.
+const anotherFile = "the generator writes another file than the committed one"
+
+// generated holds one committed file to the output its generator wrote in this run.
+func (b *bench) generated(it RecordItem) {
+	path := it.Values.Text("path")
+	labels := labelled("path", path)
+	output := b.record.outputs[it.Values.Text("output")]
+	at := slices.IndexFunc(b.facts.Files, func(f RecordedFile) bool { return f.Path == path })
+	switch {
+	case b.facts.TooLarge:
+		b.ran(false, it, labels, "the files the record names have over 64 MiB together, so none was read")
+	case len(output) == 0:
+		b.say(RecordPart{Answer: RecordNotChecked, Why: "the generator's output is empty", Item: it.Name, Line: it.Line, Labels: labels})
+	case at < 0:
+		b.finds(true, it, labels, "the generated file is no committed file", 0)
+	default:
+		b.finds(digest.Prefixed(output) != b.facts.Files[at].Digest, it, labels, anotherFile, 0)
+		b.judged([]RecordItem{it})
+	}
 }

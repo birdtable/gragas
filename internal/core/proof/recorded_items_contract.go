@@ -16,6 +16,7 @@ func contractItems() []itemRow {
 			"path": textKey(), "digest": digestKey(), "routes": manyKey(1, notARouteText), "public": manyKey(0, notARouteText),
 		}},
 		{"regenerated", true, "", "test", map[string]recordKey{"output": textKey()}},
+		{"generated", true, "path", "test", map[string]recordKey{"path": textKey(), "output": textKey()}},
 		{"refusals", true, "", "test", map[string]recordKey{"statuses": statusesKey()}},
 		{"shown-action", true, "action", "test", map[string]recordKey{"action": labelKey(), "status": statusKey()}},
 		{"hidden-action", true, "action", "test", map[string]recordKey{
@@ -187,7 +188,7 @@ func (r *Record) CitedPaths() []string {
 	var out []string
 	for _, it := range r.Items {
 		path := it.Values.Text("path")
-		if slices.Contains([]string{"catalogue", "contract", "golden", "surface", quarantineFile, budgetFile, eventRowItem, "lens-prompt", "lens-bad", "lens-control", "claim-artefact"}, it.Name) && path != "" &&
+		if slices.Contains([]string{"catalogue", "generated", "contract", "golden", "surface", quarantineFile, budgetFile, eventRowItem, "lens-prompt", "lens-bad", "lens-control", "claim-artefact"}, it.Name) && path != "" &&
 			!slices.Contains(out, path) {
 			out = append(out, path)
 		}
