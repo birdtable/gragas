@@ -33,13 +33,13 @@ func importingFlag(name string) string {
 	return "// Package " + name + " parses a flag.\npackage " + name + "\n\nimport \"flag\"\n\n// Name is a flag.\nvar Name = flag.String(\"name\", \"\", \"a name\")\n"
 }
 
-// TestRealDepguardLetsTheExcludedFolderGoAndNoOther: the built file lets flag
+// TestRealPluginsDepguardLetsTheExcludedFolderGoAndNoOther: the built file lets flag
 // be imported in the named folder of the project and nowhere else, in a project
 // at the root and in one below it, in a checkout whose own path holds the
 // folder. Each run has a cache of its own, so that none answers for another.
 // Risk: a folder matched wherever it lies, which lets go a deeper copy, and
 // everything in a checkout at such a path.
-func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
+func TestRealPluginsDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 	t.Parallel()
 	plugins := realPlugins(t)
 	if plugins == "" {
@@ -100,7 +100,7 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 func flagged(t *testing.T, linter, at, project string, banned []string, named string) {
 	t.Helper()
 	vars := []string{"PATH=" + os.Getenv("PATH"), homeKey + "=" + testenv.TempDir(t), "GOTOOLCHAIN=local", "GOLANGCI_LINT_CACHE=" + testenv.TempDir(t)}
-	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", placedPreset,
+	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--allow-parallel-runners", "--config", placedPreset,
 		"--max-issues-per-linter=0", "--max-same-issues=0", "--output.text.print-issued-lines=false", "./..."}})
 	if err != nil || code != 1 {
 		t.Fatalf("golangci-lint in %s ended %d, %v:\n%s", at, code, err, out)
