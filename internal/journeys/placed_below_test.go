@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -26,6 +27,7 @@ func sameFromBelow(t *testing.T, dir string, env map[string]string) {
 		for _, part := range parts {
 			said.WriteString(part + ": " + string(doc[part]) + "\n")
 		}
+		astGrepRead(t, at, args[0], doc)
 		return r.code, said.String()
 	}
 	both := func(when string, end int, says string) {
@@ -58,4 +60,37 @@ func sameFromBelow(t *testing.T, dir string, env map[string]string) {
 	put(t, dir, map[string]string{workflow: off})
 	both("no-console off on the CI line", 1, "no-console")
 	put(t, dir, map[string]string{workflow: was})
+}
+
+// astGrepRead fails where the document of command, called in at, says ast-grep
+// was not read: two calls that read nothing would answer alike.
+func astGrepRead(t *testing.T, at, command string, doc map[string]json.RawMessage) {
+	t.Helper()
+	rows := func(part string) (tools []string) {
+		var held []struct {
+			Tool string `json:"tool"`
+			Word string `json:"word"`
+			Msg  string `json:"msg"`
+		}
+		if data := doc[part]; data != nil {
+			if err := json.Unmarshal(data, &held); err != nil {
+				t.Fatalf("%s in %s: %s is no list of rows: %v\n%s", command, at, part, err, data)
+			}
+		}
+		for _, row := range held {
+			if part != "not_checked" || strings.HasPrefix(row.Msg, "ast-grep rules were not checked") {
+				tools = append(tools, row.Tool)
+			}
+		}
+		return tools
+	}
+	if command == "check" {
+		if slices.Contains(rows("not_checked"), "ast-grep") {
+			t.Errorf("check in %s did not read ast-grep: %s", at, doc["not_checked"])
+		}
+		return
+	}
+	if !slices.Contains(rows("observations"), "ast-grep") || slices.Contains(rows("not_read"), "ast-grep") {
+		t.Errorf("explain in %s did not read ast-grep: observations %s, not read %s", at, doc["observations"], doc["not_read"])
+	}
 }
