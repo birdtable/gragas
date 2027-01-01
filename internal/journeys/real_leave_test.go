@@ -95,10 +95,11 @@ func typeScriptLeaver(t *testing.T, plugins string) leaver {
 		build: []string{"node_modules/.bin/eslint .", "node_modules/.bin/tsc --noEmit"},
 		setUp: func() { a.adopt(t, "ts") },
 		breaches: map[string]string{
-			"src/p.ts": "export var p = 1;\n",
+			"src/p.ts": "export var p = 1;\nconsole.log(p);\n",
 			"src/q.ts": "export function g(x: number) {\n  if (x) {\n    return 1;\n  }\n}\n",
 		},
-		reports: map[string]string{"node_modules/.bin/eslint .": `no-var`, "node_modules/.bin/tsc --noEmit": `TS7030`},
+		reports: map[string]string{"node_modules/.bin/eslint .": `no-var`, "node_modules/.bin/tsc --noEmit": `TS7030`,
+			"node_modules/.bin/ast-grep scan": `console\.log is left in`},
 	}
 }
 
