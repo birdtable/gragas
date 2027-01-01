@@ -35,6 +35,18 @@ if [ "${GITHUB_JOB:-}" = changes ]; then
   exit 0
 fi
 
+# The nightly's cache-write jobs restore the entry before theirs, build and save the result, so every
+# entry would keep the builds of all those before it, and every job downloads and unpacks them. The
+# build cache is emptied before anything is built into it. An entry restored under its own key
+# (SETUP_GO_LIB_HIT, from setup-go-lib) is never written again, so it is left as it is.
+case "${GITHUB_JOB:-}" in
+cache-write*)
+  if [ "${SETUP_GO_LIB_HIT:-}" != exact ]; then
+    go clean -cache
+  fi
+  ;;
+esac
+
 # The tools: go-task is the release binary of tools.lock, which the shared tools folder (test.yml's tools-bin) holds from
 # the nightly's cache and puts on PATH before this runs; where it is not there (a run that has no shared folder) it is built
 # from its pinned module, tools/task/go.mod. Then task tools fetches the module cache, builds the go

@@ -187,7 +187,8 @@ func (r *Record) CitedPaths() []string {
 	var out []string
 	for _, it := range r.Items {
 		path := it.Values.Text("path")
-		if slices.Contains([]string{"catalogue", "contract", "golden", "surface", quarantineFile, budgetFile, eventRowItem}, it.Name) && !slices.Contains(out, path) {
+		if slices.Contains([]string{"catalogue", "contract", "golden", "surface", quarantineFile, budgetFile, eventRowItem, "lens-prompt", "lens-bad", "lens-control", "claim-artefact"}, it.Name) && path != "" &&
+			!slices.Contains(out, path) {
 			out = append(out, path)
 		}
 	}

@@ -209,7 +209,8 @@ func (p spot) commandOutputs(run *RecordedRun, r *Record, read map[string][]byte
 
 // otherOutputs adds to out what the items name that are no streams of a command.
 func (p spot) otherOutputs(r *Record, read map[string][]byte, writes func(string) bool, out map[string][]byte) error {
-	// The other items name any output of the run but the record, a hostile name one of the writing command's.
+	// The other items name any output of the run but the record, a hostile name and a planted word one of the writing
+	// command's: an old file never holds a name or a word made up for this run.
 	for _, it := range r.Items {
 		if runsACommand(it.Name) {
 			continue
@@ -221,11 +222,14 @@ func (p spot) otherOutputs(r *Record, read map[string][]byte, writes func(string
 				p.line = it.Line
 				return p.in(key).refuse("run.json has no output of that name beside " + recordFile)
 			}
-			if it.Name == "hostile-name" && !writes(name) {
+			if slices.Contains([]string{"hostile-name", plantedWordItem, wordOutputItem}, it.Name) && !writes(name) {
 				p.line = it.Line
 				return p.in(key).refuse("not an output of the command that wrote " + recordFile)
 			}
-			out[name] = b
+			// The output that holds a planted word is for no judge.
+			if it.Name != plantedWordItem {
+				out[name] = b
+			}
 		}
 	}
 	return nil
@@ -240,10 +244,13 @@ func outputKeys(item string) []string {
 		return []string{"history_before", "history_after"}
 	case sourceItem:
 		return []string{"readable", "unreadable"}
-	case "regenerated", "surface-written", quarantineFile, budgetFile, metricReportItem, metricGoneItem:
+	case "regenerated", "surface-written", quarantineFile, budgetFile, metricReportItem, metricGoneItem,
+		wordOutputItem:
 		return []string{"output"}
 	case eventRowItem:
 		return []string{"output", "row", "internal"}
+	case plantedWordItem:
+		return []string{"held"}
 	case quarantineSaid:
 		return []string{"printed"}
 	case "hostile-name":

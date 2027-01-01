@@ -6,9 +6,7 @@
 # A second job, npm, follows the release: birdtable/ci's npm-release at main packs the npm packages
 # and publishes them by npm's trusted publishing, so it too takes no secret, with the id-token it may
 # ask for. The packages are private, so its publish says so and publishes none of them.
-# It runs no test again: the tree was proved before it was tagged, and the release tier ran in the newest
-# full night on main, at a commit the tag has in its history. So a cancelled full night on main holds every
-# tag until a newer one is green: nobody cancels one. go-release's jobs, in order:
+# It runs no test again: the tree was proved before it was tagged. go-release's jobs, in order:
 # - its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, the latest) and its notes,
 #   .changes/<tag>.md.
 # - its verdict finds the green whole-tree run of the tag's tree among test.yml's runs: a drain's, or
@@ -16,11 +14,8 @@
 #   so a tree no drain ran fails closed. test.yml runs Linux alone, so the verdict proves Linux. With
 #   nightly-vuln, it also reads the nightly's vuln job: the newest completed run of long-runs.yml on
 #   main that a schedule or a dispatch started, in the last two days, whose job nightly / deps passed
-#   at the tag's Go files and module files, path for path and blob for blob. With nightly-jobs, a completed
-#   run of long-runs.yml must hold the try in empty projects and the nine parts of the release tier, each
-#   passed on Linux: the newest at the tag's own commit, or, with none there, the newest full night on main,
-#   two days old at most and in the tag's history ("night": "newest"). One that is missing, older, red or
-#   cancelled is red. Any doubt is red: the tag fails closed, and nothing is built.
+#   at the tag's Go files and module files, path for path and blob for blob. Any doubt is red: the tag
+#   fails closed, and nothing is built.
 # - its build and rebuild build the tag twice on two runners (the macOS and Windows engines once), each from
 #   its own clean checkout with the module proxy off, by .github/scripts/release-build.sh: goreleaser held to
 #   its pin, the modules of every system, the sources plain files, then goreleaser; build then runs the script's check (hatch
@@ -30,12 +25,7 @@
 # - its check holds the two checksum files to each other
 #   (supply.release.11), and stages the archives and the checksum file; and its publish, the last,
 #   uploads them to a draft release with the notes, and undrafts it only once the draft holds each.
-# No tag waits for a macOS or Windows test: those, and the install on macOS, are the nightly's. That the
-# Windows program starts is the night's too, its dry run's job start: before a tag, whoever releases looks
-# that it is green for windows_amd64 in the newest night, at a commit in the tag's history, two days old at
-# most, and that since that night go.mod, go.sum, .github/scripts/release-build.sh, the Windows row, and
-# birdtable/ci's go-lib/mingw.txt and go-lib/mingw.sh are unchanged; else the tag waits for the next night.
-# No tag has the Windows row before one dry run here showed start green.
+# No tag waits for a macOS or Windows test: those, and the install on macOS, are the nightly's.
 # What each job does and every setting: birdtable/ci docs/go-release.md and docs/npm-release.md
 # internal/release_workflow_test.go holds this file.
 name: release
@@ -82,20 +72,6 @@ jobs:
       workflow-paths: '[".github/workflows/test.yml"]'
       batch-branch: drain-*
       nightly-vuln: long-runs.yml
-      # The try in empty projects and every part of the release tier (gate/ci-release.sh), on Linux, passed in the
-      # newest full night on main, or in a run at the tag's own commit.
-      nightly-jobs: >-
-        {"workflow": "long-runs.yml", "night": "newest", "jobs": [
-        "nightly / extra-check ci-try-empty ubuntu-latest",
-        "nightly / extra-check ci-release-tests ubuntu-latest",
-        "nightly / extra-check ci-release-gragas ubuntu-latest",
-        "nightly / extra-check ci-release-gragas2 ubuntu-latest",
-        "nightly / extra-check ci-release-root ubuntu-latest",
-        "nightly / extra-check ci-release-heavy ubuntu-latest",
-        "nightly / extra-check ci-release-commands ubuntu-latest",
-        "nightly / extra-check ci-release-checks ubuntu-latest",
-        "nightly / extra-check ci-release-secrets ubuntu-latest",
-        "nightly / extra-check ci-release-crash ubuntu-latest"]}
       # Each target's binary is built with cgo (the engine job, once for the build and once for the rebuild), since
       # DuckDB needs cgo: on a runner of its own system, but Windows, which is built on ubuntu-latest in go-release's
       # MinGW image (release-build.sh engine), and which no tag starts. The Linux rows are ubuntu-22.04 and

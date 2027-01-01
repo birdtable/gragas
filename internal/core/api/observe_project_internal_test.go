@@ -366,8 +366,10 @@ func TestAPlacedFileAloneNeedsEntriesToBeJudged(t *testing.T) {
 
 // TestARowThatReadsTheProjectAgreesWithAManifestThatSaysSo: a row and a
 // manifest of one tool stand as the row where both say the project is read and
-// name the same config, and are a clash otherwise.
-// Planted: every pair a clash (the agreeing row red).
+// name the same config. A row of the config alone gives way to a manifest that
+// names its config, and the plugin is still to be asked. The rest are a clash.
+// Planted: every pair a clash (the agreeing row red); the row of the config
+// alone stays beside a manifest with config.project.
 func TestARowThatReadsTheProjectAgreesWithAManifestThatSaysSo(t *testing.T) {
 	t.Parallel()
 	yes, no := true, false
@@ -375,19 +377,25 @@ func TestARowThatReadsTheProjectAgreesWithAManifestThatSaysSo(t *testing.T) {
 		row      bool
 		manifest *plugin.ToolConfig
 		agree    bool
+		givesWay bool
 	}{
 		"the pair":                  {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &yes}, agree: true},
 		"other files":               {row: true, manifest: &plugin.ToolConfig{Files: []string{"b.toml"}, Project: &yes}},
 		"no member":                 {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}}},
 		"a member that says no":     {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &no}},
-		"a row of the config alone": {manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &yes}},
+		"a row of the config alone": {manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &yes}, givesWay: true},
 		"a manifest with no config": {row: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			by := pluginTools{manifests: map[string]plugin.Tool{"t": {Config: c.manifest}}}
 			out, both := by.sources([]audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"a.toml"}, Project: c.row}})
-			if c.agree != (len(both) == 0) || c.agree != (len(out) == 1) || len(by.manifests) != 0 {
+			// a row that gives way leaves its manifest for the plugin's source
+			stands, left := c.agree || c.givesWay, 0
+			if c.givesWay {
+				left = 1
+			}
+			if stands != (len(both) == 0) || stands != (len(out) == 1) || len(by.manifests) != left || c.givesWay && len(out) == 1 && out[0].Project {
 				t.Errorf("sources = %+v, both = %q, manifests left %d", out, both, len(by.manifests))
 			}
 		})

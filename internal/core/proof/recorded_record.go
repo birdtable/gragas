@@ -19,6 +19,9 @@ type Record struct {
 	// outputs is the bytes of each output an item of a command names (commandOutputs), for a judge alone: they are a
 	// program's own words, so nothing prints them.
 	outputs map[string][]byte
+	// wordsIn is the names of the outputs that hold each planted word, by the word's label (wordsHeld). The word itself
+	// is nowhere in a Record.
+	wordsIn map[string][]string
 }
 
 // RecordItem is one line of the record after the first.

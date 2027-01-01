@@ -25,7 +25,8 @@ const maxRuns = 32
 
 // OpenedRun is one entry of RunsDir. Run is nil exactly where Err is not.
 type OpenedRun struct {
-	// Name is the entry's name as the disk gives it, for a caller that says it through the masks.
+	// Name is the entry's name as the disk gives it, for a caller that says it through the masks. It is empty where that
+	// name holds a planted word.
 	Name string
 	Run  *RecordedRun
 	// Record is nil where the run has no output of the record's name.
@@ -73,11 +74,16 @@ func openRecordedRuns(tree port.Tree, root model.Root) ([]OpenedRun, error) {
 	o := opener{tree: tree, root: root, view: view, left: maxTotalBytes}
 	var out []OpenedRun
 	for _, e := range entries {
+		name := e.Name()
 		run, record, err := o.open(e)
 		if err != nil {
 			run, record = nil, nil
 		}
-		out = append(out, OpenedRun{Name: e.Name(), Run: run, Record: record, Err: err})
+		// A refusal gives the folder's name, or none where that name would show a planted word.
+		if refused, ok := errors.AsType[*RecordRefusal](err); ok {
+			name = refused.Name
+		}
+		out = append(out, OpenedRun{Name: name, Run: run, Record: record, Err: err})
 	}
 	return out, nil
 }
@@ -132,7 +138,10 @@ func (o *opener) open(e fs.DirEntry) (*RecordedRun, *Record, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	r.outputs, err = p.commandOutputs(run, r, read)
+	if r.outputs, err = p.commandOutputs(run, r, read); err != nil {
+		return nil, nil, err
+	}
+	r.wordsIn, err = p.wordsHeld(run, r, b)
 	return run, r, err
 }
 

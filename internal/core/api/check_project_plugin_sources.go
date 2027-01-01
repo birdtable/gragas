@@ -24,7 +24,7 @@ func readByPlugin(m plugin.Tool) bool {
 
 // sources are rows with each plugin's tool added, and the tools both name:
 // neither is taken for one of them. An entries row gives way to a plugin that
-// names its tool's config (givesWayTo): the plugin's source takes its place. A
+// names the row's config (givesWayTo): the plugin's source takes its place. A
 // row that reads the project and a manifest that agrees with it are not two:
 // the row stands.
 func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []string) {
@@ -62,12 +62,11 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 }
 
 // givesWayTo is whether row gives way to the plugin of its tool: an entries
-// row, which only has that plugin asked, to a manifest that names the config.
-// Where the row or the manifest reads the project, the two have to agree
-// (agrees).
+// row, which only has that plugin asked, to a manifest that names the row's
+// config names in the row's order, whether or not its plugin reads the project
+// too. A row that reads the project has to agree with its manifest (agrees).
 func givesWayTo(row audit.Source, m plugin.Tool) bool {
-	return row.Kind == audit.KindEntries && !row.Project && m.Config != nil &&
-		(m.Config.Project == nil || !*m.Config.Project)
+	return row.Kind == audit.KindEntries && !row.Project && m.Config != nil && slices.Equal(row.Files, m.Config.Files)
 }
 
 // givingWay is rows without the yaml-keys row of each tool whose plugin the

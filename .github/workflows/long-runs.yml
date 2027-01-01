@@ -1,6 +1,6 @@
 # The long runs no tier holds (docs/checks.md, On demand): every night on main, by hand at a branch's
-# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and only
-# a tag waits for them (below). birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
+# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run); a tag
+# reads one job of theirs (below). birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate, on Saturday's schedule alone: a run started
 # by hand has no Intel legs), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
@@ -12,12 +12,9 @@
 # whose comment says what it holds and why.
 #
 # The run's title names the commit its jobs read. release.yml's go-release reads the run's job
-# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln), and the jobs
-# "nightly / extra-check ci-try-empty ubuntu-latest" and each "nightly / extra-check ci-release-<part> ubuntu-latest"
-# of the newest full night on main, two days old at most and in the tag's history, or of a run at the tag's own
-# commit (nightly-jobs, "night": "newest"). So a tag needs no dispatch of its own, and a cancelled full night on main
-# holds every tag until a newer one is green: nobody cancels one. A dispatch with scan on runs go-nightly's deps and
-# vulnerability legs and no unit job or extra check, and release-dry-run is skipped: nightly-jobs passes it over.
+# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln). A
+# dispatch with scan on runs go-nightly's deps and vulnerability legs and no unit job or extra check, and
+# release-dry-run is skipped.
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
@@ -99,13 +96,12 @@ jobs:
         tools.lock
       # This long because the shipped plugins run in both engines in these tests.
       test-timeout: 90m
-      # The release tier, whose Linux jobs a tag waits for, on each system, a row of its own for each, held by
+      # The release tier on each system, a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in seven parts side
       # by side, the tests, the two halves of cmd/gragas's with internal/core/api's and internal/host/git's, ./internal's, the journeys'
       # tests, the tests of cmd/gragas-new and cmd/gragas-dev and the checks, which together are longer than an hour; the scan of the whole history is an eighth and the
-      # crash injection at every boundary a ninth, both on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this workflow's nightly run. The
-      # row ci-try-empty tries main's head in empty projects as a user sets one up
-      # (gate/ci-try-empty.sh), so a red is seen the night before a tag. The two ci-compiler-refused rows hold that a
+      # crash injection at every boundary a ninth, both on Linux alone. The row ci-try-empty tries
+      # main's head in empty projects as a user sets one up (gate/ci-try-empty.sh). The two ci-compiler-refused rows hold that a
       # plugin still runs where the system refuses a program the code it writes at run time: on Linux the guard is
       # MemoryDenyWriteExecute, and a project's check says the line (.github/scripts/compiler-refused.sh); on Windows it is
       # the block on dynamic code, set for a test binary's name (.github/scripts/compiler-refused-windows.sh). The row

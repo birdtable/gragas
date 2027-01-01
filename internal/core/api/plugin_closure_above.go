@@ -63,13 +63,19 @@ func shaped(m plugin.Tool, name, dir string) bool {
 // folder it lies under, the links of its dependencies, and aboveConfig where
 // the scratch folder has the project's shape.
 func (r pluginRead) configIn(m plugin.Tool, name, dir string, links depLinks, level model.Level) (at, under string, _ depLinks, above *aboveConfig) {
-	// a release's config is a file gragas places: it goes by its own name
-	if r.tree == nil || r.writer == nil || r.released || !shaped(m, name, dir) {
+	// a release's config is a file gragas places, and a rule file has the one
+	// name the manifest gives: each goes by its own name, its folder beside it
+	if r.tree == nil || r.writer == nil || r.released || ruleFile(m, name) || !shaped(m, name, dir) {
 		return path.Base(name), links.under, links, nil
 	}
 	above = aboveFor(r.tree, r.root, m, level)
 	above.in = r.folder
 	return path.Join(dir, path.Base(name)), "", links.fromTop(r.root), above
+}
+
+// ruleFile is whether name is a rule file of m's tool as it is handed over.
+func ruleFile(m plugin.Tool, name string) bool {
+	return m.Config != nil && m.Config.RuleFiles != nil && path.Base(name) == m.Config.RuleFiles.As
 }
 
 // aboveFor is the aboveConfig of a read of m's config at level.
