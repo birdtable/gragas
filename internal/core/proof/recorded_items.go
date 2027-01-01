@@ -174,7 +174,7 @@ func itemRows() []itemRow {
 		{"restored", true, "store", "test", map[string]recordKey{
 			"store": textKey(), "rows": wholeKey(), "integrity": wordKey("ok", "faults", "not-run"),
 		}},
-	}, slices.Concat(browserItems(), browserMoreItems(), supplyItems(), selectItems(), contractItems(), mustItems(), daemonItems(), serviceItems(), engineItems(), shownItems(), faultItems(), answerItems(), plantedItems(), refusedItems(), liveItems(), landItems(), workItems(), landedItems(), changeItems(), measuredItems(), ownItems(), boundItems())...)
+	}, slices.Concat(browserItems(), browserMoreItems(), supplyItems(), selectItems(), contractItems(), mustItems(), daemonItems(), serviceItems(), engineItems(), shownItems(), faultItems(), answerItems(), plantedItems(), refusedItems(), liveItems(), landItems(), workItems(), landedItems(), changeItems(), measuredItems(), ownItems(), boundItems(), wordItems(), pageItems())...)
 }
 
 // writeOutcome is what a write on a version answered.
