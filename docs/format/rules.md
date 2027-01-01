@@ -35,7 +35,7 @@ Keys of a rule line:
 | `review_by` | no | A date, `yyyy-mm-dd`. An active rule carries one |
 | `zero_by` | no | A date by which a binding is to hold the rule. A `must` or `should` still planned after it is a finding |
 | `origin` | at bindings | `authored`, `imported` or `migrated`. Left out of a rule with no binding, it reads as `authored` |
-| `files` | no | The path patterns of the files the rule is about, or `repository` alone for the repository as a whole. Left out: not said. It does not change where the rule applies; it does narrow the changed files a review asks the rule of |
+| `files` | no | The path patterns of the files the rule is about, or `repository` alone for the repository as a whole. Left out: not said. Where a linter reads an ending only where named, naming it here has that linter read the project's files of that ending, and nothing else here changes where the rule applies; it does narrow the changed files a review asks the rule of |
 | `replaces` | no | In a project's own folder, the rule of the rulebook this one switches off, once this one is active. In a rulebook it has no effect, and `gragas validate` says so |
 | `replaces.rule` | yes | That rule's id |
 | `replaces.reason` | yes | Why it is switched off |

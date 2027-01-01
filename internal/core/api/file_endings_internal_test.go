@@ -160,3 +160,52 @@ func TestCheckSaysByEndingAndHoldsNothingUnread(t *testing.T) {
 		t.Errorf("a.part.1 is held in .ts, yet said %q", got)
 	}
 }
+
+// TestEachEndingOfASetCounts: a glob's sets are written out, and a form that is
+// not read is said so. Risk: a rule that writes its endings as a set is never
+// widened and never named.
+func TestEachEndingOfASetCounts(t *testing.T) {
+	t.Parallel()
+	for glob, want := range map[string][]string{
+		"**/*.{ts,astro}": {".astro", ".ts"}, "**/*.[jt]s": {".js", ".ts"}, "{app,lib}/**/*.{ts,ts}": {".ts"},
+		"**/{*.css,*.{scss,sass}}": {".css", ".sass", ".scss"}, "**/*.TS": {".ts"}, "**/*": nil, "**/*.*": nil, "repository": nil,
+	} {
+		if got, read := endingsOf(glob); !read || !slices.Equal(got, want) {
+			t.Errorf("endingsOf(%q) = %q, %v, want %q", glob, got, read, want)
+		}
+	}
+	for _, glob := range []string{"**/*.{ts", "**/*.ts}", "**/*.[a-z]s", "**/*.[!j]s", "**/*.t?", "**/*.{a,b,c,d}{a,b,c,d}{a,b,c,d}{a,b}"} {
+		if _, read := endingsOf(glob); read {
+			t.Errorf("endingsOf(%q) was read, want it said as not known", glob)
+		}
+	}
+	to := toPlace{ruled: map[string]map[string][]string{"says": {".": {"a.odd.1"}}}, reads: map[string]*plugin.FileEndings{"says": nil}}
+	book := model.Book{Rules: []model.Rule{{ID: "a.odd.1", Files: []string{"**/*.[a-z]s"}}}}
+	ownSettings{say: asIs}.noteEndings(projectBooked{book: book, tracks: func(string) bool { return true }}, &to)
+	if want := []string{"it isn't known which file endings a.odd.1 names by **/*.[a-z]s"}; !slices.Equal(to.notes, want) {
+		t.Errorf("notes = %q, want %q", to.notes, want)
+	}
+}
+
+// TestFilesThatCannotBeListedAreSaid: where the tracked files can't be listed,
+// the build says a line and check a row. Risk: every ending reads as one the
+// project has none of, in silence.
+func TestFilesThatCannotBeListedAreSaid(t *testing.T) {
+	t.Parallel()
+	has, listed := trackedEndings(t.Context(), "", nil)
+	if has(".ts") || listed() {
+		t.Fatalf("has = %v, listed = %v, want neither", has(".ts"), listed())
+	}
+	in := projectBooked{book: model.Book{Rules: []model.Rule{{ID: "a.b.1", Files: []string{"**/*.ts"}}}}, tracks: has, listed: listed}
+	ruled := map[string]map[string][]string{"says": {".": {"a.b.1"}}}
+	to := toPlace{ruled: ruled}
+	ownSettings{say: asIs}.noteEndings(in, &to)
+	if want := []string{unlistedSaid}; !slices.Equal(to.notes, want) {
+		t.Errorf("notes = %q, want %q", to.notes, want)
+	}
+	c := placedCheck{in: in, ruled: ruled}
+	c.sayEndings()
+	if len(c.out.NotChecked) != 1 || c.out.NotChecked[0].Msg != unlistedSaid {
+		t.Errorf("rows = %+v, want one: %q", c.out.NotChecked, unlistedSaid)
+	}
+}

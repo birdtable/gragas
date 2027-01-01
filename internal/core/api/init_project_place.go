@@ -244,9 +244,10 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		return projectBooked{}, built, project.Nested{}, err
 	}
 	in := projectBooked{release: got.held, book: built.book(), pinned: f.pin().Places, held: lock.Tools,
-		day: o.day, waits: lock.Waits, tracks: trackedEndings(ctx, o.root, f.OpenHistory),
+		day: o.day, waits: lock.Waits,
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
 			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
+	in.tracks, in.listed = trackedEndings(ctx, o.root, f.OpenHistory)
 	if got.entries != nil {
 		// each check is its own entry's, as at every later build
 		l := project.Loaded{Root: o.root, Pin: f.pin()}

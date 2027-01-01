@@ -9,30 +9,106 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// endingOf is the ending of the files glob names, as .ts, "" where it names
-// none.
-func endingOf(glob string) string {
-	ending := strings.ToLower(path.Ext(path.Base(glob)))
-	if strings.ContainsAny(ending, "*?") {
-		return ""
+// mostGlobs caps what the sets of one glob are written out to.
+const mostGlobs = 64
+
+// endingsOf are the endings of the files glob names, as .ts, each of a set of
+// them ({ts,tsx}, [jt]s), none where it names none. read is false where the
+// glob's ending is written in a form that is not read here.
+func endingsOf(glob string) (endings []string, read bool) {
+	globs, read := withoutSets(glob)
+	for _, one := range globs {
+		ending := strings.ToLower(path.Ext(path.Base(one)))
+		switch {
+		case ending == ".*": // every file, and so no ending
+		case strings.ContainsAny(ending, "*?{}"):
+			return nil, false
+		case strings.ContainsAny(ending, "[]"):
+			each, ok := eachOfClass(ending)
+			if !ok {
+				return nil, false
+			}
+			endings = append(endings, each...)
+		case ending != "":
+			endings = append(endings, ending)
+		}
 	}
-	return ending
+	slices.Sort(endings)
+	return slices.Compact(endings), read
+}
+
+// withoutSets is glob written out once for each word of its sets in braces,
+// not read where a brace stands alone or the globs are too many.
+func withoutSets(glob string) (globs []string, read bool) {
+	left := []string{glob}
+	for len(left) > 0 {
+		one := left[0]
+		left = left[1:]
+		end := strings.IndexByte(one, '}')
+		start := -1
+		if end >= 0 {
+			start = strings.LastIndexByte(one[:end], '{')
+		}
+		switch {
+		case end < 0 && !strings.Contains(one, "{"):
+			globs = append(globs, one)
+		case start < 0:
+			return nil, false
+		default:
+			for word := range strings.SplitSeq(one[start+1:end], ",") {
+				left = append(left, one[:start]+word+one[end+1:])
+			}
+		}
+		if len(left)+len(globs) > mostGlobs {
+			return nil, false
+		}
+	}
+	return globs, true
+}
+
+// eachOfClass is ending once for each letter of its one class, as .[jt]s, not
+// read for a class that is negated or a range, or a second one.
+func eachOfClass(ending string) (endings []string, read bool) {
+	before, rest, _ := strings.Cut(ending, "[")
+	class, after, closed := strings.Cut(rest, "]")
+	if !closed || class == "" || strings.ContainsAny(class, "!^-\\") || strings.ContainsAny(after, "[]") {
+		return nil, false
+	}
+	for _, letter := range class {
+		endings = append(endings, before+string(letter)+after)
+	}
+	return endings, true
 }
 
 // trackedEndings says whether the repository at root tracks a file of ending,
 // staged ones included: an untracked file would give one machine another
-// config than CI has. The files are listed at the first ask.
-func trackedEndings(ctx context.Context, root model.Root, open func() (port.History, error)) func(string) bool {
-	list := sync.OnceValue(func() []string { return trackedFiles(ctx, root, open).Paths })
-	return func(ending string) bool {
-		return slices.ContainsFunc(list(), func(at string) bool { return strings.HasSuffix(at, ending) })
+// config than CI has. listed is false where the tracked files can't be listed,
+// and has then says no of every ending. The files are listed at the first ask.
+func trackedEndings(ctx context.Context, root model.Root, open func() (port.History, error)) (has func(string) bool, listed func() bool) {
+	list := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, root, open) })
+	has = func(ending string) bool {
+		return slices.ContainsFunc(list().Paths, func(at string) bool { return strings.HasSuffix(strings.ToLower(at), ending) })
 	}
+	return has, func() bool { return list().Known }
 }
+
+// namesEndings says whether a rule asked of a linter names an ending.
+func namesEndings(rules []model.Rule, ruled map[string]map[string][]string) bool {
+	linting := lintersByRule(ruled)
+	return slices.ContainsFunc(rules, func(r model.Rule) bool {
+		return linting[string(r.ID)] != nil && len(endingsAbout(r)) > 0
+	})
+}
+
+// unlistedSaid is what a build and check say where the tracked files can't be
+// listed.
+const unlistedSaid = "the tracked files could not be listed, so it isn't known which file endings the rules miss"
 
 // namedEndings is packages with each entry that has no files of its own
 // covering, beside every file, those of the endings m's tool reads only where
@@ -43,9 +119,7 @@ func namedEndings(m plugin.Tool, rules []model.Rule, has func(string) bool, pack
 	}
 	about := make(map[string][]string, len(rules))
 	for _, r := range rules {
-		for _, glob := range r.Files {
-			about[string(r.ID)] = append(about[string(r.ID)], endingOf(glob))
-		}
+		about[string(r.ID)] = endingsAbout(r)
 	}
 	out := slices.Clone(packages)
 	for i := range out {
@@ -86,6 +160,9 @@ type endingGaps struct {
 	unknown map[string][]string
 	// held is, by rule of unread, the endings one of its linters does read.
 	held map[model.RuleID][]string
+	// unformed are, by rule asked of a linter, its globs whose ending is
+	// written in a form that is not read.
+	unformed map[model.RuleID][]string
 }
 
 // gapsOf is the gaps of rules in a project that has says which endings it
@@ -93,7 +170,7 @@ type endingGaps struct {
 // for, and reads what each such tool's plugin says its tool reads, nil where it
 // says nothing: a rule's linters are the tools asked for it.
 func gapsOf(rules []model.Rule, ruled map[string]map[string][]string, reads map[string]*plugin.FileEndings, has func(string) bool) endingGaps {
-	out := endingGaps{unread: map[model.RuleID][]string{}, unknown: map[string][]string{}, held: map[model.RuleID][]string{}}
+	out := endingGaps{unread: map[model.RuleID][]string{}, unknown: map[string][]string{}, held: map[model.RuleID][]string{}, unformed: map[model.RuleID][]string{}}
 	if has == nil {
 		return out
 	}
@@ -102,6 +179,11 @@ func gapsOf(rules []model.Rule, ruled map[string]map[string][]string, reads map[
 		linters := linting[string(r.ID)]
 		if len(linters) == 0 {
 			continue
+		}
+		for _, glob := range r.Files {
+			if _, read := endingsOf(glob); !read {
+				out.unformed[r.ID] = append(out.unformed[r.ID], glob)
+			}
 		}
 		var held []string
 		for _, ending := range endingsAbout(r) {
@@ -161,6 +243,12 @@ func (o ownSettings) noteEndings(in projectBooked, to *toPlace) {
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	}
 	linting := lintersByRule(to.ruled)
+	if in.listed != nil && !in.listed() && namesEndings(in.book.Rules, to.ruled) {
+		note(func(func(string) string) string { return unlistedSaid })
+	}
+	for _, rule := range slices.Sorted(maps.Keys(gaps.unformed)) {
+		note(func(say func(string) string) string { return unformedSaid(rule, gaps.unformed[rule], say) })
+	}
 	for _, rule := range slices.Sorted(maps.Keys(gaps.unread)) {
 		note(func(say func(string) string) string {
 			return fmt.Sprintf("%s is not done in %s files: %s can't read them",
@@ -181,6 +269,12 @@ func (o ownSettings) noteEndings(in projectBooked, to *toPlace) {
 // cannot mend it.
 func (c *placedCheck) sayEndings() {
 	gaps := gapsOf(c.in.book.Rules, c.ruled, c.reads, c.in.tracks)
+	if c.in.listed != nil && !c.in.listed() && namesEndings(c.in.book.Rules, c.ruled) {
+		c.unchecked(unlistedSaid)
+	}
+	for _, rule := range slices.Sorted(maps.Keys(gaps.unformed)) {
+		c.unchecked(unformedSaid(rule, gaps.unformed[rule], c.say))
+	}
 	if len(gaps.unread) == 0 {
 		return
 	}
@@ -199,6 +293,12 @@ func (c *placedCheck) sayEndings() {
 	c.unchecked(fmt.Sprintf("rules not held in every file they name, since their linters can't read them all (%d): %s", len(said), strings.Join(said, "; ")))
 }
 
+// unformedSaid is what a build and check say of the globs of rule whose ending
+// is not read.
+func unformedSaid(rule model.RuleID, globs []string, say func(string) string) string {
+	return fmt.Sprintf("it isn't known which file endings %s names by %s", say(string(rule)), say(strings.Join(globs, " and ")))
+}
+
 // saidTools is tools as a line says them.
 func saidTools(tools []string, say func(string) string) string {
 	out := make([]string, len(tools))
@@ -212,9 +312,8 @@ func saidTools(tools []string, say func(string) string) string {
 func endingsAbout(r model.Rule) []string {
 	var out []string
 	for _, glob := range r.Files {
-		if ending := endingOf(glob); ending != "" {
-			out = append(out, ending)
-		}
+		endings, _ := endingsOf(glob)
+		out = append(out, endings...)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
@@ -230,5 +329,8 @@ func lists(e *plugin.FileEndings, r model.Rule, ending string) bool {
 	case !slices.Contains(e.WhereNamed, ending):
 		return false
 	}
-	return r.Scope == nil || len(r.Scope.Paths) == 0 || slices.ContainsFunc(r.Scope.Paths, func(glob string) bool { return endingOf(glob) == ending })
+	return r.Scope == nil || len(r.Scope.Paths) == 0 || slices.ContainsFunc(r.Scope.Paths, func(glob string) bool {
+		endings, _ := endingsOf(glob)
+		return slices.Contains(endings, ending)
+	})
 }

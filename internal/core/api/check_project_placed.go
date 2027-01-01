@@ -190,7 +190,8 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 			leftOut: pinLeftOut(read.book(), c.l.Folder, project.TakeOf(c.l.Pin, read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book(), pinned),
 			parted:   partedBy(read.book(), c.l.Folder, project.TakeOf(c.l.Pin, read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
-			checkers: checkerSiteOf(l, *read, nil), tracks: trackedEndings(ctx, l.Root, c.ask.OpenHistory)}
+			checkers: checkerSiteOf(l, *read, nil)}
+		c.in.tracks, c.in.listed = trackedEndings(ctx, l.Root, c.ask.OpenHistory)
 		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book(), c.in.day)
 	}
 	if err != nil {

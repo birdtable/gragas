@@ -48,6 +48,9 @@ type projectBooked struct {
 	// tracks says whether the repository tracks a file of an ending; nil where
 	// nothing was asked of it
 	tracks func(string) bool
+	// listed says whether the tracked files could be listed; nil where
+	// nothing was asked
+	listed func() bool
 }
 
 // bookedAt is what the build of the project at l is made from: of, which holds
@@ -73,7 +76,7 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	of.release, of.book, of.units = got.held, settledBook, units
 	l, of.packages = l.WithPackages(nested.Pins), nested.Pins
 	of.checkers = checkerSiteOf(l, got, nil)
-	of.tracks = trackedEndings(ctx, l.Root, ask.OpenHistory)
+	of.tracks, of.listed = trackedEndings(ctx, l.Root, ask.OpenHistory)
 	of.leftOut = pinLeftOut(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
 	of.parted = partedBy(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
 	of.levels, of.day = l.Levels(), dateOf(ask.Today)
