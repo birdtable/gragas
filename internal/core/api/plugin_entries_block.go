@@ -50,10 +50,13 @@ func (n noting) Together(ctx context.Context, round int, steps []plugin.Step) ([
 
 // blockMayBe is err of a read, and where the settings hold every program
 // (floor) and the read ran one, with the block named as what may be why, unless
-// the runner's failure is answered, err is a refusal of gragas's own or the
-// read was cancelled.
+// the runner's failure is answered, err is a refusal of gragas's own or a call
+// over its limit of time, which starts no program, or the read was cancelled.
 func (s runsSeen) blockMayBe(ctx context.Context, floor model.Level, err error) error {
 	if !s.ran || s.answered || errors.Is(err, port.ErrRefused) || ctx.Err() != nil || floor != model.Sandboxed {
+		return err
+	}
+	if limit, ok := errors.AsType[*plugin.LimitError](err); ok && limit.What == plugin.LimitTime {
 		return err
 	}
 	return fmt.Errorf("%w; %w", err, port.ErrMayBeTheBlock)

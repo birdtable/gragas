@@ -258,19 +258,25 @@ func TestWithTheBlockSetAProofRunThatDidNotRunMayBeTheBlocks(t *testing.T) {
 
 // TestWithTheBlockSetAReadWhoseCauseIsKnownNamesNoBlock: a read that ran a
 // program and then ended over a file git does not track, or in a read step of
-// gragas's own, says that cause and not that the block may be it. Risk: a
+// gragas's own, or in a call over its limit of time, says that cause and not
+// that the block may be it. Risk: a
 // person takes the block from every tool for a cause it is not.
 func TestWithTheBlockSetAReadWhoseCauseIsKnownNamesNoBlock(t *testing.T) {
 	t.Parallel()
 	for name, row := range map[string]struct {
 		unlisted bool
+		overTime bool
 		want     string
 	}{
 		"a file git does not track":             {want: "is not given to a read of"},
 		"the tracked files could not be listed": {unlisted: true, want: "the tracked files could not be listed"},
+		"a call over its limit of time":         {overTime: true, want: "went over its limit of time"},
 	} {
 		plan := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 			if len(in.Have) > 0 {
+				if row.overTime {
+					return plugin.PlanResponse{}, &plugin.LimitError{What: plugin.LimitTime}
+				}
 				return plugin.PlanResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a.json is not there"}
 			}
 			return plugin.PlanResponse{Steps: []plugin.Step{
