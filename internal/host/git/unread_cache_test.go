@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -27,29 +29,14 @@ func TestAFetchedReleaseThatCannotBeReadIsNotCalledUnfetched(t *testing.T) {
 	if !testenv.KeepsModes(t) {
 		return
 	}
-	shut := func(t *testing.T, path string) {
-		t.Helper()
-		info, err := os.Stat(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(path, 0); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(path, info.Mode().Perm()); err != nil {
-				t.Error(err)
-			}
-		})
-	}
 	for name, spoil := range map[string]func(t *testing.T, repo, commit string){
 		"the tag's ref": func(t *testing.T, repo, _ string) {
 			t.Helper()
-			shut(t, filepath.Join(repo, "refs", "tags", "v1"))
+			trusttest.Deny(t, filepath.Join(repo, "refs", "tags", "v1"))
 		},
 		"the folder of the refs": func(t *testing.T, repo, _ string) {
 			t.Helper()
-			shut(t, filepath.Join(repo, "refs", "tags"))
+			trusttest.Deny(t, filepath.Join(repo, "refs", "tags"))
 		},
 		"the commit gone from a loose ref": func(t *testing.T, repo, commit string) {
 			t.Helper()
@@ -63,7 +50,7 @@ func TestAFetchedReleaseThatCannotBeReadIsNotCalledUnfetched(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(repo, "packed-refs"), []byte(line), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.Remove(filepath.Join(repo, "refs", "tags", "v1")); err != nil {
+			if err := confine.Remove(configtest.Root(t, filepath.Join(repo, "refs", "tags")), "v1"); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -103,7 +90,8 @@ func TestARefWrittenWhileItIsAskedForIsNotAReadThatFailed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
-	ref := filepath.Join(filepath.Dir(string(root))+".git", "refs", "tags", "v9")
+	tags := filepath.Join(filepath.Dir(string(root))+".git", "refs", "tags")
+	ref, refs := filepath.Join(tags, "v9"), configtest.Root(t, tags)
 	for _, read := range []string{"Fetched", "TagInfo"} {
 		g := w.adapterUsing(t, git.StandIn(t, filestest.Private(t),
 			git.Rule{Has: []string{" rev-parse ", "refs/tags/v9"}, Answer: git.Answer{Mark: ref, Code: 1}},
@@ -116,7 +104,7 @@ func TestARefWrittenWhileItIsAskedForIsNotAReadThatFailed(t *testing.T) {
 		if !errors.Is(err, port.ErrNotFetched) || errors.Is(err, port.ErrCacheUnread) {
 			t.Errorf("%s = %v; want port.ErrNotFetched", read, err)
 		}
-		if err := os.Remove(ref); err != nil {
+		if err := confine.Remove(refs, "v9"); err != nil {
 			t.Fatalf("the stand-in wrote no ref: %v", err)
 		}
 	}
