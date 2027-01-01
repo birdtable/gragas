@@ -36,7 +36,7 @@ func (f *follower) unread(words []string) bool {
 		f.lose("docker runs a program in a container, which is not followed")
 	case (head == "turbo" || head == "nx") && slices.ContainsFunc(args, namesLint):
 		f.lose(head + " runs the lint tasks of the packages, which are not followed")
-	case head == "bun" && (has("run") || slices.ContainsFunc(args, scriptFile)):
+	case head == "bun" && (has("run") || scriptFile(operand(args))):
 		f.lose("bun runs a script, which is not followed")
 	default:
 		return false
@@ -51,16 +51,33 @@ func interpreter(name string) bool {
 		strings.TrimRight(name, "0123456789."))
 }
 
+// operand is the first word that is no option, "" for none.
+func operand(args []string) string {
+	if i := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") }); i >= 0 {
+		return args[i]
+	}
+	return ""
+}
+
 func scriptFile(arg string) bool {
 	return slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"}, path.Ext(arg))
 }
 
 // module is the path of the project's Go module, "" where none is read.
 func (f *follower) module() string {
+	if f.goModule == nil {
+		name := f.parseModule()
+		f.goModule = &name
+	}
+	return *f.goModule
+}
+
+func (f *follower) parseModule() string {
 	text, err := f.file("go.mod")
 	if err != nil {
 		return ""
 	}
+	f.out.Parsed++
 	for line := range strings.Lines(text) {
 		if words := strings.Fields(line); len(words) > 1 && words[0] == "module" {
 			return strings.Trim(words[1], `"`)

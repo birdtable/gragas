@@ -102,6 +102,8 @@ type Followed struct {
 	Lost    []GateLost
 	// Over says the bound was passed, so that part of the gates was not read.
 	Over bool
+	// Parsed counts the parses of go.mod and package.json: one of each a run.
+	Parsed int
 }
 
 // followDepth ends a chain of calls that never repeats a name.
@@ -120,15 +122,24 @@ type follower struct {
 	// at is the step in hand: its gate, line and the calls down to it.
 	at GateStep
 	// spent is the work done, and over says its bound is passed and said.
-	spent int
-	over  bool
-	read  map[string]readFile
-	made  map[string]madeTarget
+	spent         int
+	over          bool
+	read          map[string]readFile
+	made          map[string]madeTarget
+	parsedScripts *scriptsRead
+	goModule      *string
+	// ownHusky says a husky.sh is tracked, once it was asked.
+	ownHusky *bool
 }
 
 type readFile struct {
 	text string
 	err  error
+}
+
+type scriptsRead struct {
+	scripts map[string]string
+	why     string
 }
 
 type madeTarget struct {
@@ -253,7 +264,10 @@ func (f *follower) targets(tool string, args []string, s shellState) {
 			f.lose(tool + " is given " + a + ", which gragas does not follow")
 			return
 		case strings.Contains(a, "="):
-			s.vars = append(slices.Clone(s.vars), a)
+			s.set1(a)
+			if !f.copied(s) {
+				return
+			}
 		case strings.Contains(a, unknownWord):
 			f.lose("the name of a " + tool + " target holds a variable")
 			return
@@ -401,7 +415,7 @@ func (f *follower) sourced(args []string, s *shellState, counts bool) {
 	// husky 8 starts its hooks with a file of its own, which git does not
 	// track; one the project tracks may set anything
 	if strings.HasSuffix(args[0], "/_/husky.sh") {
-		if slices.ContainsFunc(f.in.Tracked, func(p string) bool { return strings.HasSuffix("/"+p, "/_/husky.sh") }) {
+		if f.tracksHusky() {
 			f.lose("the project's own husky.sh is read into the shell, which is not followed")
 		}
 		return
@@ -418,6 +432,14 @@ func (f *follower) sourced(args []string, s *shellState, counts bool) {
 		end.counts, end.last = s.counts, s.last
 		*s = end
 	})
+}
+
+func (f *follower) tracksHusky() bool {
+	if f.ownHusky == nil {
+		found := slices.ContainsFunc(f.in.Tracked, func(p string) bool { return strings.HasSuffix("/"+p, "/_/husky.sh") })
+		f.ownHusky = &found
+	}
+	return *f.ownHusky
 }
 
 // packageScript follows a script of the root's package.json. It returns false
@@ -480,11 +502,21 @@ func (f *follower) ran(manager, name string, handed bool, scripts map[string]str
 	})
 }
 
+// scripts are the scripts of the root's package.json, parsed once a run.
 func (f *follower) scripts() (map[string]string, string) {
+	if f.parsedScripts == nil {
+		out, why := f.parseScripts()
+		f.parsedScripts = &scriptsRead{out, why}
+	}
+	return f.parsedScripts.scripts, f.parsedScripts.why
+}
+
+func (f *follower) parseScripts() (map[string]string, string) {
 	text, err := f.file("package.json")
 	if err != nil {
 		return nil, "there is no package.json to read"
 	}
+	f.out.Parsed++
 	v, err := ordered.ParseTextKeys([]byte(text))
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {

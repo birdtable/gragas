@@ -450,3 +450,156 @@ func TestACallThatRunsWhatIsNotReadIsNamed(t *testing.T) {
 		}
 	}
 }
+
+func names(line string, n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, line, i)
+	}
+	return b.String()
+}
+
+func TestNoStepIsAddedPastTheBoundWithinAStatement(t *testing.T) {
+	t.Parallel()
+	for name, hook := range map[string]func(int) string{
+		"an if":   func(n int) string { return "if x; then\n" + strings.Repeat("export a=1\nb=1 c\n", n) + "fi" },
+		"a chain": func(n int) string { return "x" + names(" && export a%d=1 && b=1 c", n) },
+		"a body":  func(n int) string { return "f() {\n" + strings.Repeat("export a=1\nb=1 c\n", n) + "}" },
+	} {
+		one, two := len(followed(hook(4000), nil, nil).Steps), len(followed(hook(8000), nil, nil).Steps)
+		if one >= 4000 || two > one {
+			t.Errorf("%s: %d steps, and %d at twice the length", name, one, two)
+		}
+	}
+	for _, hook := range []string{"export" + strings.Repeat(" a=1", 8000), "make" + strings.Repeat(" a=1", 8000)} {
+		if got := lost(followed(hook, nil, nil)); !strings.Contains(strings.Join(got, ";"), "more than gragas follows") {
+			t.Errorf("%.10q: lost %.200q", hook, got)
+		}
+	}
+}
+
+func TestAFileOfTheProjectIsReadOnceForAllItsCommands(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"go.mod":       strings.Repeat("// x\n", 2000) + "module example.com/app\n",
+		"package.json": `{"scripts":{"a":"true"}}`,
+	}
+	for _, line := range []string{"go vet\n", "npm run a\n"} {
+		work := func(n int) int {
+			parsed := 0
+			f := followed(strings.Repeat(line, n), files, nil)
+			parsed += f.Parsed
+			return parsed
+		}
+		if one, many := work(1), work(50); one != 1 || many != 1 {
+			t.Errorf("%q: parsed %d times for one command, %d for 50", line, one, many)
+		}
+	}
+}
+
+func TestEachArmStartsFromBeforeItsBranch(t *testing.T) {
+	t.Parallel()
+	const toTop = `cd "$(git rev-parse --show-toplevel)"`
+	for hook, want := range map[string]string{
+		"if x; then export UPDATE_GOLDEN=1; else export UPDATE_GOLDEN=0; fi":                 audit.KeyGolden,
+		"case $x in a) export UPDATE_GOLDEN=1 ;; *) export UPDATE_GOLDEN=0 ;; esac":          audit.KeyGolden,
+		"if x; then UPDATE_GOLDEN=1; else UPDATE_GOLDEN=0; fi\nexport UPDATE_GOLDEN":         audit.KeyGolden,
+		"if x; then export UPDATE_GOLDEN; fi\nUPDATE_GOLDEN=1":                               audit.KeyGolden,
+		"if x; then :; elif y; then export UPDATE_GOLDEN=1; else export UPDATE_GOLDEN=0; fi": audit.KeyGolden,
+		"set -a\nif x; then set +a; fi\nUPDATE_GOLDEN=1":                                     audit.KeyGolden,
+		"x && set -a\nUPDATE_GOLDEN=1":                                                       audit.KeyGolden,
+		"if x; then export GOFLAGS=-run=TestX; else export GOFLAGS=-count=1; fi":             audit.KeyCached + " " + audit.KeySelected,
+		"if x; then set -a; fi\nGOFLAGS=-count=1":                                            audit.KeyCached,
+		"x && set -a\nGOFLAGS=-count=1":                                                      audit.KeyCached,
+	} {
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test ./...\n"})
+		if want == audit.KeyGolden {
+			red = slices.DeleteFunc(red, func(k string) bool { return k == audit.KeyCached })
+		}
+		slices.Sort(red)
+		if got := strings.Join(red, " "); got != want {
+			t.Errorf("%q: found %q, want %q", hook, got, want)
+		}
+	}
+	if got := said(followed("if x; then set +e; else set -e; fi\na\nb", nil, nil)); !slices.Contains(got, "~a") {
+		t.Errorf("set +e in one arm: %q", got)
+	}
+	files := map[string]string{"package.json": `{"scripts":{"test":"vitest run"}}`}
+	if got := followed("if x; then cd web; else "+toTop+"; fi\nnpm test", files, nil); len(got.Lost) == 0 {
+		t.Errorf("nothing is lost, steps %q", said(got))
+	}
+}
+
+func TestAFolderThatIsNotKnownPairsNoRuns(t *testing.T) {
+	t.Parallel()
+	const some, all = "go test -count=1 -run X ./p", "go test -count=1 ./..."
+	for name, hook := range map[string]string{
+		"two cd":           "(cd web && cd app && " + some + ")\n(cd app && " + all + ")",
+		"two variables":    "(cd \"$A\" && " + some + ")\n(cd \"$B\" && " + all + ")",
+		"one arm moves":    some + "\nif x; then cd web; fi\n" + all,
+		"up from a folder": "(cd web/.. && " + some + ")\n" + all,
+	} {
+		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
+			t.Errorf("%s: found %q, not judged %q", name, red, open)
+		}
+	}
+	red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\ngo -C web test -count=1 ./...\n"})
+	if !slices.Equal(red, []string{audit.KeySelected}) {
+		t.Errorf("go -C: found %q", red)
+	}
+	both := "#!/bin/sh\nset -e\ngo -C web test -count=1 -run X ./p\ncd web\n" + all + "\n"
+	if red, open := judged(map[string]string{"hooks/pre-push": both}); len(red)+len(open) > 1 {
+		t.Errorf("go -C beside cd: found %q, not judged %q", red, open)
+	}
+	if found, rows := ownScriptsSaid(map[string]string{
+		"tools/leak.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck tools/leak.sh\ngo -C web test ./...\n",
+	}); len(found) != 0 || len(rows) != 1 {
+		t.Errorf("go -C for the scripts: found %+v, rows %+v", found, rows)
+	}
+}
+
+func TestASureAssignmentEndsWhatMayHaveBeenSet(t *testing.T) {
+	t.Parallel()
+	const maybe = "if x; then export UPDATE_GOLDEN=1; fi\n"
+	for hook, want := range map[string]int{
+		maybe + "UPDATE_GOLDEN=0 go test -count=1 ./...":                                             0,
+		maybe + "export UPDATE_GOLDEN=0\ngo test -count=1 ./...":                                     0,
+		maybe + "unset UPDATE_GOLDEN\ngo test -count=1 ./...":                                        0,
+		"if x; then export UPDATE_GOLDEN=0; else export UPDATE_GOLDEN=1; fi\ngo test -count=1 ./...": 1,
+		"export GOFLAGS=-count=1\nunset GOFLAGS\ngo test ./...":                                      1,
+		"if x; then export GOFLAGS=-count=1; else go test ./...; fi":                                 1,
+		"if x; then\nx && export GOFLAGS=-count=1\ngo test ./...\nfi":                                1,
+		"for f in a; do export GOFLAGS=-count=1; done\ngo test ./...":                                1,
+	} {
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		if len(red) != want {
+			t.Errorf("%q: found %q", hook, red)
+		}
+	}
+}
+
+func TestEveryCopyOfVariablesIsCounted(t *testing.T) {
+	t.Parallel()
+	// a value that was set many times is one value it may have
+	local := "if x; then\n" + strings.Repeat("A=1\n", 100) + "fi\n" + strings.Repeat("export A\n", 100) + "true"
+	got := followed(local, nil, nil)
+	if last := got.Steps[len(got.Steps)-1]; got.Over || len(last.May) > 2 {
+		t.Errorf("export of local names: over %t, %d values", got.Over, len(last.May))
+	}
+	for name, hook := range map[string]string{
+		"make":               "make" + names(" A%d=1", 8000),
+		"assignments of one": names("A%d=1 ", 8000),
+	} {
+		if got := followed(hook, nil, nil); !got.Over {
+			t.Errorf("%s: within the bound, lost %.200q", name, lost(got))
+		}
+	}
+}
+
+func TestBunRunsAScriptOnlyWhereOneIsGiven(t *testing.T) {
+	t.Parallel()
+	if got := followed("bun build src/index.ts\nbun test a.test.ts", nil, nil); len(got.Lost) != 0 {
+		t.Errorf("lost %q", lost(got))
+	}
+}

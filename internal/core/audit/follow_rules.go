@@ -141,29 +141,35 @@ func switchedOn(s GateStep, name string) bool {
 	return ok && v != "" && v != "0" && v != "false"
 }
 
-// readings are the run as its variables surely are, and as they may be too. What
-// is red under either is red.
+// readings are the run as its variables surely are, and once for each value the
+// variable its runner asks may have too. What is red under one is red.
 func (r testRun) readings() []testRun {
-	if len(r.step.May) == 0 {
-		return []testRun{r}
+	name := map[string]string{"go": "GOFLAGS", "turbo": "TURBO_FORCE", "nx": "NX_SKIP_NX_CACHE"}[r.runner]
+	out := []testRun{r}
+	for _, a := range r.step.May {
+		if name != "" && named(name)(a) {
+			may := r
+			may.step.Vars = []string{a}
+			out = append(out, may)
+		}
 	}
-	may := r
-	may.step.Vars = slices.Concat(r.step.Vars, r.step.May)
-	return []testRun{r, may}
+	return out
 }
 
-// mayUpdate and mayCache are updates and cached under either reading.
+// mayUpdate is updates under any value a variable may have.
 func mayUpdate(s GateStep) bool {
 	if updates(s) {
 		return true
 	}
-	s.Vars = slices.Concat(s.Vars, s.May)
-	return len(s.May) > 0 && updates(s)
+	return slices.ContainsFunc(s.May, func(a string) bool {
+		one := GateStep{Vars: []string{a}}
+		return switchedOn(one, "UPDATE_GOLDEN") || switchedOn(one, "UPDATE_GOLDENS") || switchedOn(one, "UPDATE_SNAPSHOTS")
+	})
 }
 
 func (r testRun) mayCache() bool { return slices.ContainsFunc(r.readings(), testRun.cached) }
 
-// leftOut is the flag by which a run leaves tests out under either reading.
+// leftOut is the flag by which a run leaves tests out under any reading.
 func (r testRun) leftOut() string {
 	for _, o := range r.readings() {
 		if by := o.selects(); by != "" {
@@ -248,8 +254,8 @@ func hidesFlags(s GateStep) bool {
 		return false
 	}
 	flags, _ := variableOf(s, "GOFLAGS")
-	maybe, _ := variableOf(GateStep{Vars: s.May}, "GOFLAGS")
-	return run.runner == "go" && strings.Contains(flags+maybe, unknownWord) ||
+	hidden := func(a string) bool { return named("GOFLAGS")(a) && strings.Contains(a, unknownWord) }
+	return run.runner == "go" && (strings.Contains(flags, unknownWord) || slices.ContainsFunc(s.May, hidden)) ||
 		slices.ContainsFunc(run.args, func(a string) bool { return strings.HasPrefix(a, unknownWord) })
 }
 
@@ -333,11 +339,25 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 	all, pushed := testRuns(f)
 	var cached, selected, golden []Finding
 	whole := wholes(pushed, testRun.leftOut)
+	// somewhere are the gates that have a whole run at all, and unknown those
+	// with one in a folder that is not known.
+	somewhere, unknown, unpaired := map[[3]string]bool{}, map[[3]string]bool{}, ""
+	for p := range whole {
+		gate := [3]string{p[0], p[1], p[2]}
+		somewhere[gate] = true
+		unknown[gate] = unknown[gate] || !knownFolder(p[3])
+	}
 	for _, r := range pushed {
 		if r.mayCache() {
 			cached = append(cached, reachedAt(rules, KeyCached, r.step, "this test run may take its answer from a cache"))
 		}
-		if by := r.leftOut(); by != "" && !whole[r.place()] {
+		by, p := r.leftOut(), r.place()
+		gate := [3]string{p[0], p[1], p[2]}
+		switch {
+		case by == "" || whole[p] && knownFolder(p[3]):
+		case unknown[gate] || somewhere[gate] && !knownFolder(p[3]):
+			unpaired = r.step.File + ": whether the run of all the tests is from the same folder as this one is not known"
+		default:
 			selected = append(selected, reachedAt(rules, KeySelected, r.step,
 				"this test run leaves tests out ("+by+"), and no run of all of them is reached from the same gate"))
 		}
@@ -356,6 +376,8 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 		case !rules.Has(j.key):
 		case len(j.found) > 0:
 			out = append(out, j.found...)
+		case j.key == KeySelected && unpaired != "":
+			rows = append(rows, Unjudged(j.key, unpaired))
 		case len(LostFor(j.key, f.Lost)) > 0:
 			rows = append(rows, Unjudged(j.key, lostWhy(LostFor(j.key, f.Lost))))
 		case !slices.ContainsFunc(j.runs, func(r testRun) bool { return r.step.Counts }):

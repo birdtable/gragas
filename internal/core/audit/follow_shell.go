@@ -21,10 +21,11 @@ type shellState struct {
 	// alone holds. exporting says set -a is on.
 	vars, locals []string
 	exporting    bool
-	// may are the assignments of a statement that may not have run, and
-	// mayLocals those among them the shell alone holds. They count for what can
-	// go red, and never for what passes.
+	// may are the values a variable may or may not have, and mayLocals those the
+	// shell alone holds. Each counts for what can go red, and never for what
+	// passes. mayExporting says set -a may be on.
 	may, mayLocals []string
+	mayExporting   bool
 	// away says the shell has left the root, and by what.
 	away string
 }
@@ -33,49 +34,146 @@ type shellState struct {
 func (s *shellState) keep(o shellState) {
 	s.errexit, s.pipefail, s.exporting = o.errexit, o.pipefail, o.exporting
 	s.vars, s.locals, s.away = o.vars, o.locals, o.away
-	s.may, s.mayLocals = o.may, o.mayLocals
+	s.may, s.mayLocals, s.mayExporting = o.may, o.mayLocals, o.mayExporting
 }
 
 // assign notes an assignment that stands alone: it is handed on where the name
 // already is.
 func (s *shellState) assign(a string) {
 	name, _, _ := strings.Cut(a, "=")
-	named := func(v string) bool { return strings.HasPrefix(v, name+"=") }
-	if s.exporting || slices.ContainsFunc(s.vars, named) {
-		s.vars = append(slices.Clone(s.vars), a)
+	maybe := s.mayExporting || slices.ContainsFunc(s.may, named(name))
+	if s.exporting || slices.ContainsFunc(s.vars, named(name)) {
+		s.set1(a)
 		return
 	}
+	s.may, s.mayLocals = without(s.may, name), without(s.mayLocals, name)
 	s.locals = append(slices.Clone(s.locals), a)
+	if maybe {
+		s.may = union(s.may, a)
+	}
+}
+
+// set1 hands on an assignment that surely holds: it ends what its name may
+// have held before.
+func (s *shellState) set1(a string) {
+	name, _, _ := strings.Cut(a, "=")
+	s.may, s.mayLocals = without(s.may, name), without(s.mayLocals, name)
+	s.vars = append(slices.Clone(s.vars), a)
+}
+
+func named(name string) func(string) bool {
+	return func(a string) bool { return strings.HasPrefix(a, name+"=") }
+}
+
+// without is list without the assignments of name, copied only where it has one.
+func without(list []string, name string) []string {
+	if !slices.ContainsFunc(list, named(name)) {
+		return list
+	}
+	return slices.DeleteFunc(slices.Clone(list), named(name))
+}
+
+// union is list with those of more it does not hold, copied only where it grows.
+func union(list []string, more ...string) []string {
+	if len(more) == 0 {
+		return list
+	}
+	held := map[string]bool{}
+	for _, a := range list {
+		held[a] = true
+	}
+	list = slices.Clip(list)
+	for _, a := range more {
+		if !held[a] {
+			held[a] = true
+			list = append(list, a)
+		}
+	}
+	return list
+}
+
+// added are those of now that before did not hold.
+func added(before, now []string) []string {
+	if len(now) == 0 {
+		return nil
+	}
+	held := map[string]bool{}
+	for _, a := range before {
+		held[a] = true
+	}
+	return slices.DeleteFunc(slices.Clone(now), func(a string) bool { return held[a] })
 }
 
 // branch takes over what a statement that may not have run left behind: o
-// started from s. What it may set, turn off or move to is taken; what it may
-// set or turn on passes nothing.
-func (s *shellState) branch(o shellState) {
+// started from the state from. What it may set, turn off or move to is taken;
+// what it may set or turn on passes nothing.
+func (s *shellState) branch(from, o shellState) {
 	s.errexit, s.pipefail = s.errexit && o.errexit, s.pipefail && o.pipefail
-	s.exporting = s.exporting || o.exporting
-	s.may = slices.Concat(o.may, o.vars[len(s.vars):])
-	s.mayLocals = slices.Concat(o.mayLocals, o.locals[len(s.locals):])
-	s.away = cmp.Or(o.away, s.away)
+	s.mayExporting = s.mayExporting || s.exporting || o.mayExporting || o.exporting
+	s.exporting = s.exporting && o.exporting
+	s.may = union(s.may, slices.Concat(added(from.may, o.may), o.vars[len(from.vars):])...)
+	s.mayLocals = union(s.mayLocals, slices.Concat(added(from.mayLocals, o.mayLocals), o.locals[len(from.locals):])...)
+	if o.away != from.away {
+		s.away = unknownFolder(cmp.Or(o.away, s.away))
+	}
+}
+
+// notKnown starts the words for a folder gragas does not know.
+const notKnown = "in a folder that is not known, "
+
+func unknownFolder(away string) string {
+	if strings.HasPrefix(away, notKnown) {
+		return away
+	}
+	return notKnown + away
+}
+
+// knownFolder says where a step runs is known.
+func knownFolder(away string) bool {
+	return !strings.HasPrefix(away, notKnown) && !strings.Contains(away, unknownWord)
+}
+
+// tidy is a folder's path without the "./" before it and the "/" after it.
+func tidy(dir string) string {
+	for strings.HasPrefix(dir, "./") {
+		dir = dir[2:]
+	}
+	return strings.TrimRight(dir, "/")
+}
+
+// moved is the folder after a move to dir from away: known for one plain path
+// from the root.
+func moved(away, dir string) string {
+	plain := dir != "" && !strings.ContainsAny(dir, "$`") && !strings.Contains(dir, "..") &&
+		!strings.HasPrefix(dir, "/") && !strings.HasPrefix(dir, "~") && !strings.HasPrefix(dir, "-") && !strings.Contains(dir, unknownWord)
+	dir = tidy(dir)
+	to := "after `cd " + dir + "`"
+	if away != "" || !plain {
+		return unknownFolder(to)
+	}
+	return to
 }
 
 // export hands on the value the shell holds for name.
 func (s *shellState) export(name string) {
+	var maybe []string
 	for _, a := range s.mayLocals {
-		if strings.HasPrefix(a, name+"=") {
-			s.may = append(slices.Clone(s.may), a)
+		if named(name)(a) {
+			maybe = append(maybe, a)
 		}
 	}
 	for _, a := range slices.Backward(s.locals) {
-		if strings.HasPrefix(a, name+"=") {
+		if named(name)(a) {
 			s.vars = append(slices.Clone(s.vars), a)
+			s.may = union(without(s.may, name), maybe...)
 			return
 		}
 	}
 	// no value yet: the name is handed on, so a later assignment is too
-	if !slices.ContainsFunc(s.vars, func(a string) bool { return strings.HasPrefix(a, name+"=") }) {
+	if !slices.ContainsFunc(s.vars, named(name)) {
 		s.vars = append(slices.Clone(s.vars), name+"=")
 	}
+	s.may = union(s.may, maybe...)
 }
 
 // shell reads text, the content of file, and follows each command of it. A
@@ -124,6 +222,9 @@ func (f *follower) statements(stmts []*syntax.Stmt, s *shellState) {
 
 // statement reads one statement. What set and export change is kept in s.
 func (f *follower) statement(stmt *syntax.Stmt, s *shellState) {
+	if f.over {
+		return
+	}
 	counts := s.counts && (s.errexit || s.last) && !stmt.Background && !stmt.Negated
 	switch c := stmt.Cmd.(type) {
 	case *syntax.CallExpr:
@@ -146,23 +247,86 @@ func (f *follower) statement(stmt *syntax.Stmt, s *shellState) {
 		f.statements(c.Stmts, &inner)
 	case nil:
 	default:
-		// a condition, a loop, a case or a function: read, and not counted
+		f.compound(c, s)
+	}
+}
+
+// compound reads a condition, a loop, a case or a function. Each body starts
+// from the state before it, is not counted, and is joined by branch.
+func (f *follower) compound(c syntax.Command, s *shellState) {
+	switch c := c.(type) {
+	case *syntax.IfClause:
+		f.choose(c, s)
+	case *syntax.CaseClause:
+		f.substituted(c.Word, *s)
+		from := *s
+		for _, item := range c.Items {
+			for _, p := range item.Patterns {
+				f.substituted(p, from)
+			}
+			f.body(item.Stmts, from, s)
+		}
+	case *syntax.WhileClause:
+		f.always(c.Cond, s)
+		f.body(c.Do, *s, s)
+	case *syntax.ForClause:
+		f.substituted(c.Loop, *s)
+		f.body(c.Do, *s, s)
+	case *syntax.FuncDecl:
+		f.body([]*syntax.Stmt{c.Body}, *s, s)
+	default:
 		inner := *s
 		inner.counts = false
 		syntax.Walk(c, func(n syntax.Node) bool {
-			switch x := n.(type) {
-			case *syntax.CallExpr:
-				f.command(x, &inner, false)
-			case *syntax.DeclClause:
-				f.declare(x, &inner)
-			default:
-				return true
+			stmt, ok := n.(*syntax.Stmt)
+			if ok {
+				f.statement(stmt, &inner)
 			}
-			return false
+			return !ok
 		})
-		s.branch(inner)
-		f.spend(len(s.may) + len(s.mayLocals))
+		f.join(s, *s, inner)
 	}
+}
+
+// choose reads an if with its other arms.
+func (f *follower) choose(c *syntax.IfClause, s *shellState) {
+	f.always(c.Cond, s)
+	from := *s
+	f.body(c.Then, from, s)
+	switch {
+	case c.Else == nil:
+	case len(c.Else.Cond) == 0:
+		f.body(c.Else.Then, from, s)
+	default:
+		inner := from
+		inner.counts = false
+		f.choose(c.Else, &inner)
+		f.join(s, from, inner)
+	}
+}
+
+// always reads the commands of a condition, which run and are not counted.
+func (f *follower) always(stmts []*syntax.Stmt, s *shellState) {
+	inner := *s
+	inner.counts = false
+	f.statements(stmts, &inner)
+	s.keep(inner)
+}
+
+func (f *follower) body(stmts []*syntax.Stmt, from shellState, s *shellState) {
+	inner := from
+	inner.counts = false
+	f.statements(stmts, &inner)
+	f.join(s, from, inner)
+}
+
+// join is branch, with what it copies counted in the bound.
+func (f *follower) join(s *shellState, from, o shellState) {
+	if f.over {
+		return
+	}
+	s.branch(from, o)
+	f.spend(len(s.may) + len(s.mayLocals))
 }
 
 // declare reads export, declare and their like. What each assignment copies is
@@ -170,6 +334,9 @@ func (f *follower) statement(stmt *syntax.Stmt, s *shellState) {
 func (f *follower) declare(c *syntax.DeclClause, s *shellState) {
 	exported := c.Variant.Value == "export"
 	for _, a := range c.Args {
+		if f.over {
+			return
+		}
 		f.substituted(a, *s)
 		switch {
 		case a.Name == nil:
@@ -180,14 +347,19 @@ func (f *follower) declare(c *syntax.DeclClause, s *shellState) {
 			exported = exported || strings.HasPrefix(flags, "-") && strings.Contains(flags, "x")
 			continue
 		case !a.Naked && a.Value != nil && exported:
-			s.vars = append(slices.Clone(s.vars), a.Name.Value+"="+wordText(a.Value))
+			s.set1(a.Name.Value + "=" + wordText(a.Value))
 		case !a.Naked && a.Value != nil:
 			s.assign(a.Name.Value + "=" + wordText(a.Value))
 		case exported:
 			s.export(a.Name.Value)
 		}
-		f.spend(len(s.vars) + len(s.locals))
+		f.copied(*s)
 	}
+}
+
+// copied counts the variables a change has copied.
+func (f *follower) copied(s shellState) bool {
+	return f.spend(len(s.vars) + len(s.locals) + len(s.may) + len(s.mayLocals))
 }
 
 // binary reads a && b, a || b and a | b. loose says the statement is in the
@@ -202,10 +374,10 @@ func (f *follower) binary(c *syntax.BinaryCmd, s *shellState, loose bool) {
 		left.counts, right.counts = counts && s.last, counts
 		f.statement(c.X, &left)
 		right.keep(left)
+		from := right
 		f.statement(c.Y, &right)
 		s.keep(left)
-		s.branch(right)
-		f.spend(len(s.may) + len(s.mayLocals))
+		f.join(s, from, right)
 	case syntax.OrStmt:
 		// an exit on the right stops the shell whether or not errexit is on
 		left.counts = held && (exits(c.Y) || counts && fails(c.Y))
@@ -213,10 +385,10 @@ func (f *follower) binary(c *syntax.BinaryCmd, s *shellState, loose bool) {
 		f.statement(c.X, &left)
 		right.keep(left)
 		right.counts = false
+		from := right
 		f.statement(c.Y, &right)
 		s.keep(left)
-		s.branch(right)
-		f.spend(len(s.may) + len(s.mayLocals))
+		f.join(s, from, right)
 	default:
 		left.counts, right.counts = counts && s.pipefail, counts
 		left.last, right.last = true, true
@@ -285,52 +457,44 @@ func (f *follower) substituted(node syntax.Node, s shellState) {
 	})
 }
 
+// changeDir notes where the steps after a cd run.
+func (s *shellState) changeDir(c *syntax.CallExpr, words []string) {
+	to := ""
+	if len(words) == 2 {
+		to = printed(c.Args[len(c.Args)-1])
+	}
+	switch {
+	case slices.Contains([]string{"$(git rev-parse --show-toplevel)", `"$(git rev-parse --show-toplevel)"`}, to):
+		s.away = ""
+	case !slices.Contains([]string{".", "./", "$PWD", `"$PWD"`}, to):
+		s.away = moved(s.away, strings.Join(words[1:], " "))
+	}
+}
+
 // command reads one simple command.
 func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
-	for _, a := range c.Args {
-		f.substituted(a, *s)
+	if f.over {
+		return
 	}
-	for _, a := range c.Assigns {
-		f.substituted(a, *s)
-	}
-	var assigns, words []string
-	for _, a := range c.Assigns {
-		if a.Name != nil {
-			assigns = append(assigns, a.Name.Value+"="+wordText(a.Value))
-		}
-	}
-	for _, a := range c.Args {
-		words = append(words, wordText(a))
-	}
+	words, assigns := f.written(c, *s)
 	words, assigns, hidden := unwrapped(words, assigns)
 	if hidden != "" {
 		f.lose(hidden)
 		return
 	}
 	if len(words) == 0 {
-		// an assignment alone holds for the lines below
-		for _, a := range assigns {
-			s.assign(a)
-			f.spend(len(s.vars) + len(s.locals))
-		}
+		f.alone(assigns, s)
 		return
 	}
 	switch words[0] {
+	case "unset":
+		f.unset(words[1:], s)
 	case "set":
 		// set runs nothing: what it changes is kept
 		s.set(words[1:])
 		return
 	case "cd", "pushd":
-		to := ""
-		if len(words) == 2 {
-			to = printed(c.Args[len(c.Args)-1])
-		}
-		switch {
-		case slices.Contains([]string{"$(git rev-parse --show-toplevel)", `"$(git rev-parse --show-toplevel)"`}, to):
-			s.away = ""
-		case !slices.Contains([]string{".", "./", "$PWD", `"$PWD"`}, to):
-			s.away = "after `" + strings.Join(words, " ") + "`"
-		}
+		s.changeDir(c, words)
 	case ".", "source":
 		f.sourced(words[1:], s, counts)
 		return
@@ -340,17 +504,66 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	// shared where nothing is added: a copy for each command grows by the square
 	inner.vars = slices.Clip(s.vars)
 	if len(assigns) > 0 {
-		f.spend(len(s.vars))
+		f.copied(*s)
 		inner.vars = slices.Concat(s.vars, assigns)
+		for _, a := range assigns {
+			name, _, _ := strings.Cut(a, "=")
+			inner.may = without(inner.may, name)
+			if !f.spend(len(inner.may)) {
+				return
+			}
+		}
 	}
 	if f.unread(words) || f.call(words, inner) {
 		return
 	}
+	f.step(words, inner)
+}
+
+// written are the words and the assignments of a command, once what it
+// substitutes is read.
+func (f *follower) written(c *syntax.CallExpr, s shellState) (words, assigns []string) {
+	for _, a := range c.Args {
+		f.substituted(a, s)
+		words = append(words, wordText(a))
+	}
+	for _, a := range c.Assigns {
+		f.substituted(a, s)
+		if a.Name != nil {
+			assigns = append(assigns, a.Name.Value+"="+wordText(a.Value))
+		}
+	}
+	return words, assigns
+}
+
+// alone holds assignments that stand alone for the lines below.
+func (f *follower) alone(assigns []string, s *shellState) {
+	for _, a := range assigns {
+		s.assign(a)
+		if !f.copied(*s) {
+			return
+		}
+	}
+}
+
+func (f *follower) unset(names []string, s *shellState) {
+	for _, name := range names {
+		if !strings.HasPrefix(name, "-") && f.copied(*s) {
+			s.assign(name + "=")
+		}
+	}
+}
+
+// step adds the command the shell runs.
+func (f *follower) step(words []string, s shellState) {
 	step := f.at
-	step.Words, step.Vars, step.May, step.Counts, step.Away = words, inner.vars, inner.may, counts, inner.away
+	step.Words, step.Vars, step.May, step.Counts, step.Away = words, s.vars, s.may, s.counts, s.away
 	// a step holds its variables, and the rules read them for each run
 	f.spend(1 + len(step.Vars) + len(step.May))
 	step.Chain = slices.Clone(f.at.Chain)
+	if len(words) > 2 && path.Base(words[0]) == "go" && words[1] == "-C" && tidy(words[2]) != "." {
+		step.Away = moved(step.Away, words[2])
+	}
 	f.out.Steps = append(f.out.Steps, step)
 	if hidesFlags(step) {
 		f.lose("a test run's flags hold a variable, which may leave tests out or write files")
