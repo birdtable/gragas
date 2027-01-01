@@ -1289,6 +1289,7 @@
         "TestRealPluginsAreApproved": 0.1,
         "TestRealPluginsInAFolderSayWhatTheyPrint": 0.1,
         "TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead": 0.1,
+        "TestRealPluginsInMoreFoldersSayWhatTheyPrint": 0.1,
         "TestRuleNewThenValidateIsCleanAndOnlyApplyWrites": 3.1,
         "TestSettleWaitsForItsConditionAndGivesUpAtItsDeadline": 2.22,
         "TestSixProjectsAreAskedTheSameRules": 92.87,

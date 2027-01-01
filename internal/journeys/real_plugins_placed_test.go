@@ -84,10 +84,24 @@ func TestRealPluginsInAFolderBookReleases(t *testing.T) {
 	placedRelease(t, builtSourceOf(t, env, placedBook()), plugins)
 }
 
-// TestRealPluginsInAFolderSayWhatTheyPrint: each scene's projects, set up from their own folders with a release of the small book.
+// TestRealPluginsInAFolderSayWhatTheyPrint: every other scene's projects, from the first, set up from their own folders
+// with a release of the small book. The scenes are in two tests, so that one CI job runs half of them.
 // Risk: a project in a folder is refused, its lines lead elsewhere, or a tool counts a path wrong.
 func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	t.Parallel()
+	inFolders(t, 0)
+}
+
+// TestRealPluginsInMoreFoldersSayWhatTheyPrint: the scenes TestRealPluginsInAFolderSayWhatTheyPrint leaves.
+// Risk: the same, over those scenes.
+func TestRealPluginsInMoreFoldersSayWhatTheyPrint(t *testing.T) {
+	t.Parallel()
+	inFolders(t, 1)
+}
+
+// inFolders runs every other scene, from the one at first.
+func inFolders(t *testing.T, first int) {
+	t.Helper()
 	plugins := realPlugins(t)
 	if plugins == "" {
 		return
@@ -101,7 +115,9 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	// a printed line and an install script see nothing else of the job, so not the files its later steps read
 	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
 
-	for _, s := range scenes() {
+	all := scenes()
+	for i := first; i < len(all); i += 2 {
+		s := all[i]
 		t.Run(s.name, func(t *testing.T) {
 			t.Parallel()
 			env := ownSettings(t, env)
