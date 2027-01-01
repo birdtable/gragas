@@ -306,8 +306,11 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 	// one new line weaker than a should rule of tsc; the line recorded before does not fail
 	put(t, a.dir, map[string]string{"tsconfig.json": strings.Replace(read(t, a.dir, "tsconfig.json"), `"noEmit":true`, `"noEmit":true,`+"\n"+`"noImplicitReturns":false`, 1)})
 	out := a.check(t, "noImplicitReturns off", 1, `tsconfig\.json:\d+`, `ts\.errors\.7`)
-	if strings.Contains(out, "no-explicit-any is weaker") {
-		t.Errorf("the line recorded at init fails\n%s", out)
+	// a recorded line stays listed, so that it does not fail is read where the failing rows are
+	_, after, found := strings.Cut(out, "Findings that end the check")
+	ends, _, _ := strings.Cut(after, "Listed only")
+	if !found || strings.Contains(ends, "no-explicit-any") || strings.Contains(ends, "ts.errors.5") {
+		t.Errorf("the line recorded at init fails, or no row ends the check\n%s", out)
 	}
 	a.waived(t, "ts.errors.7")
 
