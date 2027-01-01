@@ -18,15 +18,15 @@ const (
 	// written: the folder's own and, as a prefix, those below it.
 	suffixImports = "imports"
 	// suffixBasePath has a folder of the project named from the repository's
-	// root, as golangci-lint writes it, for a folder a rule does not hold in. It
+	// root, as the tool writes it, for a folder a rule does not hold in. It
 	// goes on an excluded place only: a folder matched wherever it lies would let
 	// go more than the project named, the whole of a checkout whose path holds
 	// it.
 	suffixBasePath = "base-path"
 )
 
-// basePath is what golangci-lint puts the repository's root for, where the
-// built file has its paths count from there.
+// basePath is what the tool puts the repository's root for, where the built
+// file has its paths count from there.
 const basePath = "${base-path}"
 
 // PlaceNamed is what a line of fills names, without its "!" and its suffix.
