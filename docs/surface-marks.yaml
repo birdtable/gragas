@@ -1378,3 +1378,5 @@ changes:
     reason: "model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental."
   - step: "bb9d78dc2f369b9064edc37ac1038a8de87d655ec3f62217b78ee5916854814c"
     reason: "model.Copied gains Whole, which keeps every line unbroken at any width, for a command a person pastes. Internal."
+  - step: "453f8e48a273fd3815d4c336966a66d0c3934679c56ad49bc65ab04ff165dd49"
+    reason: "port gains ErrCacheUnread, what Medium's Held matches for a tag the releases cache holds and could not read. Internal."
