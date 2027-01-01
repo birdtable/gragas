@@ -50,7 +50,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
   exit 1
 fi
 
-plugins=073c0b2fade69637fc5f6a9df9f8d1ae6bcac264
+plugins=d9a515744df580dca88f671c222f28fdd040a764
 
 dir=.gragas/real-plugins
 rm -rf "$dir"
@@ -65,7 +65,7 @@ got=$(git -C "$dir" rev-parse HEAD)
 run=$(printf '%s\n' $names | paste -s -d '|' -)
 log=$(mktemp "${RUNNER_TEMP:?}/real-plugins.XXXXXX")
 code=0
-go test -count=1 -v -timeout 7m -run "^($run)\$" ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
+go test -count=1 -v -timeout 6m -run "^($run)\$" ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || exit "$code"
 for name in $names; do
