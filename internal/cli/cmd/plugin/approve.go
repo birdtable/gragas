@@ -226,6 +226,9 @@ func lineFacts(a model.PluginApproval) []string {
 	if a.RunLineAll != "" {
 		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
 	}
+	if a.RunLineConfig != "" {
+		facts = append(facts, "package line "+a.RunLineConfig+" (gragas fills {config} with each package's config; printed, never run)")
+	}
 	if a.RunLineShown != "" {
 		filled := "{shown} with the second file's path"
 		if strings.Contains(a.RunLineShown, "{table}") {
