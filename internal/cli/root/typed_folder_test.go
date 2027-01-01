@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -325,7 +326,9 @@ func TestAFolderWithAMarkInItsNameIsTakenByItsFullPath(t *testing.T) {
 	for typed, refused := range map[string]bool{
 		"../c#/alpha/1.0.0": true, "/work/c#/alpha/1.0.0": false,
 		"../100%/alpha/1.0.0": true, "/work/100%/alpha/1.0.0": false,
-		`vendor\@team\alpha\1.0.0`: true, word(t, "drive-marked-dir"): false,
+		// where \ parts folders this is the folder of the row below
+		`vendor\@team\alpha\1.0.0`: filepath.ToSlash(`\`) == `\`, word(t, "drive-marked-dir"): false,
+		"vendor/@team/alpha/1.0.0": false, `vendor\someone@team\alpha\1.0.0`: true,
 	} {
 		for what, args := range map[string][]string{
 			"folder": {"add", typed}, "file": {"record", "/plain", "--op", "entries", "--config", typed},
