@@ -1,0 +1,31 @@
+# A throwaway run of the cases with the real plugins that set up a project in a folder. It is never landed.
+name: try-below-folder
+
+on:
+  push:
+    branches: [try-below-folder]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: sh gate/ci-real-plugins.sh 1
