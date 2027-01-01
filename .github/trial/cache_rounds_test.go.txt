@@ -1,10 +1,12 @@
 package journeys
 
 // A trial, not a test of gragas: .github/workflows/cache-rounds.yml copies this file into internal/journeys on a
-// hosted runner. Two builds of gragas with the report lines, this tree's and an earlier commit's, each over two
+// hosted runner. This tree's gragas with the report lines, over two
 // TypeScript projects of eslintProjectSetUp with a releases cache of their own that stays. First each round runs
 // fetch --apply and a check at once; then as many rounds run a check with no fetch. A check that does not check every
 // rule prints what it said, what the releases cache holds at that moment, and a second check with no fetch between.
+// A check after which its project holds no kept answer of a plugin prints what it said. Every second round drops the
+// kept answers first.
 
 import (
 	"io/fs"
@@ -22,7 +24,7 @@ import (
 // What the workflow hands over. A package's variables are set before TestMain, which takes these names out of the
 // environment before any test runs.
 var (
-	trialHead, trialBase    = os.Getenv("TRIAL_HEAD"), os.Getenv("TRIAL_BASE")
+	trialHead               = os.Getenv("TRIAL_HEAD")
 	trialFirst, trialSecond = os.Getenv("TRIAL_FIRST"), os.Getenv("TRIAL_SECOND")
 )
 
@@ -32,7 +34,7 @@ const (
 	// how many failed checks of one build, with a fetch or without, are printed in full; all are counted
 	trialShows = 3
 	// every so many rounds the kept answers are dropped first, so that the tools run again
-	trialDrops = 10
+	trialDrops = 2
 )
 
 // trialOwnNode is a folder that holds a copy of node, for the head of every run's PATH: the runner keeps node in a
@@ -185,7 +187,12 @@ func trialBad(code int, said string) bool {
 		strings.Contains(said, "not on this machine") || strings.Contains(said, "could not be read")
 }
 
-type trialCount struct{ checks, failed, again, fetches int }
+type trialCount struct{ checks, failed, again, fetches, none int }
+
+// trialNone says whether the check's own line says its project holds no kept answer after it, or it said no such line.
+func trialNone(said string) bool {
+	return !strings.Contains(said, "trial: after the check: ") || strings.Contains(said, "trial: after the check: 0 answers")
+}
 
 // trialRound is one round: each build over each project, a fetch first where fetch is true, and a check.
 func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projects []trialProject, counts map[string]*trialCount, shown map[string]bool) {
@@ -217,6 +224,13 @@ func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projec
 			}
 			code, said, took := trialRun(t, b, p, "check")
 			n.checks++
+			if trialNone(said) {
+				n.none++
+				if n.none <= trialShows {
+					t.Errorf("%s, round %d, project %s: no answer kept after a check that ended %d after %s\n%s\nTHE FETCH BEFORE\n%s",
+						arm, round, p.name, code, took, said, fetched)
+				}
+			}
 			if !trialBad(code, said) {
 				if !shown[b.name+p.name] {
 					shown[b.name+p.name] = true
@@ -240,8 +254,8 @@ func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projec
 }
 
 func TestTrialCacheRounds(t *testing.T) {
-	if trialHead == "" || trialBase == "" || trialFirst == "" || trialSecond == "" {
-		t.Fatalf("not handed over: gragas %q and %q, plugins %q and %q", trialHead, trialBase, trialFirst, trialSecond)
+	if trialHead == "" || trialFirst == "" || trialSecond == "" {
+		t.Fatalf("not handed over: gragas %q, plugins %q and %q", trialHead, trialFirst, trialSecond)
 	}
 	// before the projects are set up, so that the setup and every check find the copy first
 	t.Setenv("PATH", trialOwnNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -251,7 +265,7 @@ func TestTrialCacheRounds(t *testing.T) {
 		env["PATH"] = os.Getenv("PATH")
 		projects = append(projects, trialProject{p.name, dir, env})
 	}
-	builds := []trialBuild{{"head", trialHead, map[string]string{}}, {"base", trialBase, map[string]string{}}}
+	builds := []trialBuild{{"head", trialHead, map[string]string{}}}
 	for _, b := range builds {
 		for _, p := range projects {
 			b.caches[p.name] = newFolder(t)
@@ -272,6 +286,6 @@ func TestTrialCacheRounds(t *testing.T) {
 	}
 	for _, arm := range slices.Sorted(maps.Keys(counts)) {
 		n := counts[arm]
-		t.Logf("COUNT %s: %d checks, %d failed, %d of those failed again with no fetch, %d fetches ended other than 0", arm, n.checks, n.failed, n.again, n.fetches)
+		t.Logf("COUNT %s: %d checks, %d failed, %d of those failed again with no fetch, %d fetches ended other than 0, %d with no answer kept after", arm, n.checks, n.failed, n.again, n.fetches, n.none)
 	}
 }

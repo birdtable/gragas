@@ -1,8 +1,8 @@
 # .github/workflows/cache-rounds.yml: a trial on the branch trial/cache-rounds, which is never merged. This tree's
-# gragas and dc459a01e's, each built with the adapter's reads of the releases cache printed
-# (.github/trial/report.diff and report-main.diff), run many checks over two new TypeScript projects, after a fetch and
-# without one. The program is .github/trial/cache_rounds_test.go.txt. It runs the branch's code, so its token reads the
-# repository and nothing else, and it holds no secret. It pushes nothing.
+# gragas, built with what it does with the releases cache and the kept answers printed (.github/trial/report.diff), runs
+# many checks over two new TypeScript projects, after a fetch and without one. The program is
+# .github/trial/cache_rounds_test.go.txt. It runs the branch's code, so its token reads the repository and nothing else,
+# and it holds no secret. It pushes nothing.
 name: cache-rounds
 
 on:
@@ -37,7 +37,6 @@ jobs:
         env:
           FIRST: c779d70fe27246cbb008b8041b6d7be997aa617f
           SECOND: d9a515744df580dca88f671c222f28fdd040a764
-          BASE: dc459a01e
         run: |
           set -eu
           command -v node
@@ -52,15 +51,11 @@ jobs:
           built() {
             go build -trimpath -o "$1" -ldflags "-X main.version=v1.2.3 -X main.commit=abc1234 -X main.callLimit=4m0s" ./cmd/gragas
           }
-          git clone --quiet --no-checkout . "$RUNNER_TEMP/base"
-          git -C "$RUNNER_TEMP/base" checkout --quiet --detach "$BASE"
-          git -C "$RUNNER_TEMP/base" apply "$GITHUB_WORKSPACE/.github/trial/report-main.diff"
-          (cd "$RUNNER_TEMP/base" && built "$RUNNER_TEMP/gragas-base")
           git apply .github/trial/report.diff
           built "$RUNNER_TEMP/gragas-head"
           git apply -R .github/trial/report.diff
 
           cp .github/trial/cache_rounds_test.go.txt internal/journeys/zz_cache_rounds_test.go
-          TRIAL_HEAD="$RUNNER_TEMP/gragas-head" TRIAL_BASE="$RUNNER_TEMP/gragas-base" \
+          TRIAL_HEAD="$RUNNER_TEMP/gragas-head" \
             TRIAL_FIRST="$RUNNER_TEMP/$FIRST" TRIAL_SECOND="$RUNNER_TEMP/$SECOND" \
             go test -count=1 -v -timeout 40m -run '^TestTrialCacheRounds$' ./internal/journeys

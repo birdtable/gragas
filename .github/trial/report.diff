@@ -1,3 +1,166 @@
+diff --git a/internal/core/api/kept_answers.go b/internal/core/api/kept_answers.go
+index 8c7212980..03e7cc29d 100644
+--- a/internal/core/api/kept_answers.go
++++ b/internal/core/api/kept_answers.go
+@@ -91,6 +91,7 @@ func (k keepingPlugins) keeping(p port.Plugin, err error) (port.Plugin, error) {
+ // folders the check made.
+ func (s *keptAnswers) bind(p port.Ports, k Kept, root model.Root, reads *Reads) {
+ 	c, ok, err := k.cache(p)
++	trialSay("answers store: there %v, parent %q, error %v", ok, k.Parent, err)
+ 	if !ok || err != nil {
+ 		return // kept nowhere: every module is asked
+ 	}
+@@ -139,12 +140,14 @@ func digestOfParts(parts ...[]byte) string {
+ func (s *keptAnswers) trim() {
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
++	defer func() { trialSay("after the check: %d answers of this project, wrote %v, bound %v", len(s.cache.AnswerKeys(s.root)), s.wrote, s.bound) }()
+ 	if !s.wrote {
+ 		return
+ 	}
+ 	// what cannot be trimmed now is no finding, and is tried by the next check
+ 	// that keeps one; cache clear takes every file
+ 	if err := s.cache.TrimAnswers(s.root, project.AnswersFiles, project.AnswersBytes); err != nil {
++		trialSay("trim: %v", err)
+ 		s.bound = false // a store that cannot be held to its bounds takes no more
+ 	}
+ }
+@@ -173,9 +176,12 @@ func (s *keptAnswers) Keep(m plugin.Tool, request []byte, scratch string, answer
+ 	}
+ 	key, err := s.key(m, request, scratch)
+ 	if err != nil || s.namesAFolder(answer, scratch) {
++		trialSay("not kept: %s: key error %v, or it names a folder of this run", m.Name, err)
+ 		return
+ 	}
+-	if s.cache.KeepAnswer(s.root, key, answer) {
++	kept := s.cache.KeepAnswer(s.root, key, answer)
++	trialSay("keep %s %s: said kept %v", m.Name, key, kept)
++	if kept {
+ 		s.wrote = true
+ 	}
+ }
+diff --git a/internal/core/api/trial_report.go b/internal/core/api/trial_report.go
+new file mode 100644
+index 000000000..2b9a994e3
+--- /dev/null
++++ b/internal/core/api/trial_report.go
+@@ -0,0 +1,10 @@
++package coreapi
++
++import (
++	"fmt"
++	"os"
++)
++
++func trialSay(format string, a ...any) {
++	fmt.Fprintf(os.Stderr, "trial: "+format+"\n", a...)
++}
+diff --git a/internal/core/project/answers_cache.go b/internal/core/project/answers_cache.go
+index 340e31aa1..8a089250e 100644
+--- a/internal/core/project/answers_cache.go
++++ b/internal/core/project/answers_cache.go
+@@ -50,7 +50,12 @@ func (c Cache) Answer(root model.Root, key string) ([]byte, bool) {
+ 	// the digest is put again as it stands: a state folder that cannot be
+ 	// written is one nothing is read by either
+ 	d, err := c.Seals.Sealed(sealName(rel, kindAnswers))
+-	if err != nil || c.Seals.Seal(sealName(rel, kindAnswers), d) != nil {
++	again := err
++	if again == nil {
++		again = c.Seals.Seal(sealName(rel, kindAnswers), d)
++	}
++	if again != nil {
++		trialSay("not answered: %s: digest put again: %v", rel, again)
+ 		return nil, false
+ 	}
+ 	return []byte(answer), true
+@@ -121,6 +126,7 @@ func (c Cache) TrimAnswers(root model.Root, count, size int) error {
+ 		body, made, ok := c.read(rel, kindAnswers)
+ 		answer, isAnswer := body["answer"].(canon.String)
+ 		if !ok || !isAnswer {
++			trialSay("trim removes what is not believed: %s", rel)
+ 			made = 0 // first to go
+ 		}
+ 		kept = append(kept, file{rel, made, len(answer)})
+diff --git a/internal/core/project/index_cache.go b/internal/core/project/index_cache.go
+index a4b55b7ac..24e5f7cc7 100644
+--- a/internal/core/project/index_cache.go
++++ b/internal/core/project/index_cache.go
+@@ -370,9 +370,11 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+ 	}
+ 	data, err := c.Owned.ReadOwned(c.Abs(rel))
+ 	if err != nil {
++		trialSay("not believed: %s: read: %v", rel, err)
+ 		return nil, 0, false
+ 	}
+ 	if d, err := c.Seals.Sealed(sealName(rel, kind)); err != nil || string(d) != digest.Prefixed(data) {
++		trialSay("not believed: %s: digest kept %q, of the file %q, error %v", rel, d, digest.Prefixed(data), err)
+ 		return nil, 0, false
+ 	}
+ 	head, rest, found := bytes.Cut(data, []byte("\n"))
+@@ -381,6 +383,7 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+ 	}
+ 	f := strings.Split(string(head), " ")
+ 	if len(f) != 6 || f[0] != "gragas-cache" || f[1] != kind || f[2] != strconv.Itoa(CacheFormat) || f[3] != c.Version || f[5] != digest.Hex(rest) {
++		trialSay("not believed: %s: first line %q", rel, head)
+ 		return nil, 0, false
+ 	}
+ 	made, err = strconv.ParseInt(f[4], 10, 64)
+@@ -410,9 +413,11 @@ func (c Cache) write(rel, kind string, body canon.Object) error {
+ 	head := fmt.Sprintf("gragas-cache %s %d %s %d %s\n", kind, CacheFormat, c.Version, c.Clock.Now().Unix(), digest.Hex(rest))
+ 	data := append([]byte(head), rest...)
+ 	if err := c.Seals.Seal(sealName(rel, kind), model.Digest(digest.Prefixed(data))); err != nil {
++		trialSay("not written, no digest kept: %s: %v", rel, err)
+ 		return nil // the kept copy alone is lost: the caller has what it built
+ 	}
+ 	if err := c.Writer.Replace(c.Folder, rel, data); err != nil {
++		trialSay("not written: %s: %v", rel, err)
+ 		return fmt.Errorf("the %s cache could not be written: %w", kind, err)
+ 	}
+ 	return nil
+diff --git a/internal/core/project/trial_report.go b/internal/core/project/trial_report.go
+new file mode 100644
+index 000000000..163f7738b
+--- /dev/null
++++ b/internal/core/project/trial_report.go
+@@ -0,0 +1,10 @@
++package project
++
++import (
++	"fmt"
++	"os"
++)
++
++func trialSay(format string, a ...any) {
++	fmt.Fprintf(os.Stderr, "trial: "+format+"\n", a...)
++}
+diff --git a/internal/host/fs/seals.go b/internal/host/fs/seals.go
+index aba985aa8..043593b8c 100644
+--- a/internal/host/fs/seals.go
++++ b/internal/host/fs/seals.go
+@@ -146,6 +146,7 @@ func (s Seals) KeepOnly(names []string) error {
+ 		if e.Dir || keep[e.Path] {
+ 			continue
+ 		}
++		trialSay("digest forgotten: %s in %s, %d names held", e.Path, s.Dir, len(keep))
+ 		if err := (Writer{Tree: s.Tree}).Remove(state, e.Path); err != nil {
+ 			return fail(err)
+ 		}
+diff --git a/internal/host/fs/trial_report.go b/internal/host/fs/trial_report.go
+new file mode 100644
+index 000000000..103ba5b07
+--- /dev/null
++++ b/internal/host/fs/trial_report.go
+@@ -0,0 +1,10 @@
++package fs
++
++import (
++	"fmt"
++	"os"
++)
++
++func trialSay(format string, a ...any) {
++	fmt.Fprintf(os.Stderr, "trial: "+format+"\n", a...)
++}
 diff --git a/internal/host/git/placed.go b/internal/host/git/placed.go
 index f98fa4671..dde8e05f8 100644
 --- a/internal/host/git/placed.go
