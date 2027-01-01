@@ -118,6 +118,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	p.apart = opened.apart
 	if fill != nil {
 		p.waits, p.onlyHeld, p.bare = fill.waits, fill.onlyHeld, fill.bare
+		p.changed = fill.changed
 		for _, row := range fill.rows {
 			row.Msg = p.show(row.Msg)
 			lines = append(lines, row)

@@ -100,7 +100,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 			row.Observations = nil
 			return row
 		}
-		held, err := r.heldWords(ctx, tool, folder, target, entries)
+		held, err := r.heldWords(ctx, tool, folder, target, entries, r.placedFile(tool, row.Files))
 		if err != nil {
 			row.Unknown, row.Observations = err.Error(), nil
 			return row

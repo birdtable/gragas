@@ -46,6 +46,18 @@ func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 	p.OnEntries = ruleEntries
+	// the preset as a line of the pin's change writes its one pattern
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		text := strings.Replace(asSet, "warning", string(severity), 1)
+		for _, row := range in.Changed {
+			if value, object := row.Value.(canon.Object); object {
+				if pattern, said := value["pattern"].(canon.String); said {
+					text = strings.Replace(text, "eval($A)", string(pattern), 1)
+				}
+			}
+		}
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "rules.yml", Text: text, Role: plugin.RoleBuilt}}}, nil
+	}
 	p.Facts.Place = []string{"rules.yml"}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
 	e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))

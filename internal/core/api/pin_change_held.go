@@ -4,10 +4,8 @@ import (
 	"path"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // givenValues are the values the pin's change gives settings, which a config is
@@ -20,6 +18,9 @@ type givenValue struct {
 	tool, key string
 	value     any
 	folders   []string
+	// line is the line resolved, its folders from the repository's root: the
+	// release's preset is built with it.
+	line project.Changed
 }
 
 // givenBy are the values of the pin's lines of change under book, judged on
@@ -31,23 +32,25 @@ func givenBy(pinPath, folder string, pin model.Pin, book model.Book, day string)
 	if err != nil {
 		return nil
 	}
-	return givenOf(folder, changes, day)
+	return givenOf(folder, changes)
 }
 
-// givenOf are the values the lines changes give. A line past its review_by
-// gives none, nor one with over, which is in the book already or no longer
-// answers (booksAgree).
-func givenOf(folder string, changes []project.Changed, day string) givenValues {
+// givenOf are the values the lines changes give. A line with over gives none:
+// it is in the book already or no longer answers (booksAgree).
+func givenOf(folder string, changes []project.Changed) givenValues {
 	var out givenValues
 	for _, c := range changes {
-		if len(c.Line.Over) > 0 || day != "" && c.Line.ReviewBy != "" && c.Line.ReviewBy < day {
+		if len(c.Line.Over) > 0 {
 			continue
 		}
 		folders := make([]string, len(c.Line.In))
 		for i, in := range c.Line.In {
 			folders[i] = path.Join(folder, in)
 		}
-		out = append(out, givenValue{tool: c.Tool, key: c.Key, value: c.Line.Value, folders: folders})
+		if len(folders) > 0 {
+			c.Line.In = folders
+		}
+		out = append(out, givenValue{tool: c.Tool, key: c.Key, value: c.Line.Value, folders: folders, line: c})
 	}
 	return out
 }
@@ -75,7 +78,8 @@ func (g givenValues) at(tool, key, folder string) (any, bool) {
 // built file holds it (asChanged).
 func (g givenValues) binding(bd model.Binding, folder string) model.Binding {
 	value, ok := g.at(bd.Tool, bd.Key, folder)
-	if !ok {
+	// one with neither takes the options of the rules that share its key
+	if !ok || bd.Value == nil && bd.Options == nil {
 		return bd
 	}
 	if options, object := value.(map[string]any); object && bd.Value == nil && bd.Options != nil {
@@ -111,30 +115,6 @@ func (g givenValues) preset(folder string, es []model.PresetEntry) []model.Prese
 	out := slices.Clone(es)
 	for i := range out {
 		out[i].Binding = g.binding(out[i].Binding, folder)
-	}
-	return out
-}
-
-// entries are es, the release's own of tool as its preset reads back, as a
-// config of folder is held to them.
-func (g givenValues) entries(tool, folder string, es []plugin.Entry) []plugin.Entry {
-	if len(g) == 0 {
-		return es
-	}
-	out := slices.Clone(es)
-	for i, e := range out {
-		value, ok := g.at(tool, e.Key, folder)
-		if !ok {
-			continue
-		}
-		v, err := link.Canon(value)
-		switch {
-		case err != nil: // the build of the placed files says it
-		case e.Value == nil && e.Options != nil:
-			out[i].Options = v
-		default:
-			out[i].Value = v
-		}
 	}
 	return out
 }

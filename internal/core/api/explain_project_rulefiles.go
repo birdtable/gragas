@@ -55,7 +55,10 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		want.Entries = given.entries(row.Tool, dir, want.Entries)
+		want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, r.placedFile(row.Tool, got.Files), want)
+		if err != nil {
+			return unknown(err.Error())
+		}
 		r.dropUnjudged(book, row.Tool, target, &want, &got)
 		r.ruleFileEntries(&row, given.book(book, dir), target, heldSides{want, got, side}, preset, tracked)
 	}
@@ -86,6 +89,12 @@ func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, t
 	}
 }
 
+// placedFile says whether the first of files, each from the repository's root,
+// is a placed file of tool.
+func (r *projectRead) placedFile(tool string, files []string) bool {
+	return placedFirst(placedByTool(r.l)[tool], files)
+}
+
 // given are the values the pin's change gives settings of book, as check holds
 // a config to them.
 func (r *projectRead) given(book model.Book) givenValues {
@@ -106,7 +115,7 @@ func (r *projectRead) givenPreset(folder string, preset []model.PresetEntry) []m
 // at dir, where the
 // release pinned ships the file the tool is held to; none where it ships none,
 // which leaves the words of the rules' bindings.
-func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target model.TargetType, entries []plugin.Entry) (map[string]checkedWord, error) {
+func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target model.TargetType, entries []plugin.Entry, placed bool) (map[string]checkedWord, error) {
 	m, found, err := r.manifestOf(ctx, tool)
 	if err != nil || !found || r.l.Pin.Version == "" {
 		return nil, err
@@ -128,9 +137,12 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 	if _, err := r.preset(ctx); err != nil {
 		return nil, err
 	}
+	want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, placed, want)
+	if err != nil {
+		return nil, err
+	}
 	got := toolConfig{Entries: entries}
 	given := r.given(book)
-	want.Entries = given.entries(tool, dir, want.Entries)
 	r.dropUnjudged(book, tool, target, &want, &got)
 	return checkedWords(given.book(book, dir), tool, target, heldSides{want, got, side}), nil
 }
