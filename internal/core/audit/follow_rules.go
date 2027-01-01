@@ -233,7 +233,9 @@ func (r testRun) wholeFor(o testRun) bool {
 	return same && o.step.Counts && o.selects() == "" && (o.runner != "go" || slices.Contains(o.args, "./..."))
 }
 
-const noTestRun = "no test run is seen in a gate"
+// NoTestRun is why a key is not judged where the gates run no test that is
+// seen.
+const NoTestRun = "no test run is seen in a gate"
 
 // testRuns are the test runs among the steps, and of them those no commit hook
 // starts.
@@ -290,7 +292,7 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 		case len(f.Lost) > 0:
 			rows = append(rows, Unjudged(j.key, lostWhy(f.Lost)))
 		case !slices.ContainsFunc(j.runs, func(r testRun) bool { return r.step.Counts }):
-			rows = append(rows, Unjudged(j.key, noTestRun))
+			rows = append(rows, Unjudged(j.key, NoTestRun))
 		}
 	}
 	return sorted(out), rows
@@ -303,4 +305,10 @@ func lostWhy(lost []GateLost) string {
 		why += " (and " + strconv.Itoa(n) + " more)"
 	}
 	return why
+}
+
+// NotJudgedSince is the finding of a rule the merge base judged and this tree
+// does not, for why.
+func NotJudgedSince(rules RepoRules, key, why string) Finding {
+	return found(rules, key, "", 0, "the merge base judged this rule and it is not judged here: "+why)
 }

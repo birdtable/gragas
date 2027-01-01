@@ -13,6 +13,12 @@ import (
 // ownScripts is what the own-scripts rule says of a project of files: the
 // number of findings and whether it is not judged.
 func ownScripts(files map[string]string) (red int, open bool) {
+	found, rows := ownScriptsSaid(files)
+	return len(found), len(rows) > 0
+}
+
+// ownScriptsSaid is the findings and rows themselves.
+func ownScriptsSaid(files map[string]string) ([]audit.Finding, []audit.NotChecked) {
 	read := func(name string) (string, error) {
 		if text, ok := files[name]; ok {
 			return text, nil
@@ -30,8 +36,7 @@ func ownScripts(files map[string]string) (red int, open bool) {
 	}
 	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Target: audit.GateTargets(audit.TierInput{}, makes)})
 	followed.Lost = append(followed.Lost, lost...)
-	found, rows := audit.CheckOwnScripts(audit.RepoRules{audit.KeyOwnScripts: "a.b.1"}, tracked, read, gates, followed)
-	return len(found), len(rows) > 0
+	return audit.CheckOwnScripts(audit.RepoRules{audit.KeyOwnScripts: "a.b.1"}, tracked, read, gates, followed)
 }
 
 const sh = "#!/bin/sh\necho ok\n"
@@ -57,6 +62,7 @@ func TestThePushHookIsAskedForALintAndATestOfTheScripts(t *testing.T) {
 		"npx":       {pushed("npx shellcheck tools/*.sh\nnpx eslint tools\nnpx vitest run"), 0, false},
 		// under set -e a failed left side of && does not stop the shell
 		"left of &&":                {pushed("shellcheck tools/*.sh && npx eslint tools\nnpx vitest run"), 0, true},
+		"&& as the last command":    {pushed("npx vitest run\nshellcheck tools/*.sh && npx eslint tools"), 0, false},
 		"make":                      {pushed("exec make check", "Makefile", "check:\n\t"+strings.ReplaceAll(all, "\n", "\n\t")+"\n"), 0, false},
 		"npm run":                   {pushed("npm run gate", "package.json", `{"scripts":{"gate":"shellcheck tools/leak.sh && eslint . && node --test"}}`), 0, false},
 		"nothing":                   {pushed("echo ok"), 3, false},
@@ -90,5 +96,13 @@ func TestThePushHookIsAskedForALintAndATestOfTheScripts(t *testing.T) {
 		if red, open := ownScripts(c.files); red != c.red || open != c.open {
 			t.Errorf("%s: %d findings, not judged %v, want %d and %v", name, red, open, c.red, c.open)
 		}
+	}
+}
+
+func TestACommandWhoseFailingStopsNothingIsSaidWithWhatToWrite(t *testing.T) {
+	t.Parallel()
+	_, rows := ownScriptsSaid(pushed("shellcheck tools/*.sh && npx eslint tools\nnpx vitest run"))
+	if len(rows) != 1 || !strings.Contains(rows[0].Why, "write it on a line of its own") {
+		t.Errorf("rows %v", rows)
 	}
 }

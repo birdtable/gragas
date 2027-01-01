@@ -213,7 +213,8 @@ func repoKind(key string) model.GateKind {
 		return model.GateNames
 	case audit.KeyLink, audit.KeyFold, audit.KeyLayout:
 		return model.GateTrackedFiles
-	case audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts:
+	case audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts,
+		audit.KeyCached, audit.KeySelected, audit.KeyGolden, audit.KeyOwnScripts:
 		return model.GateToolConfig
 	}
 	return model.GateCounts
@@ -228,6 +229,14 @@ func repoFix(key string) string {
 		return "track the file the link points at in its place"
 	case audit.KeyFold:
 		return "rename the paths so that no two differ only by case"
+	case audit.KeyCached:
+		return "run the tests with -count=1, or the runner's own flag that takes no cached answer"
+	case audit.KeySelected:
+		return "run all the tests from the same gate, or drop the filter"
+	case audit.KeyGolden:
+		return "take the update flag or variable out of the gate, and write golden files by hand"
+	case audit.KeyOwnScripts:
+		return "lint and test the project's scripts from the push hook"
 	case audit.KeyScripts:
 		return "call the script from a hook, a tier or a workflow, delete it, or give it a row in uncalled of .gragas/checks.json"
 	case audit.KeyRace:
@@ -260,12 +269,7 @@ func (r RepoFindings) AddTo(p model.ProjectCheck) model.ProjectCheck {
 
 // cannotAll says none of the three checks could be made, and why.
 func (r *repoRun) cannotAll(cause model.GateCause, why string) {
-	keys := []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts}
-	for _, k := range []string{audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts} {
-		if r.rules.Has(k) {
-			keys = append(keys, k)
-		}
-	}
+	keys := r.wholeChecks()
 	if r.sets > 0 {
 		keys = append(keys, audit.KeyLayout)
 	}

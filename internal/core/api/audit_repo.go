@@ -75,6 +75,8 @@ type RepoAudit struct {
 	// not be told.
 	TasksRead, Raced bool
 	RaceUnread       string
+	// Targets answers what a task or a make target of a tree runs.
+	Targets func(fs.FS) func(tool, name string) (audit.Target, string)
 	// CheckFolders and Uncalled are the checks file's, TaskFiles, Tiers and
 	// Hooks the tier table's names, and Today the day its rows are held to.
 	CheckFolders            []string
@@ -198,10 +200,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 		return out
 	}
 	if len(files) == 0 {
-		for _, k := range []string{audit.KeyNames, audit.KeyTracked, audit.KeyCounts, audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts} {
-			if (k == audit.KeyNodeMajor || k == audit.KeyRace || k == audit.KeyScripts) && !out.rules.Has(k) {
-				continue
-			}
+		for _, k := range out.wholeChecks() {
 			out.cannot(k, model.CauseNoFiles, "no file of its own is tracked by git yet, so there is nothing to judge: git add the project's files")
 		}
 		if out.sets > 0 {
@@ -221,6 +220,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	out.nodeMajor(a, tracked)
 	out.race(a, tracked)
 	out.scripts(ctx, a, tracked)
+	out.gates(ctx, a, tracked)
 	found, unchecked := audit.CheckTracked(out.rules, tracked)
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)

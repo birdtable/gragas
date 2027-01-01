@@ -1,0 +1,97 @@
+package coreapi_test
+
+import (
+	"context"
+	"maps"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const (
+	prePush  = "hooks/pre-push"
+	vitest   = `{"scripts":{"test":"vitest run"}}`
+	npmTest  = "#!/bin/sh\nset -eu\nnpm test\n"
+	byScript = "#!/bin/sh\nset -eu\nnode tools/gate.mjs\n"
+)
+
+// gatesSaid is what the four keys say of a project of files whose merge base
+// held before, each key bound by a rule of level.
+func gatesSaid(t *testing.T, before, files map[string]string, must bool) coreapi.RepoFindings {
+	t.Helper()
+	repo := porttest.Repo{Index: files,
+		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: before, Links: map[string]string{}}}}
+	w := porttest.NewWorld(t)
+	root := w.Seed("repo", map[string]string{"x": "y"})
+	w.SeedRepo(root, repo)
+	work := fstest.MapFS{}
+	for p, s := range files {
+		work[p] = &fstest.MapFile{Data: []byte(s)}
+	}
+	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Src: work, Today: "2026-06-01",
+		Rules: map[string]string{audit.KeyCached: "t.cached", audit.KeySelected: "t.selected"}}
+	if must {
+		a.Must = []string{audit.KeyCached, audit.KeySelected}
+		a.MustRules = map[string][]model.RuleID{audit.KeyCached: {"t.cached"}, audit.KeySelected: {"t.selected"}}
+	}
+	return coreapi.CheckRepo(context.Background(), a)
+}
+
+// counts are the findings, the rows that end the run and the rows that do not
+// of the gate keys.
+func counts(got coreapi.RepoFindings) (red, halting, counted int) {
+	for _, f := range got.Findings {
+		if strings.HasPrefix(f.Rule, "t.") {
+			red++
+		}
+	}
+	for _, n := range got.Unjudged {
+		switch {
+		case n.Tool != "":
+			halting++
+		case n.Counted:
+			counted++
+		}
+	}
+	return red, halting, counted
+}
+
+func plus(files map[string]string, more ...string) map[string]string {
+	out := maps.Clone(files)
+	for i := 0; i+1 < len(more); i += 2 {
+		out[more[i]] = more[i+1]
+	}
+	return out
+}
+
+func TestTheGateKeysEndARunByWhatKeepsThemFromBeingJudged(t *testing.T) {
+	t.Parallel()
+	// a TypeScript project, with no go.mod
+	ts := map[string]string{prePush: npmTest, "package.json": vitest, "a.ts": "export {}\n"}
+	moved := plus(ts, prePush, byScript, "tools/gate.mjs", "1\n")
+	flow := plus(ts, ".github/workflows/c.yml", "jobs:\n  t:\n    steps:\n      - run: go test ./...\n")
+	for name, c := range map[string]struct {
+		before, files         map[string]string
+		must                  bool
+		red, halting, counted int
+	}{
+		"green":                          {ts, ts, true, 0, 0, 0},
+		"a red from a workflow":          {ts, flow, true, 1, 0, 0},
+		"moved into a script":            {ts, moved, true, 2, 0, 0},
+		"in a script at the base too":    {moved, moved, true, 0, 0, 2},
+		"a script, no must rule":         {ts, moved, false, 0, 0, 0},
+		"a script beside a missing file": {ts, plus(moved, prePush, byScript+"./bin/gate\n"), true, 0, 2, 0},
+		"no test run":                    {ts, plus(ts, prePush, "#!/bin/sh\nset -eu\necho ok\n"), true, 0, 2, 0},
+	} {
+		red, halting, counted := counts(gatesSaid(t, c.before, c.files, c.must))
+		if red != c.red || halting != c.halting || counted != c.counted {
+			t.Errorf("%s: %d findings, %d rows that end the run, %d counted; want %d, %d, %d", name, red, halting, counted, c.red, c.halting, c.counted)
+		}
+	}
+}

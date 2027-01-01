@@ -106,7 +106,7 @@ func CheckOwnScripts(rules RepoRules, tracked []string, read func(string) (strin
 		switch {
 		case !want.needed || counted[want.kind]:
 		case swallowed[want.kind]:
-			return unjudged(want.kind + " runs, and its failing stops nothing")
+			return unjudged(want.kind + " runs, and its failing stops nothing: write it on a line of its own, with nothing after it that goes on past its failure")
 		default:
 			missing = append(missing, want.kind)
 		}

@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas check` follows what a project's hooks and workflows run, through tasks, make targets, package scripts and shell scripts, and holds it to the rulebook's rules on test runs that take a cached answer or leave tests out, on gates that write golden files, and on the project's own scripts."
+time: 2027-01-01T14:30:00Z
