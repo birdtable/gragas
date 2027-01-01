@@ -1,0 +1,326 @@
+package audit
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/ordered"
+)
+
+// The follower goes from the text a gate runs to every command it reaches, by
+// task and make targets, package scripts and shell scripts, to any depth. It
+// runs nothing. What it cannot follow it names, so that a check never takes a
+// part it did not read for a pass.
+
+// GateText is one text a gate runs.
+type GateText struct {
+	File, Text string
+	// Line is the line of File the text starts at, 0 where it is not known.
+	Line int
+	// Errexit says the shell stops at a failed line.
+	Errexit bool
+	// Forgiven says a failure of the whole text stops nothing.
+	Forgiven bool
+	// Vars are the variables set for the text, each NAME=value.
+	Vars []string
+}
+
+// Target is a task or a make target: the targets it calls, then its commands.
+type Target struct {
+	File  string
+	Calls []string
+	Runs  []TargetRun
+}
+
+// TargetRun is one command of a target.
+type TargetRun struct {
+	Text     string
+	Forgiven bool
+	Vars     []string
+}
+
+// FollowInput is what the follower reads.
+type FollowInput struct {
+	Gates []GateText
+	Read  func(name string) (string, error)
+	// Target is the target name of tool, task or make, and why it is not read.
+	Target func(tool, name string) (Target, string)
+}
+
+// GateStep is one command a gate reaches.
+type GateStep struct {
+	Words, Vars []string
+	// Counts says its failing fails the gate.
+	Counts bool
+	// File and Line are where the gate's own text reaches it, and Chain the
+	// way from there: the file, then each call.
+	File  string
+	Line  int
+	Chain []string
+}
+
+// GateLost is a step that was not followed.
+type GateLost struct {
+	File  string
+	Line  int
+	Chain []string
+	Why   string
+}
+
+// Followed is what the gates reach.
+type Followed struct {
+	Steps []GateStep
+	Lost  []GateLost
+}
+
+// followDepth ends a chain of calls that never repeats a name.
+const followDepth = 32
+
+type follower struct {
+	in  FollowInput
+	out Followed
+	// at is the step in hand: its gate, line and the calls down to it.
+	at GateStep
+}
+
+// Follow follows each of the gates.
+func Follow(in FollowInput) Followed {
+	f := &follower{in: in}
+	for _, g := range in.Gates {
+		f.at = GateStep{File: g.File, Line: g.Line, Chain: []string{g.File}}
+		f.shell(g.File, g.Text, shellState{errexit: g.Errexit, counts: !g.Forgiven, last: true, vars: g.Vars})
+	}
+	return f.out
+}
+
+func (f *follower) lose(why string) {
+	f.out.Lost = append(f.out.Lost, GateLost{File: f.at.File, Line: f.at.Line, Chain: slices.Clone(f.at.Chain), Why: why})
+}
+
+// into runs read with call added to the chain, unless the chain holds it.
+func (f *follower) into(call string, read func()) {
+	if i := slices.Index(f.at.Chain, call); i >= 0 {
+		ring := slices.Clone(f.at.Chain[i:])
+		for j := range ring {
+			ring[j] = "`" + ring[j] + "`"
+		}
+		if len(ring) == 1 {
+			f.lose(ring[0] + " calls itself")
+			return
+		}
+		f.lose(strings.Join(ring, " and ") + " call each other")
+		return
+	}
+	if len(f.at.Chain) > followDepth {
+		f.lose("the calls go deeper than gragas follows")
+		return
+	}
+	f.at.Chain = append(f.at.Chain, call)
+	defer func() { f.at.Chain = f.at.Chain[:len(f.at.Chain)-1] }()
+	read()
+}
+
+// call follows what the command of words hands on to, and says whether it does
+// hand on: a command that does not is a step of its own.
+func (f *follower) call(words []string, s shellState) bool {
+	name := path.Base(words[0])
+	switch {
+	case strings.Contains(words[0], unknownWord):
+		f.lose("the program's name holds a variable")
+	case name == "task" || name == "make":
+		f.targets(name, words[1:], s)
+	case name == "npm" || name == "pnpm" || name == "yarn":
+		return f.packageScript(name, words[1:], s)
+	case slices.Contains([]string{"sh", "bash", "dash", "ksh"}, name):
+		f.handed(words[1:], s)
+	case words[0] == "." || words[0] == "source":
+		f.handed(words[1:], s)
+	case name == "xargs":
+		f.lose("xargs runs what it is given, which is not followed")
+	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/"):
+		f.script(words[0], true, s)
+	default:
+		return false
+	}
+	return true
+}
+
+// quiet says an option of task or make changes neither what runs nor whether
+// its failing counts.
+func quiet(flag string) bool {
+	return slices.Contains([]string{"-s", "--silent", "--quiet", "--no-print-directory", "--output-sync", "-v", "--verbose"}, flag)
+}
+
+func (f *follower) targets(tool string, args []string, s shellState) {
+	var names []string
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case tool == "task" && a == "--":
+			i = len(args)
+		case quiet(a):
+		case strings.HasPrefix(a, "-"):
+			f.lose(tool + " is given " + a + ", which gragas does not follow")
+			return
+		case strings.Contains(a, "="):
+			s.vars = append(slices.Clone(s.vars), a)
+		case strings.Contains(a, unknownWord):
+			f.lose("the name of a " + tool + " target holds a variable")
+			return
+		default:
+			names = append(names, a)
+		}
+	}
+	if len(names) == 0 {
+		names = []string{"default"}
+	}
+	for _, n := range names {
+		f.target(tool, n, s)
+	}
+}
+
+func (f *follower) target(tool, name string, s shellState) {
+	f.into(tool+" "+name, func() {
+		t, why := f.in.Target(tool, name)
+		if why != "" {
+			f.lose(why)
+			return
+		}
+		for _, call := range t.Calls {
+			f.target(tool, call, s)
+		}
+		// a failed command ends a target, so each one counts
+		for _, run := range t.Runs {
+			inner := shellState{errexit: true, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars)}
+			f.shell(t.File, run.Text, inner)
+		}
+	})
+}
+
+// handed follows what a shell is given: a script by its path, or after -c its
+// text.
+func (f *follower) handed(args []string, s shellState) {
+	errexit := false
+	for i, a := range args {
+		switch {
+		case strings.HasPrefix(a, "-") && strings.Contains(a, "c") && i+1 < len(args):
+			f.shell("sh -c", args[i+1], shellState{errexit: errexit, counts: s.counts, last: true, vars: s.vars})
+			return
+		case strings.HasPrefix(a, "-"):
+			errexit = errexit || strings.Contains(a, "e")
+		default:
+			s.errexit = errexit
+			f.script(a, false, s)
+			return
+		}
+	}
+	f.lose("a shell reads its commands from elsewhere")
+}
+
+// script follows a shell script of the project. itself says it is started by
+// its path, so its first line names the shell and its options.
+func (f *follower) script(file string, itself bool, s shellState) {
+	if strings.Contains(file, unknownWord) {
+		f.lose("the script's path holds a variable")
+		return
+	}
+	p := path.Join(file)
+	if p == ".." || strings.HasPrefix(p, "../") || strings.HasPrefix(p, "/") {
+		f.lose(file + " is outside the project")
+		return
+	}
+	text, err := f.in.Read(p)
+	if err != nil {
+		f.lose(p + " is not a file of the project")
+		return
+	}
+	head, _, _ := strings.Cut(text, "\n")
+	line := shebang.FindString(head)
+	if itself && (line == "" || !isShell(p, head)) {
+		f.lose(p + " is not a shell script")
+		return
+	}
+	errexit := s.errexit && !itself
+	if fields := strings.Fields(line); itself && len(fields) > 1 {
+		errexit = slices.ContainsFunc(fields[1:], func(w string) bool { return strings.HasPrefix(w, "-") && strings.Contains(w, "e") })
+	}
+	f.into(p, func() {
+		f.shell(p, text, shellState{errexit: errexit, counts: s.counts, last: true, vars: s.vars})
+	})
+}
+
+// packageScript follows a script of the root's package.json. It returns false
+// for a command of the manager's own.
+func (f *follower) packageScript(manager string, args []string, s shellState) bool {
+	if len(args) == 0 || slices.Contains([]string{"ci", "install", "i", "add"}, args[0]) {
+		return false
+	}
+	if strings.HasPrefix(args[0], "-") {
+		f.lose(manager + " is given an option before the script's name")
+		return true
+	}
+	name, rest, run := args[0], args[1:], false
+	if (name == "run" || name == "run-script") && len(rest) > 0 {
+		name, rest, run = rest[0], rest[1:], true
+	}
+	if name == "t" {
+		name = "test"
+	}
+	scripts, why := f.scripts()
+	if why != "" {
+		f.lose(why)
+		return true
+	}
+	// npm runs a script by its bare name for test and start alone
+	if _, ok := scripts[name]; !ok || !run && manager == "npm" && name != "test" && name != "start" {
+		switch {
+		case run || manager == "npm" && name == "test":
+			f.lose("package.json has no script " + name)
+		case manager == "npm":
+			return false
+		default:
+			f.lose(manager + " " + name + " names no script of package.json, so what it starts is not followed")
+		}
+		return true
+	}
+	f.ran(manager, name, len(rest) > 0, scripts, s)
+	return true
+}
+
+// ran follows the script name of scripts, with what the manager runs beside it.
+func (f *follower) ran(manager, name string, handed bool, scripts map[string]string, s shellState) {
+	if handed {
+		f.lose("arguments are handed to the script " + name + ", which are not followed")
+	}
+	all := []string{"pre" + name, name, "post" + name}
+	if manager != "npm" && (scripts[all[0]] != "" || scripts[all[2]] != "") {
+		f.lose(manager + " may not run the scripts before and after " + name)
+		all = []string{name}
+	}
+	f.into(manager+" run "+name, func() {
+		for _, n := range all {
+			if scripts[n] != "" {
+				f.shell("package.json", scripts[n], shellState{counts: s.counts, last: true, vars: s.vars})
+			}
+		}
+	})
+}
+
+func (f *follower) scripts() (map[string]string, string) {
+	text, err := f.in.Read("package.json")
+	if err != nil {
+		return nil, "there is no package.json to read"
+	}
+	v, err := ordered.ParseTextKeys([]byte(text))
+	doc, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		return nil, noMapping("package.json", err)
+	}
+	out := map[string]string{}
+	if s := doc.Sub("scripts"); s != nil {
+		for _, k := range s.Keys() {
+			out[k] = s.Str(k)
+		}
+	}
+	return out, ""
+}
