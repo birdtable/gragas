@@ -1,15 +1,18 @@
 package journeys
 
 // A trial, not a test of gragas: .github/workflows/cache-rounds.yml copies this file into internal/journeys on a
-// hosted runner. Two TypeScript projects of eslintProjectSetUp, each with a releases cache of its own, fetch once,
-// then run plain checks in turn. A check that does not check every rule prints what it said, with the lines
-// report.diff adds, and what the releases cache holds at that moment.
+// hosted runner. Two builds of gragas with the report lines, this tree's and an earlier commit's, each over two
+// TypeScript projects of eslintProjectSetUp with a releases cache of their own that stays. First each round runs
+// fetch --apply and a check at once; then as many rounds run a check with no fetch. A check that does not check every
+// rule prints what it said, what the releases cache holds at that moment, and a second check with no fetch between.
 
 import (
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,12 +21,16 @@ import (
 
 // What the workflow hands over. A package's variables are set before TestMain, which takes these names out of the
 // environment before any test runs.
-var trialGragas, trialFirst, trialSecond = os.Getenv("TRIAL_GRAGAS"), os.Getenv("TRIAL_FIRST"), os.Getenv("TRIAL_SECOND")
+var (
+	trialHead, trialBase    = os.Getenv("TRIAL_HEAD"), os.Getenv("TRIAL_BASE")
+	trialFirst, trialSecond = os.Getenv("TRIAL_FIRST"), os.Getenv("TRIAL_SECOND")
+)
 
 const (
-	// for how long checks are run, and after how many failed checks they stop
-	trialFor   = 25 * time.Minute
-	trialStops = 5
+	// for how long the rounds with a fetch are run; as many rounds without one follow
+	trialFor = 12 * time.Minute
+	// how many failed checks of one build, with a fetch or without, are printed in full; all are counted
+	trialShows = 3
 	// every so many rounds the kept answers are dropped first, so that the tools run again
 	trialDrops = 10
 )
@@ -119,8 +126,13 @@ func trialState(cache string) string {
 		s.WriteString("processes: " + err.Error() + "\n")
 	}
 	for _, p := range procs {
+		// git and its own programs alone, by the program's name: another process's command line is not printed
+		comm, err := os.ReadFile(filepath.Join(p, "comm"))
+		if name := strings.TrimSpace(string(comm)); err != nil || name != "git" && !strings.HasPrefix(name, "git-") {
+			continue
+		}
 		line, err := os.ReadFile(filepath.Join(p, "cmdline"))
-		if err != nil || !strings.Contains(string(line), "git") {
+		if err != nil {
 			continue
 		}
 		cwd, err := os.Readlink(filepath.Join(p, "cwd"))
@@ -138,14 +150,22 @@ func errText(err error) string {
 }
 
 type trialProject struct {
-	name, dir, cache string
-	env              map[string]string
+	name, dir string
+	env       map[string]string
 }
 
-// trialCheck is one check by the built gragas: its end, what it printed and how long it took.
-func trialCheck(t *testing.T, p trialProject) (code int, said string, took time.Duration) {
+// trialBuild is one built gragas and, for each project, the cache that build alone reads.
+type trialBuild struct {
+	name, bin string
+	caches    map[string]string
+}
+
+// trialRun is one command of a build over a project: its end, what it printed and how long it took.
+func trialRun(t *testing.T, b trialBuild, p trialProject, args ...string) (code int, said string, took time.Duration) {
 	t.Helper()
-	c := commandOf(t, trialGragas, p.dir, p.env, "check")
+	env := maps.Clone(p.env)
+	env["XDG_CACHE_HOME"] = b.caches[p.name]
+	c := commandOf(t, b.bin, p.dir, env, args...)
 	began := time.Now()
 	out, err := c.CombinedOutput()
 	took = time.Since(began)
@@ -159,44 +179,99 @@ func trialCheck(t *testing.T, p trialProject) (code int, said string, took time.
 	return code, string(out), took
 }
 
-func trialSetUp(t *testing.T, name, plugins string) trialProject {
-	t.Helper()
-	dir, env := eslintProjectSetUp(t, plugins)
-	env["PATH"] = os.Getenv("PATH")
-	cache := newFolder(t)
-	env["XDG_CACHE_HOME"] = cache
-	ends(t, "fetch --apply into that cache", run(t, dir, env, "fetch", "--apply"), 0, "done")
-	return trialProject{name, dir, cache, env}
+// trialBad says whether a check did not check every rule or ended other than 0.
+func trialBad(code int, said string) bool {
+	return code != 0 || strings.Contains(said, "no rule was checked") ||
+		strings.Contains(said, "not on this machine") || strings.Contains(said, "could not be read")
 }
 
-func TestTrialCacheRounds(t *testing.T) {
-	if trialGragas == "" || trialFirst == "" || trialSecond == "" {
-		t.Fatalf("not handed over: gragas %q, plugins %q and %q", trialGragas, trialFirst, trialSecond)
-	}
-	// before the projects are set up, so that the setup and every check find the copy first
-	t.Setenv("PATH", trialOwnNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
-	projects := []trialProject{trialSetUp(t, "first", trialFirst), trialSetUp(t, "second", trialSecond)}
-	shown := map[string]bool{}
-	checks, failed := 0, 0
-	until := time.Now().Add(trialFor)
-	for round := 1; time.Now().Before(until) && failed < trialStops; round++ {
+type trialCount struct{ checks, failed, again, fetches int }
+
+// trialRound is one round: each build over each project, a fetch first where fetch is true, and a check.
+func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projects []trialProject, counts map[string]*trialCount, shown map[string]bool) {
+	t.Helper()
+	for _, b := range builds {
 		for _, p := range projects {
-			if round%trialDrops == 0 {
-				dropAnswers(t, p.cache)
+			arm := b.name + ", no fetch"
+			if fetch {
+				arm = b.name + ", after a fetch"
 			}
-			code, said, took := trialCheck(t, p)
-			checks++
-			bad := code != 0 || strings.Contains(said, "no rule was checked") ||
-				strings.Contains(said, "not on this machine") || strings.Contains(said, "could not be read")
-			if bad {
-				failed++
-				state := trialState(p.cache)
-				t.Errorf("round %d, project %s: check ended %d after %s\n%s\nTHE CACHE NOW\n%s", round, p.name, code, took, said, state)
-			} else if !shown[p.name] {
-				shown[p.name] = true
-				t.Logf("round %d, project %s: a check that ended 0 after %s\n%s\nTHE CACHE NOW\n%s", round, p.name, took, said, trialState(p.cache))
+			n := counts[arm]
+			if n == nil {
+				n = &trialCount{}
+				counts[arm] = n
+			}
+			if round%trialDrops == 0 {
+				dropAnswers(t, b.caches[p.name])
+			}
+			fetched := ""
+			if fetch {
+				code, said, took := trialRun(t, b, p, "fetch", "--apply")
+				fetched = "fetch --apply ended " + strconv.Itoa(code) + " after " + took.String() + "\n" + said
+				if code != 0 {
+					n.fetches++
+					if n.fetches <= trialShows {
+						t.Errorf("%s, round %d, project %s: %s", arm, round, p.name, fetched)
+					}
+				}
+			}
+			code, said, took := trialRun(t, b, p, "check")
+			n.checks++
+			if !trialBad(code, said) {
+				if !shown[b.name+p.name] {
+					shown[b.name+p.name] = true
+					t.Logf("%s, round %d, project %s: a check that ended 0 after %s\n%s\nTHE CACHE NOW\n%s", arm, round, p.name, took, said, trialState(b.caches[p.name]))
+				}
+				continue
+			}
+			n.failed++
+			// the cache is listed before anything else reads or writes it
+			state := trialState(b.caches[p.name])
+			code2, said2, took2 := trialRun(t, b, p, "check")
+			if trialBad(code2, said2) {
+				n.again++
+			}
+			if n.failed <= trialShows {
+				t.Errorf("%s, round %d, project %s: check ended %d after %s\n%s\nTHE CACHE NOW\n%s\nA SECOND CHECK, NO FETCH BETWEEN: ended %d after %s\n%s\nTHE FETCH BEFORE\n%s",
+					arm, round, p.name, code, took, said, state, code2, took2, said2, fetched)
 			}
 		}
 	}
-	t.Logf("ROUNDS: %d checks, %d did not check every rule or ended other than 0", checks, failed)
+}
+
+func TestTrialCacheRounds(t *testing.T) {
+	if trialHead == "" || trialBase == "" || trialFirst == "" || trialSecond == "" {
+		t.Fatalf("not handed over: gragas %q and %q, plugins %q and %q", trialHead, trialBase, trialFirst, trialSecond)
+	}
+	// before the projects are set up, so that the setup and every check find the copy first
+	t.Setenv("PATH", trialOwnNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	var projects []trialProject
+	for _, p := range []struct{ name, plugins string }{{"first", trialFirst}, {"second", trialSecond}} {
+		dir, env := eslintProjectSetUp(t, p.plugins)
+		env["PATH"] = os.Getenv("PATH")
+		projects = append(projects, trialProject{p.name, dir, env})
+	}
+	builds := []trialBuild{{"head", trialHead, map[string]string{}}, {"base", trialBase, map[string]string{}}}
+	for _, b := range builds {
+		for _, p := range projects {
+			b.caches[p.name] = newFolder(t)
+			code, said, _ := trialRun(t, b, p, "fetch", "--apply")
+			if code != 0 {
+				t.Fatalf("%s, project %s: the first fetch ended %d\n%s", b.name, p.name, code, said)
+			}
+		}
+	}
+	counts, shown := map[string]*trialCount{}, map[string]bool{}
+	rounds := 0
+	for until := time.Now().Add(trialFor); time.Now().Before(until); {
+		rounds++
+		trialRound(t, rounds, true, builds, projects, counts, shown)
+	}
+	for round := 1; round <= rounds; round++ {
+		trialRound(t, round, false, builds, projects, counts, shown)
+	}
+	for _, arm := range slices.Sorted(maps.Keys(counts)) {
+		n := counts[arm]
+		t.Logf("COUNT %s: %d checks, %d failed, %d of those failed again with no fetch, %d fetches ended other than 0", arm, n.checks, n.failed, n.again, n.fetches)
+	}
 }
