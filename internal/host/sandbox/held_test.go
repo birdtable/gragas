@@ -496,7 +496,7 @@ func TestASecondFolderThatIsALinkIsRefused(t *testing.T) {
 // is left with no way to run a tool.
 func TestWithTheBlockSetAMissingBlockNamesTheWayOut(t *testing.T) {
 	t.Parallel()
-	s := sandbox.New(sandbox.Config{Dir: t.TempDir(), Block: true, Gives: linuxBlock,
+	s := sandbox.New(sandbox.Config{Dir: testenv.TempDir(t), Block: true, Gives: linuxBlock,
 		StartCheck: func(context.Context, string) error { return errors.New("the control was denied") }})
 	_, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
 	if !errors.Is(err, port.ErrUnavailable) || !strings.Contains(fmt.Sprint(err), "sandbox set to none") {

@@ -26,8 +26,7 @@ func TestWithTheBlockSetNoStepStartsBelowTheSandboxedLevel(t *testing.T) {
 	cfg := blocked(t, root, prog)
 	tl := tool.New(cfg)
 	versionIn(t, tl, tool.HeldArmed)
-	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelIsolated, Note: (&notes{}).note,
-		Scratch: model.Scratch{Dir: private(t), Level: model.Isolated, Seconds: 60}}
+	s := scopeAt(t, root, model.Isolated, plugin.LevelIsolated, &notes{})
 	_, err := stepRunOf(t, bind(t, tl, s))
 	if !errors.Is(err, port.ErrStepNotReady) || !strings.Contains(fmt.Sprint(err), "sandbox set to none") {
 		t.Errorf("a step at the isolated level with the block set: %v, want not ready naming the setting none", err)
@@ -49,7 +48,7 @@ func TestWithTheBlockSetAToolThatCannotBeHeldIsNotStarted(t *testing.T) {
 		reason string
 		want   error
 	}{
-		"lies in the project": {func(f string) (string, string, string) { return f, f + "-home", f + "/bin/lint-a" },
+		"lies in the project": {func(f string) (string, string, string) { return f, f + "-home", f + "/" + binDir + "/lint-a" },
 			"at or below the root", port.ErrStepNotReady},
 		"has a folder with the project": {func(f string) (string, string, string) { return f + "/proj", f + "-home", f + "/lint-a" },
 			"holds the project root", port.ErrRefused},
@@ -67,12 +66,11 @@ func TestWithTheBlockSetAToolThatCannotBeHeldIsNotStarted(t *testing.T) {
 		cfg := blocked(t, root, prog)
 		cfg.AccountHome = filepath.FromSlash(home)
 		tl := tool.New(cfg)
-		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelSandboxed, Note: (&notes{}).note,
-			Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 60}}
+		s := scopeAt(t, root, model.Sandboxed, plugin.LevelSandboxed, &notes{})
 		_, err := tl.Bind(t.Context(), s)
 		said := fmt.Sprint(err)
 		if refused, ok := errors.AsType[*tool.Refused](err); ok {
-			said += " " + strings.Join(refused.Refusal.Steps(), " ")
+			said += " " + strings.Join(refused.Steps(), " ")
 			if !strings.Contains(said, "sandbox set to none") {
 				t.Errorf("a tool that %s: %q, want the way out named", claim, said)
 			}

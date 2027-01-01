@@ -180,7 +180,6 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
-		// With every program held, the level is not the missing statement's.
 		if err != nil && name != "" && r.sandbox.Floor() != model.Sandboxed {
 			err = unstated(p.Manifest(), names, reached, err)
 		}

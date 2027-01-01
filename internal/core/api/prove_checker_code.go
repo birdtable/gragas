@@ -82,7 +82,7 @@ func proveChain(ctx context.Context, p port.Ports, read checkerAsk) (book model.
 		return book, chain, checks, nil, err
 	}
 	if read.level == model.Sandboxed {
-		checks.notSandboxed(p.Sandbox.Floor() == model.Sandboxed)
+		checks.notSandboxed(heldLevel(p.Sandbox, model.Isolated) == model.Sandboxed)
 	}
 	checks.raise(p.FileNames, read.rep.Book.Rules, read.pairs)
 	book.Rules, unloaded = checks.without(book.Rules, read.chosen)

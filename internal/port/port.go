@@ -830,6 +830,7 @@ type Sandbox interface {
 	// model.Isolated otherwise. It says nothing of whether this machine can
 	// reach it, which Prepare answers. A caller that chooses a level raises it
 	// to this one before it reads it, so a result says the level it ran at.
+	// The level is in its text form, there is no empty one, and it never fails.
 	Floor() model.Level
 	// Release removes a scratch folder Prepare answered, an absolute folder, and every file in
 	// it. A folder that is already gone is not an error; one that cannot be

@@ -25,6 +25,7 @@ func TestTheDocumentSaysOfEachToolNotRunWhatItsNoteSays(t *testing.T) {
 		j := newJournal(t, nil, "check")
 		j.sc.out.SeedOutside("/names", c.list)
 		j.p.Config.NamesFile = "/names"
+		j.p.Config.Settings.Sandbox = "netblock"
 		s := &session{p: j.p}
 		said := s.notRun(got)
 		if len(said) != c.entries {
@@ -39,6 +40,12 @@ func TestTheDocumentSaysOfEachToolNotRunWhatItsNoteSays(t *testing.T) {
 			}
 			if u.Tool != got.Unserved[i] || u.Tool+": "+u.Reason != note {
 				t.Errorf("%s: entry %+v is not the note %q", what, u, note)
+			}
+		}
+		// With the block set, the tool it kept from its version has the way out.
+		for _, u := range said {
+			if u.Tool == "lint-b" && !strings.Contains(u.Reason, "sandbox set to none") {
+				t.Errorf("%s: %q names no way out", what, u.Reason)
 			}
 		}
 		if slices.ContainsFunc(said, func(u coreapi.ProofUnrun) bool { return strings.Contains(u.Reason, name) }) {

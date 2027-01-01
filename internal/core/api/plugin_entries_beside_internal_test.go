@@ -33,6 +33,8 @@ type stoppedSandbox struct {
 	asked *model.Prepare
 }
 
+func (stoppedSandbox) Floor() model.Level { return model.Isolated }
+
 func (s stoppedSandbox) Prepare(_ context.Context, p model.Prepare) (model.Scratch, error) {
 	*s.asked = p
 	return model.Scratch{}, errors.New("stopped")

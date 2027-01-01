@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -54,3 +55,5 @@ func TestACacheClearSaysAFolderInUseWithoutItsLogin(t *testing.T) {
 		}
 	}
 }
+
+func (keepsInUse) Floor() model.Level { return model.Isolated }

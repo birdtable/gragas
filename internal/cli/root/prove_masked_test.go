@@ -151,3 +151,5 @@ func TestAProveSaysWhyThereIsNoSandboxAndNoLogin(t *testing.T) {
 		}
 	}
 }
+
+func (noSandbox) Floor() model.Level { return model.Isolated }
