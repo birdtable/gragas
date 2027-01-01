@@ -2170,6 +2170,43 @@ tasks:
     cmds:
       - task: plugin-limits
 
+  # It runs code fetched from another repository and approves it, so it runs on GitHub Actions alone, and no tier holds it.
+  ci-real-plugins-1:
+    desc: list 1 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 1
+        timeout: 8m
+
+  ci-real-plugins-2:
+    desc: list 2 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 2
+        timeout: 8m
+
+  ci-real-plugins-3:
+    desc: list 3 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 3
+        timeout: 8m
+
+  ci-real-plugins-4:
+    desc: list 4 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 4
+        timeout: 8m
+
+  ci-real-plugins-5:
+    desc: list 5 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 5
+        timeout: 8m
+
+  ci-real-plugins-6:
+    desc: list 6 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 6
+        timeout: 8m
+
   # hatch oscode calls over the whole module. It loads the module once for each system, so it is Linux CI's alone.
   ci-os-calls:
     desc: hatch oscode calls, as the caller's extra check

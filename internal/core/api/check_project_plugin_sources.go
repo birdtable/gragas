@@ -23,8 +23,10 @@ func readByPlugin(m plugin.Tool) bool {
 }
 
 // sources are rows with each plugin's tool added, and the tools both name:
-// neither is taken for one of them. A row that reads the project and a manifest
-// that agrees with it are not two: the row stands.
+// neither is taken for one of them. An entries row gives way to a plugin that
+// names its tool's config (givesWayTo): the plugin's source takes its place. A
+// row that reads the project and a manifest that agrees with it are not two:
+// the row stands.
 func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []string) {
 	out = slices.Clone(rows)
 	tools := make([]string, 0, len(p.manifests))
@@ -33,13 +35,17 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 	}
 	slices.Sort(tools)
 	for _, tool := range tools {
-		if i := slices.IndexFunc(rows, func(s audit.Source) bool { return s.Tool == tool }); i >= 0 {
-			if !agrees(rows[i], p.manifests[tool].Config) {
-				both = append(both, tool)
-				out = slices.DeleteFunc(out, func(s audit.Source) bool { return s.Tool == tool })
+		ofTool := func(s audit.Source) bool { return s.Tool == tool }
+		if i := slices.IndexFunc(rows, ofTool); i >= 0 {
+			if !givesWayTo(rows[i], p.manifests[tool]) {
+				if !agrees(rows[i], p.manifests[tool].Config) {
+					both = append(both, tool)
+					out = slices.DeleteFunc(out, ofTool)
+				}
+				delete(p.manifests, tool)
+				continue
 			}
-			delete(p.manifests, tool)
-			continue
+			out = slices.DeleteFunc(out, ofTool)
 		}
 		s := audit.Source{Tool: tool, Kind: audit.KindEntries}
 		if c := p.manifests[tool].Config; c != nil {
@@ -53,6 +59,15 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 		out = append(out, s)
 	}
 	return out, both
+}
+
+// givesWayTo is whether row gives way to the plugin of its tool: an entries
+// row, which only has that plugin asked, to a manifest that names the config.
+// Where the row or the manifest reads the project, the two have to agree
+// (agrees).
+func givesWayTo(row audit.Source, m plugin.Tool) bool {
+	return row.Kind == audit.KindEntries && !row.Project && m.Config != nil &&
+		(m.Config.Project == nil || !*m.Config.Project)
 }
 
 // givingWay is rows without the yaml-keys row of each tool whose plugin the
@@ -125,7 +140,9 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		}
 	}
 	// read before a is told of them: no placed file is a release preset's
-	p.releaseEntries = a.entries(p.book.Identity.Tested, rows)
+	preset := a
+	preset.released = true
+	p.releaseEntries = preset.entries(p.book.Identity.Tested, rows)
 	a.placed = p.placed
 	p.entries = a.entries(p.book.Identity.Tested, rows)
 	configs, both := p.sources(rows)

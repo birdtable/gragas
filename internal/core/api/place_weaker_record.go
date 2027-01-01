@@ -40,6 +40,9 @@ type weakerSeen struct {
 	// later are the tools with a file of the project's that only an upgrade at
 	// the release held, which runs them, can compare
 	later []string
+	// standing are the tools that take lines of the project's own and whose own
+	// config still stands, and weak those a comparison named a weaker line of
+	standing, weak map[string]bool
 	// named are the lines of files taken already: one line of a file is one
 	// record, however often it was named
 	named map[seenLine]bool
@@ -116,11 +119,35 @@ func (s *weakerSeen) fail(tool, why string) {
 	}
 }
 
-// unwritten are the tools that record does not name and that ran whole.
+// waits says whether the name of tool waits for its own config to be moved: the
+// file that stands may hold the lines nobody compared.
+func (s *weakerSeen) waits(tool string) bool { return s.standing[tool] && !s.weak[tool] }
+
+// stands notes that a config of tool's own still stands.
+func (s *weakerSeen) stands(tool string) {
+	if s.standing == nil {
+		s.standing = map[string]bool{}
+	}
+	s.standing[tool] = true
+}
+
+// weaker notes that a comparison named a weaker line of tool.
+func (s *weakerSeen) weaker(tool string) {
+	if s == nil {
+		return
+	}
+	if s.weak == nil {
+		s.weak = map[string]bool{}
+	}
+	s.weak[tool] = true
+}
+
+// unwritten are the tools that record does not name, that ran whole and whose
+// name does not wait.
 func (s *weakerSeen) unwritten(record project.WeakerRecord) []string {
 	var out []string
 	for tool := range s.done {
-		if _, failed := s.failed[tool]; !failed && !slices.Contains(record.Tools, tool) {
+		if _, failed := s.failed[tool]; !failed && !slices.Contains(record.Tools, tool) && !s.waits(tool) {
 			out = append(out, tool)
 		}
 	}

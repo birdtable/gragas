@@ -17,21 +17,26 @@ import (
 // TestExplainReadsTheConfigOfThePluginARowGivesWayTo: where the pinned release
 // holds the plugin of a tool with a yaml-keys row, explain reads the config the
 // plugin's manifest names, as check does, and the row's where it holds none. So
-// it is with a no-config row, which has the plugin asked with no file.
-// Planted: explain takes the row's files, or none, whatever the release holds.
+// it is with a no-config row, which has the plugin asked with no file, and
+// with eslint's entries row, which gives way to a plugin that names the config,
+// held or not, and names the file in a project with no plugin.
+// Planted: explain takes the row's files, or none, whatever the release holds,
+// or eslint's row counts only.
 // Risk: explain answers for a file check does not judge.
 func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 	t.Parallel()
-	const rule, key, own, rows = "go.errors.1", "changesDir", "own.yml", ".changie.yaml"
+	const rule, key, own = "go.errors.1", "changesDir", "own.yml"
 	const mod = "\x00asm\x01\x00\x00\x00"
 	for name, c := range map[string]struct {
-		tool string
-		held bool
+		tool, rows string
+		held, bare bool
 	}{
-		"held by the release": {keyedTool, true}, "not held": {keyedTool, false},
-		"no config, held": {"go", true}, "no config, not held": {"go", false},
+		"held by the release": {keyedTool, ".changie.yaml", true, false}, "not held": {keyedTool, ".changie.yaml", false, false},
+		"no config, held": {"go", ".changie.yaml", true, false}, "no config, not held": {"go", ".changie.yaml", false, false},
+		"entries, held": {"eslint", "eslint.config.js", true, false}, "entries, not held": {"eslint", "eslint.config.js", false, false},
+		"entries, no plugin": {"eslint", "eslint.config.js", false, true},
 	} {
-		tool, held, folder := c.tool, c.held, "plugins/"+c.tool+"/1.0.0/"
+		tool, rows, held, folder := c.tool, c.rows, c.held, "plugins/"+c.tool+"/1.0.0/"
 		doc := releasedBook(t)
 		for i := range doc.Rules {
 			if doc.Rules[i].Origin == model.Imported {
@@ -72,7 +77,9 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 		e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 		e.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.5.0"})
 		e.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
-		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
+		if !c.bare {
+			e.PluginsOf().Install(string(e.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
+		}
 		ports := e.Ports()
 		e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
 		a := &e.ask.Plugins
@@ -80,12 +87,24 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 		if _, err := e.explain(t, "", untooled); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
+		if c.bare {
+			all, err := e.tools(t)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			i := slices.IndexFunc(all.Tools, func(r model.ProjectTool) bool { return r.Tool == tool })
+			if i < 0 || !slices.Equal(all.Tools[i].Files, []string{rows}) {
+				t.Errorf("%s: the tools are %+v, want %s read from %s", name, all.Tools, tool, rows)
+			}
+			continue
+		}
 		got, err := e.explain(t, "", tool, key)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		want, other, word := rows, own, model.ObservedWeaker
-		if held {
+		// eslint's entries row gives way to any plugin that names the config
+		if held || tool == "eslint" {
 			want, other, word = own, rows, model.ObservedAsSet
 		}
 		if len(got.Observations) != 1 || got.Observations[0].Word != word {

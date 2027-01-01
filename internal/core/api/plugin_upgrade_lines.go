@@ -225,6 +225,9 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	if shownLineShown(old) != shownLineShown(now) {
 		lines = append(lines, "the line with the second file changed: "+orNone(shownLineShown(saidNow))+" (was "+orNone(shownLineShown(saidOld))+")")
 	}
+	if configLineShown(old) != configLineShown(now) {
+		lines = append(lines, "the package line changed: "+orNone(configLineShown(saidNow))+" (was "+orNone(configLineShown(saidOld))+")")
+	}
 	if baselineText(old) != baselineText(now) {
 		lines = append(lines, "the baseline changed: "+orNone(baselineText(saidNow))+" (was "+orNone(baselineText(saidOld))+")")
 	}

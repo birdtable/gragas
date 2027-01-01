@@ -224,6 +224,10 @@ func namedInRecords(from namedFrom) []namedInProject {
 		}
 	}
 	for _, l := range slices.Concat(from.record.Lines, from.record.Comments) {
+		// a weaker line of no rule names none
+		if l.Rule == "" {
+			continue
+		}
 		out = append(out, namedInProject{"a weaker line recorded in " + from.ledger, l.Rule})
 	}
 	for _, f := range from.findings {

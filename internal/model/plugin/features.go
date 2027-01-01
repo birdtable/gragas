@@ -127,6 +127,11 @@ const FeatureGoModule = "go-module"
 // shown: an engine without it refuses the plugin.
 const FeatureRunLineShown = "run-line-shown"
 
+// FeatureRunLineConfig is the feature a manifest needs to hold
+// wiring.run_line_config, the line that runs its tool on one config of the
+// project below its root: an engine without it refuses the plugin.
+const FeatureRunLineConfig = "run-line-config"
+
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.
 const FeatureReadNames = "read-names"

@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  init, for a project in a folder below its repository's root, names the hook's file that git runs, at the root, and each hook line there says the project's folder.
+time: 2027-01-01T00:45:00Z

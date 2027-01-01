@@ -1,0 +1,3 @@
+kind: Added
+body: '`check` names a Go module below the project''s folder that no command is found to run a tool in, for a tool that needs a Go module: the tool''s line at the root reads none of its packages.'
+time: 2027-01-01T00:45:00Z

@@ -17,7 +17,7 @@ import (
 // astGrepWorld is an explainWorld of files whose release binds go.errors.1 to
 // ast-grep's no-eval at severity and ships that rule, with ast-grep's plugin
 // installed.
-func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string) *explained {
+func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string, set ...func(*porttest.StandinPlugin)) *explained {
 	t.Helper()
 	const tool, rule = "ast-grep", "go.errors.1"
 	doc := releasedBook(t)
@@ -60,6 +60,9 @@ func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string
 	}
 	p.Facts.Place = []string{"rules.yml"}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
+	for _, f := range set {
+		f(p)
+	}
 	e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	e.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
 	e.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})

@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  check prints each command that runs a tool with the rules only reported on one line, on a terminal narrower than the command too, so that it can be copied whole.
+time: 2027-01-01T02:45:00Z

@@ -6,6 +6,7 @@ package coreapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path"
 	"slices"
@@ -261,9 +262,19 @@ func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) model.OwnEnt
 	}
 	e.Msg = line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule) + ": " + says
 	if value := maskedValue(c.names, e.Value); value != "" {
-		e.Msg += ", value " + show(value)
+		e.Msg += ", value " + show(onceQuoted(value))
 	}
 	return e
+}
+
+// onceQuoted is value, the canonical text of what a plugin answered, with one
+// pair of quotes: a plugin may answer a text it has quoted already.
+func onceQuoted(value string) string {
+	var inner string
+	if json.Unmarshal([]byte(value), &inner) == nil && len(inner) > 1 && inner[0] == '"' && json.Valid([]byte(inner)) {
+		return inner
+	}
+	return value
 }
 
 // say is text as a finding of c says it.

@@ -78,6 +78,9 @@ func (c *placedCheck) answersOf(ctx context.Context, tool string, pl port.Plugin
 	if len(configs) > 0 && printedBy(pl) {
 		return c.compareFolders(ctx, tool, pl, req, configs)
 	}
+	if pl != nil && projectConfigs(pl.Manifest()) {
+		c.sayUngoverned(tool, pl.Manifest(), configs, req.Packages)
+	}
 	got, err := c.compareOnce(ctx, tool, pl, req)
 	if err != nil {
 		return nil, false, err

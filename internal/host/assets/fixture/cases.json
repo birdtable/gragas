@@ -23,6 +23,9 @@
     {"path": "refused/structure-unknown-field.yaml", "schema": "format/schema/v3/structure.schema.json", "expect": "refused", "field": "colour"},
     {"path": "refused/decisions-no-title.yaml", "schema": "format/schema/v3/decisions.schema.json", "expect": "refused", "field": "decisions[0].title"},
     {"path": "refused/history-no-who.jsonl", "schema": "format/schema/v3/history.schema.json", "expect": "refused", "field": "who"},
-    {"path": "refused/rulemap-unknown-mark.json", "schema": "format/schema/v3/rulemap.schema.json", "expect": "refused", "field": "rows[0].mark"}
+    {"path": "refused/rulemap-unknown-mark.json", "schema": "format/schema/v3/rulemap.schema.json", "expect": "refused", "field": "rows[0].mark"},
+    {"path": "accepted/baseline-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "valid"},
+    {"path": "refused/baseline-comment-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "rule"},
+    {"path": "refused/baseline-findings-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "rule"}
   ]
 }

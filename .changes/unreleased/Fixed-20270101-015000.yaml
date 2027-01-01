@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  A tool whose own config still stands is not named in the record of weaker lines when its comparison named none: the step `init` prints then ends on `gragas upgrade --apply`, which records the lines once they are moved.
+time: 2027-01-01T01:50:00Z

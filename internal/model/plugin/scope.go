@@ -18,6 +18,11 @@ type Scope struct {
 	// are found for, in the order settings, the grant's own place, the tools
 	// file.
 	Root model.Root
+	// Folder is the project's folder where Root is the top of a repository
+	// that holds it further down, "" or Root otherwise. The settings'
+	// tool-paths are keyed by it and the grant's own place lies below it;
+	// what a pinned find takes no program from stays Root.
+	Folder model.Root
 	// OwnPlace lets the find take the grant's own place below the project, a
 	// program at its path or a script under the manifest, for a project the
 	// person wrote. The zero value is the pinned find, over the pinned places

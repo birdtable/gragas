@@ -219,3 +219,55 @@ func TestAWaiveNamesTheOwnLineThatStillWins(t *testing.T) {
 		})
 	}
 }
+
+// TestWaiveNamesPresetWhereItChangesAPlacedFile: where the build with the
+// waiver differs from the build without it in a file the project has placed,
+// the plan of waive and its applied end name gragas preset --apply. Where it
+// differs in none, neither says a word of it.
+// Risk: the person runs check next, which ends 1 on a file the waiver made
+// old, or is sent to write files that are right.
+func TestWaiveNamesPresetWhereItChangesAPlacedFile(t *testing.T) {
+	t.Parallel()
+	const rule = "base.errors.9"
+	const line = "gragas preset --apply"
+	for name, changes := range map[string]bool{"the built file changes": true, "it stays as it was": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := waivable(t, rule, map[string]string{"internal/legacy/a.go": "package legacy\n"})
+			w, root, _, _ := presetIn(t, u)
+			standin := joins(w, root)
+			standin.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+				text := releaseAndOwn(in)
+				if changes && len(in.LeftOut) > 0 {
+					text += "left out\n"
+				}
+				return builtConf(text), nil
+			}
+			ch := waivedFolder(t, w, u, rule)
+			out, ok := ch.Preview(t.Context())
+			if !ok {
+				t.Fatalf("the plan was not made: %+v", out)
+			}
+			var said []string
+			for _, s := range out.Plan.Sections {
+				if s.Title == "what you do next" {
+					said = s.Lines
+				}
+			}
+			var want []string
+			wantNext := ""
+			if changes {
+				want, wantNext = []string{"once this is applied: " + line + ", which writes the placed files again"}, line
+			}
+			if !slices.Equal(said, want) {
+				t.Errorf("waive's plan says %q next, want %q", said, want)
+			}
+			if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+				t.Fatalf("the waive ended %+v, want done", out)
+			}
+			if _, next := ch.Closing(); next != wantNext {
+				t.Errorf("waive ends on the next line %q, want %q", next, wantNext)
+			}
+		})
+	}
+}

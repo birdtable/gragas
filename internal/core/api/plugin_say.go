@@ -117,6 +117,7 @@ func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
 	w := *m.Wiring
 	w.Install = saidEach(w.Install, say)
 	w.RunLine, w.RunLineAll, w.RunLineShown = saidOpt(w.RunLine, say), saidOpt(w.RunLineAll, say), saidOpt(w.RunLineShown, say)
+	w.RunLineConfig = saidOpt(w.RunLineConfig, say)
 	if w.Baseline != nil {
 		b := *w.Baseline
 		b.Command = saidOpt(b.Command, say)
