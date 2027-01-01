@@ -114,7 +114,7 @@ type Sandbox struct {
 	// Release, by its name.
 	mu      sync.Mutex
 	started bool
-	folders map[string]*scratch.Folder
+	folders map[string]holding
 }
 
 // New makes the adapter. It makes no folder until Prepare.
@@ -156,7 +156,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 		}
 		return model.Scratch{}, err
 	}
-	s.keep(made)
+	s.keep(made, dir)
 	var above []string
 	for _, l := range p.Above {
 		above = append(above, l.Dir)
@@ -289,10 +289,15 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
 		at, rerr := confine.Resolve(filepath.Clean(s.cfg.Dir))
-		if rerr == nil {
+		// A cache folder that is gone whole has no name to ask the system for,
+		// so a path this adapter answered itself needs none.
+		if rerr == nil && !s.answered(dir) {
 			at, rerr = systemName(at)
+			if rerr == nil && filepath.Dir(dir) != filepath.Join(at, Folder) {
+				return foreign
+			}
 		}
-		if rerr != nil || filepath.Dir(dir) != filepath.Join(at, Folder) {
+		if rerr != nil {
 			return errors.Join(foreign, rerr)
 		}
 		if _, err := s.drop(name); err != nil {

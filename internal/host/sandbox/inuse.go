@@ -10,6 +10,7 @@ package sandbox
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/birdtable/go-files/confine"
@@ -27,14 +28,21 @@ func named(name string) bool {
 	return ours && len(digits) == tailDigits && strings.Trim(digits, "0123456789abcdef") == ""
 }
 
-// keep holds the scratch folder f until Release.
-func (s *Sandbox) keep(f *scratch.Folder) {
+// holding is a scratch folder this adapter holds, and the path Prepare answered
+// for it.
+type holding struct {
+	folder *scratch.Folder
+	dir    string
+}
+
+// keep holds the scratch folder f, answered as dir, until Release.
+func (s *Sandbox) keep(f *scratch.Folder, dir string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.folders == nil {
-		s.folders = map[string]*scratch.Folder{}
+		s.folders = map[string]holding{}
 	}
-	s.folders[f.Name()] = f
+	s.folders[f.Name()] = holding{folder: f, dir: dir}
 }
 
 // let gives up the scratch folder name this adapter holds, and answers it,
@@ -42,9 +50,18 @@ func (s *Sandbox) keep(f *scratch.Folder) {
 func (s *Sandbox) let(name string) *scratch.Folder {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	f := s.folders[name]
+	f := s.folders[name].folder
 	delete(s.folders, name)
 	return f
+}
+
+// answered is whether Prepare of this adapter answered dir for a folder it
+// still holds.
+func (s *Sandbox) answered(dir string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h, ok := s.folders[filepath.Base(dir)]
+	return ok && h.dir == dir
 }
 
 // drop removes the scratch folder name this adapter holds, with its lock
