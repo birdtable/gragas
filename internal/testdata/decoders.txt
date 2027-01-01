@@ -47,6 +47,8 @@ internal/core/api/page_documents.go	readJSON	FuzzPageDocuments
 internal/core/api/page_mask.go	spelt	FuzzMaskedJSON
 internal/core/api/page_mask.go	walkedJSON	FuzzMaskedJSON
 internal/core/api/check_project_folders.go	holdsKey	FuzzHoldsKey
+internal/core/api/check_project_commands.go	stretchesOf	FuzzStretchesOf
+internal/core/api/check_project_own.go	onceQuoted	FuzzOnceQuoted
 internal/core/api/project_build_requires.go	declaredPackages	FuzzDeclaredPackages
 internal/core/api/project_wiring_manager.go	packageManagerOf	FuzzPackageManagerOf
 internal/core/api/query_tables.go	placeBindings	FuzzPlaceBindings

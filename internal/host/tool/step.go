@@ -145,7 +145,7 @@ func (b *bound) program(ctx context.Context, round, step int, id string) (model.
 		return b.scope.Note(ctx, plugin.Noted{Round: round, Step: step, Grant: id, Program: at.Path, Script: at.Script,
 			Words: slices.Clone(g.argv), VersionAsk: true})
 	}
-	f, err = b.t.locateGrant(ctx, b.scope.Root, g, !b.scope.OwnPlace, note)
+	f, err = b.t.locateGrant(ctx, b.scope.Root, b.scope.Folder, g, !b.scope.OwnPlace, note)
 	if nf, ok := errors.AsType[*NotFound](err); ok {
 		return model.Found{}, notReady(nf.Error(), readyFix(g))
 	}

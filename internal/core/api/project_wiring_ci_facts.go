@@ -31,6 +31,8 @@ type ciFacts struct {
 	// released are the manifests of the release the plan is of, whose grants say
 	// where a program lies
 	released map[string]modelplugin.Tool
+	// packages makes the lines of each package's own config
+	packages packageLines
 }
 
 // start forgets the plan before.
@@ -245,4 +247,12 @@ func goPathWrite(words project.Words) string {
 		return ""
 	}
 	return words.OwnWrites[at]
+}
+
+// perPackage is w with the packages' lines after their tools' root lines.
+func (f *ciFacts) perPackage(w model.ProjectWiring) model.ProjectWiring {
+	if f == nil || len(f.packages.dirs) == 0 {
+		return w
+	}
+	return f.packages.afterRoot(w, f.released, wiredAt(f.tree, f.root))
 }

@@ -98,6 +98,7 @@ type placed struct {
 	hint   string
 	plugin *porttest.StandinPlugin
 	open   []coreapi.OpenLine // the lines the change asks about
+	notes  []string           // the steps init names
 }
 
 // ended fills in the word a change that was made ended on.
@@ -169,6 +170,7 @@ func placersWith(names, list string, ships func(*testing.T, map[string]string), 
 			r.open = asksAfterThePlan(t, ch)
 			keep(ch)
 			r.ended(ch.Apply(t.Context(), ""))
+			r.notes = ch.Notes()
 			return r
 		},
 		"preset": func(t *testing.T, files map[string]string, install installer) placed {

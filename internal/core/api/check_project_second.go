@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -20,10 +19,7 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 	if s == nil || s.Argv == nil {
 		return
 	}
-	words := "the words that name its placed file"
-	if i := slices.IndexFunc(s.Argv.Argv, func(w string) bool { return strings.HasPrefix(w, "-") }); i >= 0 {
-		words, _, _ = strings.Cut(s.Argv.Argv[i], "=")
-	}
+	words := pointedBy(s)
 	if len(c.from.configs[tool])+len(c.from.beside[tool]) == 0 {
 		c.counted(tool, "the plugin for "+tool+" doesn't say which config "+tool+" takes by itself, so none was looked for")
 		return
@@ -45,10 +41,7 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		said[stop] = true
 		at := path.Join(c.l.Folder, stop)
 		msg := tool + " takes " + plugin.Shown(at) + " when it runs without " + plugin.Shown(words)
-		fix := "delete it, so that the placed file is the one config of " + tool
-		if own, ok := c.from.owns[tool]; ok {
-			fix = "move its lines to " + path.Join(c.l.Folder, ".gragas", presetsDir, tool, own) + " and delete it"
-		}
+		fix := c.from.ownFix(c.l.Folder, tool)
 		if onWay {
 			// nothing behind the link was seen, so nothing there is to be deleted
 			msg = "gragas doesn't look behind " + plugin.Shown(at) + " for a config of " + tool

@@ -200,6 +200,13 @@ func toolHook(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired
 		note += "; it is for " + ownWorkflow + ", once that is saved"
 	}
 	place := files.hook(line.Tier, tool, ask.Tiers.table.Wired[line.Tier])
+	text, how, err := files.fromTheTop(ask.Line, line.Text, place)
+	if err != nil {
+		return nil, "", fmt.Errorf("the hook line of %s: %w", tool, err)
+	}
+	if line.Text = text; how != "" {
+		note += "; " + how
+	}
 	return []model.WiringLine{atPlace(line, place, note)}, "", nil
 }
 

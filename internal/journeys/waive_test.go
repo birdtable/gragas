@@ -109,3 +109,43 @@ func TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule(t *testing.T) {
 		t.Errorf("a waive into a pin laid out by hand left\n%s\nwant one skip added to\n%s", again, hand)
 	}
 }
+
+// TestAWaiveNamesPresetAndCheckEndsDoneAfterIt: the built binary in a project
+// that holds a placed file of the stand-in's and ends check on 0. A waiver that
+// leaves the file as it was ends with no next line. One that changes it ends on
+// gragas preset --apply, the plan says so too, and after that line check ends 0.
+// Risk: check ends 1 after a waive that told the person nothing was left to do.
+func TestAWaiveNamesPresetAndCheckEndsDoneAfterIt(t *testing.T) {
+	t.Parallel()
+	env, _, _, dir := initOnBuiltRelease(t, harnessAdded, secondLinted, judgedByStandin)
+	put(t, dir, map[string]string{
+		".github/workflows/gragas.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" +
+			"      - run: golangci-lint --config .gragas/presets/golangci-lint/" + presetFile + "\n",
+		"internal/legacy/a.go": "package legacy\n",
+	})
+	if !linterServed(t, dir, env) {
+		return
+	}
+	gitIn(t, dir, env, "add", "--", ".gragas/presets", "internal")
+	ends(t, "check after init", run(t, dir, env, "check"), 0, "done")
+	const line = "gragas preset --apply"
+	waive := func(path string, more ...string) result {
+		return run(t, dir, env, append([]string{"waive", "base.errors.1", "--path", path, "--reason", "old code",
+			"--waiver-owner", "team-a", "--expiry", "2099-12-31"}, more...)...)
+	}
+
+	// the stand-in writes one file for the root's package, which a waiver of a
+	// folder below it leaves as it was
+	same := waive("internal/legacy", "--apply")
+	ends(t, "waive of a folder", same, 0, "is written in the pin")
+	if said := same.stdout + same.stderr; strings.Contains(said, "gragas preset") {
+		t.Errorf("a waive that changes no placed file names preset:\n%s", said)
+	}
+	ends(t, "check after it", run(t, dir, env, "check"), 0, "done")
+
+	ends(t, "waive of the project, no yes", waive("."), 6, "what you do next", line)
+	ends(t, "waive of the project", waive(".", "--apply"), 0, "is written in the pin", line)
+	ends(t, "check before the line", run(t, dir, env, "check"), 1, placedPreset)
+	ends(t, line, run(t, dir, env, strings.Fields(line)[1:]...), 0, "written")
+	ends(t, "check after the line", run(t, dir, env, "check"), 0, "done")
+}

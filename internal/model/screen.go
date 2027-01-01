@@ -48,8 +48,14 @@ type Table struct {
 type List struct{ Items []string }
 
 // Copied is lines a person copies, such as the ones to add to a file. Each is
-// drawn whole and at the margin; only a terminal too narrow for one breaks it.
-type Copied struct{ Lines []string }
+// drawn whole and at the margin; only a terminal too narrow for one breaks it,
+// and none where Whole is set.
+type Copied struct {
+	Lines []string
+	// Whole keeps every line unbroken at any width, for a command a person
+	// pastes: a broken one runs as two.
+	Whole bool
+}
 
 // Note is a supporting line, less loud than the rest.
 type Note struct{ Text string }

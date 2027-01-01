@@ -160,3 +160,14 @@ func TestASwitchGoesOnWhereGitNeverTrackedAFile(t *testing.T) {
 		t.Errorf("got %+v, %v; want it to go on with no comment", got, err)
 	}
 }
+
+// TestAWeakerLineOfNoRuleNamesNoOldId: a recorded line of no rule is no name a
+// switch has to follow.
+// Risk: a switch is refused over an empty id.
+func TestAWeakerLineOfNoRuleNamesNoOldId(t *testing.T) {
+	t.Parallel()
+	from := namedFrom{ledger: weakerRecordPath, record: project.WeakerRecord{Lines: []project.WeakerLine{{Tool: "standin", File: "a.yml", Text: "x"}}}}
+	if got := namedInRecords(from); len(got) != 0 {
+		t.Errorf("named %+v, want none", got)
+	}
+}

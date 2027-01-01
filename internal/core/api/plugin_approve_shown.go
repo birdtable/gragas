@@ -86,6 +86,22 @@ func shownLineShown(m modelplugin.Tool) string {
 	return modelplugin.Shown(text)
 }
 
+// configLineShown is the command that runs the tool on one config below the
+// project's root as an approval shows it, {config} as written since no project
+// is read.
+func configLineShown(m modelplugin.Tool) string {
+	if m.Wiring == nil || m.Wiring.RunLineConfig == nil {
+		return ""
+	}
+	text, err := modelplugin.FillLine(*m.Wiring.RunLineConfig, map[string]string{
+		"tool": m.Tool, modelplugin.HoleConfig: "{" + modelplugin.HoleConfig + "}",
+	})
+	if err != nil {
+		text = *m.Wiring.RunLineConfig
+	}
+	return modelplugin.Shown(text)
+}
+
 // baselineShown is how the tool starts on old code, "" for what the manifest
 // does not give: the command, or the settings key and the value.
 func baselineShown(m modelplugin.Tool) (command, at, value string) {

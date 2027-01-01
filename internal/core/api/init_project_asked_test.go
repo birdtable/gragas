@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -113,6 +114,133 @@ func TestPresetAndUpgradeHoldTheLinesTheirNotesSay(t *testing.T) {
 			}
 			if len(held) != 2 || !slices.Equal(said, held) {
 				t.Errorf("the notes say %q, and the document holds %q", said, held)
+			}
+		})
+	}
+}
+
+// TestInitsDocumentHoldsTheLineOfEachPackage: init's document holds, after a
+// tool's root CI line, the line for each package that has a config of the tool.
+// A package is what check counts as one: a folder with a manifest or with a
+// package's pin with tags, and none of a nested project's.
+// Risk: a CI that follows every printed line never checks a package.
+func TestInitsDocumentHoldsTheLineOfEachPackage(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "other", extending, `"needs": []`, `"needs": ["run-line-config"]`, `"warning": false, `,
+		`"warning": false, "config": {"files": ["other.json"]}, "wiring": {"run_line": "other", "run_line_config": "other -p {config}"}, `)
+	w, _, f := projectInitWorldOf(t, tree, "")
+	f.Files.Manifest = ".gragas/manifest.json"
+	f.Parts = []string{"std"}
+	root := w.Seed("/repo", map[string]string{".git": "gitdir: elsewhere\n", "a/" + f.Files.Manifest: `{"format":1,"parts":["std"]}` + "\n", "a/other.json": "{}",
+		// a package by its pin's tags alone, with no manifest
+		"b/.gragas/pin.json": `{"format":1,"tags":["part:std"]}` + "\n", "b/other.json": "{}",
+		// another project below, whose package is its own
+		"n/.gragas/pin.json":      `{"format":1,"rulebooks":[{"name":"example","source":"https://example.com/book.git","version":"1.1.0"}],"tags":["part:std"]}` + "\n",
+		"n/p/" + f.Files.Manifest: `{"format":1,"parts":["std"]}` + "\n", "n/p/other.json": "{}"})
+	hosted(w, root)
+	approvesShipped(w, tree)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	ch, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "c", Who: "w"}, "run-1", "v0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("apply: %q, %+v %v", out.Word, out.Refusal, out.Cause)
+	}
+	var got []string
+	for _, l := range ch.OneWayIn(model.ProjectWiring{Lines: []model.WiringLine{{Kind: model.WiringCI, Tool: "other", Text: "other"}}}).Lines {
+		if l.Kind == model.WiringCI {
+			got = append(got, l.Text)
+		}
+	}
+	if want := []string{"other", "other -p a/other.json", "other -p b/other.json"}; !slices.Equal(got, want) {
+		t.Errorf("the CI lines are %q, want %q", got, want)
+	}
+}
+
+// presetOfAsked is the CI lines and the notes of a preset whose plugin names its
+// config names and asks for a line in each of the files asked, over the CI
+// workflow ci.
+func presetOfAsked(t *testing.T, ci string, names, asked []string) (lines []string, notes string) {
+	t.Helper()
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+	u.files = map[string]string{upLock: presetHolds(t, u, placedText), placedAt: "", ".github/workflows/ci.yml": ci}
+	w, root, _, change := presetIn(t, u)
+	assets := map[string]string{}
+	for _, name := range []string{coreapi.CIWordsFile, coreapi.TiersFile, coreapi.SystemsTableFile} {
+		data, err := os.ReadFile("../../host/assets/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets[name] = string(data)
+	}
+	w.SeedAssets(assets)
+	p := joins(w, root)
+	p.Facts.Config = &plugin.ToolConfig{Files: names}
+	p.Facts.Wiring = &plugin.Wiring{RunLine: new("standin"), RunLineConfig: new("standin -p {config}")}
+	build := p.OnBuild
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		got, err := build(in)
+		for _, file := range asked {
+			got.Lines = append(got.Lines, plugin.AddLine{File: file, At: "/extends", Form: plugin.LineFormString,
+				Target: strings.Repeat("../", strings.Count(file, "/")) + placedAt})
+		}
+		return got, err
+	}
+	ch, err := change()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("apply: %q, %+v %v", out.Word, out.Refusal, out.Cause)
+	}
+	for _, l := range ch.Asked() {
+		if l.Kind == model.WiringCI {
+			lines = append(lines, l.Text)
+		}
+	}
+	return lines, strings.Join(ch.Notes(), "\n")
+}
+
+// TestPresetPrintsAPackagesLineBesideTheConfigItAsksFor: a package's line
+// stands beside the line that asks for its config, with no root line, and one
+// the CI has is left out; a path a line can't hold is said.
+// Risk: somebody adds a package, follows what preset says, and no CI step
+// ever checks it.
+func TestPresetPrintsAPackagesLineBesideTheConfigItAsksFor(t *testing.T) {
+	t.Parallel()
+	const ci = "on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: standin -p b/standin.json\n"
+	got, notes := presetOfAsked(t, ci, []string{"standin.json"},
+		[]string{"standin.json", "a/standin.json", "b/standin.json", "c d/standin.json"})
+	if want := []string{"standin -p a/standin.json"}; !slices.Equal(got, want) {
+		t.Errorf("the CI lines are %q, want %q", got, want)
+	}
+	for _, want := range []string{`standin needs a line, which gragas never writes: "standin -p a/standin.json" goes in `,
+		"no line was made for c d/standin.json, whose path"} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("the notes lack %q:\n%s", want, notes)
+		}
+	}
+}
+
+// TestPresetTakesAPackagesFolderFromAConfigNameThatIsAPath: a tool's config
+// name may be a path below the folder. The package's folder is what is left of
+// the asked file without the name, and the project's own config gets no line.
+// Risk: a package gets no line, or the project's own config is run as a
+// package's.
+func TestPresetTakesAPackagesFolderFromAConfigNameThatIsAPath(t *testing.T) {
+	t.Parallel()
+	const plain, below = "standin.json", ".config/standin.json"
+	for name, c := range map[string]struct{ names, asked, want []string }{
+		"a package's":       {[]string{below}, []string{"a/" + below}, []string{"standin -p a/" + below}},
+		"the project's own": {[]string{plain, below}, []string{plain, below}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _ := presetOfAsked(t, "{}", c.names, c.asked)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("the CI lines are %q, want %q", got, c.want)
 			}
 		})
 	}

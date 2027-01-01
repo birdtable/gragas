@@ -16,6 +16,9 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
+	// levels are the project's lines of level, and day the one they are asked on
+	levels []model.PinLevel
+	day    string
 	// broken is that an installed plugin failed for another cause than that it
 	// is not installed
 	broken bool
@@ -41,6 +44,14 @@ type pluginTools struct {
 	// naming is namingUnopened where the rows of add say why in its place
 	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
+	// commands are the places of the files that may hold a command of the
+	// project's; with none, which configs a command runs is not asked.
+	commands []string
+	// ci reads the CI files for the line a plugin gives for one package's
+	// config: words and places alone are set.
+	ci packageLines
+	// nested are the folders that are projects of their own.
+	nested []string
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
 	bound map[string]plugin.Tool
@@ -172,7 +183,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		// A config with no file read still says which folder it is.
 		configs = append(configs, saidOf(plugin.Target(target), g.dir, file, judged, aside))
 		res.Judged = append(res.Judged, judged...)
-		for _, f := range findings {
+		for _, f := range slices.DeleteFunc(findings, func(f audit.Finding) bool { return p.atReport(l.Folder, g, f.Rule) }) {
 			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
 				continue

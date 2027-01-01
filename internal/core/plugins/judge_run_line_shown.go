@@ -20,7 +20,7 @@ func judgeRunLineShown(m plugin.Tool) error {
 		others := []struct {
 			at   string
 			line *string
-		}{{"/wiring/run_line", w.RunLine}, {"/wiring/run_line_all", w.RunLineAll}}
+		}{{"/wiring/run_line", w.RunLine}, {"/wiring/run_line_all", w.RunLineAll}, {"/wiring/run_line_config", w.RunLineConfig}}
 		if b := w.Baseline; b != nil {
 			others = append(others, struct {
 				at   string

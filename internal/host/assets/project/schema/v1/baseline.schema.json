@@ -45,7 +45,7 @@
     },
     "rule": {
       "type": "string",
-      "pattern": "\\S"
+      "description": "the rule; empty on a weaker line, or a gone one, that is of no rule"
     },
     "text": {
       "type": "string"
@@ -57,5 +57,16 @@
       "type": "string",
       "pattern": "\\S"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {"kind": {"enum": ["comment", "findings"]}}
+      },
+      "then": {
+        "properties": {"rule": {"pattern": "\\S"}}
+      }
+    }
+  ]
 }

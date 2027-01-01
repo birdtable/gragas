@@ -205,6 +205,8 @@ type ledgerWrite[G any] struct {
 	plan    func(ctx context.Context, r ledgerRead[G], command string, mask func(string) string) (model.Plan, error)
 	render  func(was []byte, g G) ([]byte, error)
 	closing func(g G, say func(string) string) string
+	// next, when set, is the line an applied run ends on, "" for none.
+	next func() string
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func(r ledgerRead[G], mask func(string) string) string
 }
@@ -250,7 +252,13 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 		},
 	}
 	ch := NewChange(p, first.root, spec)
-	ch.closing = func() (string, string) { return rw.closing(cur.got, mask), "" }
+	ch.closing = func() (string, string) {
+		next := ""
+		if rw.next != nil {
+			next = rw.next()
+		}
+		return rw.closing(cur.got, mask), next
+	}
 	if rw.unchanged != nil {
 		ch.unchanged = func() string { return rw.unchanged(cur, mask) }
 	}

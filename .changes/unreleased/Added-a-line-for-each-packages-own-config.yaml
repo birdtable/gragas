@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin may give the line that runs its tool on one config below the root: `run_line_config` in the manifest's `wiring`, with `{config}` in it once, and `run-line-config` in `needs`, only beside `run_line` and `extends: true`. `gragas plugin approve` shows it. `gragas init` prints it after the tool's root CI line, once for each package's own config, and `gragas preset` beside a line that asks for a package's config. gragas never runs it; `gragas check` takes it, where a CI file holds it as printed, as the run of that config. A config whose path a line can't hold gets no line and is named, in `no_package_line` with `--json`.
+time: 2027-01-01T00:30:00Z

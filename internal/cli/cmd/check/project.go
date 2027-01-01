@@ -221,7 +221,12 @@ func projectLead(p model.ProjectCheck) []model.Block {
 		out = append(out, model.Heading{Text: "Given to an owner"}, model.List{Items: slices.Clone(p.Given)})
 	}
 	if len(p.RunShown) > 0 {
-		out = append(out, model.Heading{Text: "Run with the rules only reported"}, model.List{Items: slices.Clone(p.RunShown)})
+		// pasted into a shell: a broken line would run as two
+		lines := make([]string, len(p.RunShown))
+		for i, line := range p.RunShown {
+			lines[i] = "  " + line
+		}
+		out = append(out, model.Heading{Text: "Run with the rules only reported"}, model.Copied{Lines: lines, Whole: true})
 	}
 	if len(p.NotChecked) > 0 {
 		items := make([]string, len(p.NotChecked))

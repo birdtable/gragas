@@ -21,6 +21,7 @@
     "read-names",
     "refusal-list",
     "root-file",
+    "run-line-config",
     "run-line-shown",
     "tool-baseline",
     "version-ends-at",

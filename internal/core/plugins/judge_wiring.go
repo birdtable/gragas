@@ -63,6 +63,9 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - a run_line_shown without the feature run-line-shown or the feature
 //     without it, one that holds {shown} not once or inside $( ), and a {shown}
 //     in any other line;
+//   - a run_line_config without the feature run-line-config or the feature
+//     without it, one with no run_line or extends: false, one that holds
+//     {config} not once or inside $( ), and a {config} in any other line;
 //   - a {build} or {table} outside run_line and run_line_shown or inside a
 //     $( ), a {build} with
 //     no {table}, and a {table} with no npm locate, no resolve_from, or a
@@ -90,6 +93,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeRunLineShown(m); err != nil {
+		return err
+	}
+	if err := judgeRunLineConfig(m); err != nil {
 		return err
 	}
 	if err := judgeRunTable(m); err != nil {
@@ -238,7 +244,7 @@ func judgeQuotedGlob(m plugin.Tool) error {
 	need := slices.Index(m.Needs, plugin.FeatureQuotedGlob)
 	var lines []*string
 	if w := m.Wiring; w != nil {
-		lines = []*string{w.RunLine, w.RunLineAll, w.RunLineShown}
+		lines = []*string{w.RunLine, w.RunLineAll, w.RunLineShown, w.RunLineConfig}
 		if w.Baseline != nil {
 			lines = append(lines, w.Baseline.Command)
 		}

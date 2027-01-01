@@ -240,7 +240,7 @@ func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWi
 	for i := range w.NoHook {
 		w.NoHook[i].Tool, w.NoHook[i].Why = say(w.NoHook[i].Tool), say(w.NoHook[i].Why)
 	}
-	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed, &w.Unjudged} {
+	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed, &w.Unjudged, &w.NoPackageLine} {
 		*words = slices.Clone(*words)
 		for i := range *words {
 			(*words)[i] = say((*words)[i])

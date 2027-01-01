@@ -5,6 +5,7 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/README.md
 ---------------------------------------------------------------- out/changelog.json
 ---------------------------------------------------------------- out/fixture/README.md
+---------------------------------------------------------------- out/fixture/accepted/baseline-no-rule.jsonl
 ---------------------------------------------------------------- out/fixture/base/checkers.jsonl
 ---------------------------------------------------------------- out/fixture/base/checkers/wrapcheck-plugin/testdata/README.md
 ---------------------------------------------------------------- out/fixture/base/core/base/rules/errors.jsonl
@@ -66,6 +67,8 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/projects/weakened/REVIEW.md
 ---------------------------------------------------------------- out/fixture/projects/weakened/packages/api/.gragas/manifest.json
 ---------------------------------------------------------------- out/fixture/projects/weakened/packages/web/.gragas/manifest.json
+---------------------------------------------------------------- out/fixture/refused/baseline-comment-no-rule.jsonl
+---------------------------------------------------------------- out/fixture/refused/baseline-findings-no-rule.jsonl
 ---------------------------------------------------------------- out/fixture/refused/decisions-no-title.yaml
 ---------------------------------------------------------------- out/fixture/refused/history-no-who.jsonl
 ---------------------------------------------------------------- out/fixture/refused/identity-no-version.yaml

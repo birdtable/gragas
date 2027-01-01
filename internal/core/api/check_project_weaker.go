@@ -55,13 +55,14 @@ func (c *placedCheck) noteLocked(k ownWeaker) {
 
 // weakerOf is what the record holds of line, which the plugin of tool named: a
 // line of a file by its text and value, and a config that is code, which has no
-// line, by the value in force, once for each folder it holds in. There is none
-// of a line of no rule, of a text that was not read, and of no value or one
+// line, by the value in force, once for each folder it holds in. A line
+// of no rule is held with an empty rule. There is none of a text that was not
+// read, and of no value or one
 // that holds a login or the project's place on this machine, since the record
 // is committed, and a line kept without its value could be loosened unseen.
 func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
 	theirs := canonText(line.Theirs)
-	if line.Rule == "" || theirs == "" || textLogin(theirs) || namesPlace(line.Theirs, root) {
+	if theirs == "" || textLogin(theirs) || namesPlace(line.Theirs, root) {
 		return nil
 	}
 	if line.Line > 0 {
@@ -196,6 +197,10 @@ func recordedAmong(record []project.WeakerLine, found []weakerFound) []bool {
 func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	all := map[builtEntry]bool{}
 	for i, w := range c.weak {
+		// a line of no rule excuses itself and no entry of a built file
+		if w.rule == "" {
+			continue
+		}
 		ok, missing := explained[builtEntry{tool: w.tool, rule: w.rule}]
 		whole := kept[i] && !c.gaps[builtEntry{tool: w.tool}] && (ok || !missing)
 		for _, b := range c.built[w.tool] {

@@ -1,0 +1,3 @@
+kind: Fixed
+body: the step to gragas upgrade that a plan or init names says to add the written files to git first, since a tool's config is read only with tracked files.
+time: 2027-01-01T03:40:00Z

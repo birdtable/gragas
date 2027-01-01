@@ -52,7 +52,7 @@ func TestAToolNotComparedStillStopsTheRecord(t *testing.T) {
 	for name, set := range map[string]func(*porttest.StandinPlugin, *coreapi.ProjectAsk){
 		"a plugin that does not open": func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) { p.OpenErr = port.ErrNotApproved },
 		"a row and a plugin": func(_ *porttest.StandinPlugin, a *coreapi.ProjectAsk) {
-			a.Readers.Rows = []coreapi.Reader{{Tool: "lint-a", Files: []string{"b.json"}, Kind: "entries"}}
+			a.Readers.Rows = []coreapi.Reader{{Tool: "lint-a", Files: []string{"b.json"}, Kind: "entries", Project: true}}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

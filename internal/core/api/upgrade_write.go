@@ -202,7 +202,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	w.seen.comments = commentsSeen(ctx, commentsRead{tree: own.tree, root: l.Root, folder: l.Folder, open: r.ask.OpenHistory, rows: r.ask.Readers.Rows,
 		book: in.book, units: in.units, pin: l.Pin, day: dateOf(r.ask.Today), say: own.say})
 	w.weaker = slices.Concat(compare.section(ctx), compare.unrecorded(), cannotChange(files, words.say))
-	w.notes = compare.withLaterStep(w.notes)
+	w.notes = compare.withLaterStep(compare.withUnmade(w.notes))
 	return err
 }
 
