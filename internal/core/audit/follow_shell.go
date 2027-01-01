@@ -551,7 +551,14 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	case name != "":
 		words[0] = name
 	}
-	if f.unread(words) || f.call(words, inner) {
+	if f.unread(words) {
+		return
+	}
+	if why := f.behindRunner(words); why != "" {
+		f.lose(why)
+		return
+	}
+	if f.call(words, inner) {
 		return
 	}
 	f.step(words, inner)
@@ -681,6 +688,30 @@ func moving(wrapper string) []string {
 	}[wrapper]
 }
 
+// pastOptions takes off the options and assignments a wrapper is given.
+func pastOptions(wrapper string, words, assigns []string) (rest, vars []string, hidden string) {
+	for len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
+		option, _, _ := strings.Cut(words[0], "=")
+		if slices.Contains(moving(wrapper), option) {
+			return nil, assigns, wrapper + " is given " + option + ", which gragas does not follow"
+		}
+		switch {
+		case slices.Contains(valued(wrapper), words[0]) && len(words) > 1:
+			words = words[1:]
+		case !strings.HasPrefix(words[0], "-"):
+			assigns = append(assigns, words[0])
+		}
+		words = words[1:]
+	}
+	return words, assigns, ""
+}
+
+// systems says a word is the plain name of a program, or names it straight in
+// the system's own folders.
+func systems(word string) bool {
+	return !strings.Contains(word, "/") || path.Dir(word) == "/bin" || path.Dir(word) == "/usr/bin"
+}
+
 // unwrapped takes off the programs that run the words after them. hidden is why
 // what runs is not known.
 func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
@@ -689,22 +720,18 @@ func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
 		if !slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
 			break
 		}
+		if !systems(words[0]) {
+			// a path from the root is followed nowhere, and one of the project is
+			if strings.HasPrefix(words[0], "/") {
+				return nil, assigns, words[0] + " is not the system's " + name + ", so it is not followed"
+			}
+			break
+		}
 		if name == "command" && strings.HasPrefix(words[1], "-") {
 			break
 		}
-		words = words[1:]
-		for len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
-			option, _, _ := strings.Cut(words[0], "=")
-			if slices.Contains(moving(name), option) {
-				return nil, assigns, name + " is given " + option + ", which gragas does not follow"
-			}
-			switch {
-			case slices.Contains(valued(name), words[0]) && len(words) > 1:
-				words = words[1:]
-			case !strings.HasPrefix(words[0], "-"):
-				assigns = append(assigns, words[0])
-			}
-			words = words[1:]
+		if words, assigns, hidden = pastOptions(name, words[1:], assigns); hidden != "" {
+			return nil, assigns, hidden
 		}
 		if name == "timeout" && len(words) > 0 {
 			words = words[1:]

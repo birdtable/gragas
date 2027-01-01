@@ -2,6 +2,7 @@ package audit
 
 import (
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -42,13 +43,51 @@ func (f *follower) installed(word string, s shellState) (name string, script boo
 		}
 	}
 	name = path.Base(p)
-	if t, ok := f.programs[strings.ToLower(name)]; ok {
-		return "", false, p + " may be " + t + ", which the project tracks, so it is not followed"
-	}
-	if f.link != "" {
-		return "", false, p + " may go through " + f.link + ", which the project tracks, so it is not followed"
+	if why := f.mayBeTracked(p, name); why != "" {
+		return "", false, why
 	}
 	return name, false, ""
+}
+
+// mayBeTracked says why the installed program name, asked for as asked, may be a
+// file the project tracks.
+func (f *follower) mayBeTracked(asked, name string) string {
+	f.trackedAs("")
+	if t, ok := f.programs[programName(name)]; ok {
+		return asked + " may be " + t + ", which the project tracks, so it is not followed"
+	}
+	if f.link != "" {
+		return asked + " may go through " + f.link + ", which the project tracks, so it is not followed"
+	}
+	return ""
+}
+
+// programName is a program's file by its lower case, without the ending Windows
+// asks for.
+func programName(name string) string { return strings.TrimSuffix(strings.ToLower(name), ".exe") }
+
+// plainProgram is a program's name or a package with a scope, with or without a
+// version.
+var plainProgram = regexp.MustCompile(`^(?:@[\w.-]+/)?(\w[\w.-]*)(?:@[\w.^~<>=-]+)?$`)
+
+// behindRunner says why the program npx and the like are asked for is not read:
+// what a runner does with a path is not shown, and a name may be a program the
+// project tracks.
+func (f *follower) behindRunner(words []string) string {
+	run := unwrappedRunner(words)
+	if len(run) == 0 || len(run) == len(words) {
+		return ""
+	}
+	runner := path.Base(words[0])
+	taken := words[:len(words)-len(run)]
+	if slices.Contains(taken, "-p") || slices.Contains(taken, "--package") {
+		return runner + " is told its package apart from its program, so it is not followed"
+	}
+	m := plainProgram.FindStringSubmatch(run[0])
+	if m == nil {
+		return runner + " runs " + run[0] + ", which is no plain name of a program, so it is not followed"
+	}
+	return f.mayBeTracked(m[1], m[1])
 }
 
 // trackedAs is the tracked path that is p, whatever the case of its letters.
@@ -59,7 +98,7 @@ func (f *follower) trackedAs(p string) (string, bool) {
 			low := strings.ToLower(t)
 			f.folded[low] = t
 			if strings.HasSuffix(path.Dir("/"+low), "/"+installedBin) {
-				f.programs[path.Base(low)] = t
+				f.programs[programName(path.Base(low))] = t
 			}
 			if base := path.Base(low); f.link == "" && (base == "node_modules" || base == ".bin") {
 				f.link = t

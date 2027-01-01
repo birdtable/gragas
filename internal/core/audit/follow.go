@@ -226,6 +226,10 @@ func (f *follower) call(words []string, s shellState) bool {
 	switch {
 	case strings.Contains(words[0], unknownWord):
 		f.lose("the program's name holds a variable")
+	// a file of the project is what runs, whatever program its name is; xargs
+	// only ever ends what is followed
+	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/") && name != "xargs":
+		f.script(words[0], true, s)
 	case name == "task" || name == "make":
 		f.targets(name, words[1:], s)
 	case name == "npm" || name == "pnpm" || name == "yarn":
@@ -234,8 +238,6 @@ func (f *follower) call(words []string, s shellState) bool {
 		return f.handed(words[1:], s)
 	case name == "xargs":
 		f.lose("xargs runs what it is given, which is not followed")
-	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/"):
-		f.script(words[0], true, s)
 	default:
 		return false
 	}

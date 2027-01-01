@@ -165,7 +165,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 // OfNoTool is ask with no tool to print a line of, neither one of a rule in
 // force nor one on trial: what init asks with over a release it refuses.
 func (ask ProjectWiringAsk) OfNoTool() ProjectWiringAsk {
-	ask.Tools, ask.FromRules, ask.OnTrial, ask.Unread, ask.From = nil, nil, nil, nil, ""
+	ask.Tools, ask.FromRules, ask.OnTrial, ask.Unread, ask.From, ask.bound = nil, nil, nil, nil, "", nil
 	return ask
 }
 
