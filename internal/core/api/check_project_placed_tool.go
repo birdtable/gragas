@@ -78,6 +78,13 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
 	configs, all := c.linterConfigs(tool, placed)
+	if !all {
+		// answersOf counts this only for a tool that is handed what it prints
+		if c.uncompared == nil {
+			c.uncompared = map[string]bool{}
+		}
+		c.uncompared[tool] = true
+	}
 	keeps := len(filesOf(configs)) > 0
 	for _, f := range placed {
 		c.bytes(f)

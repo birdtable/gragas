@@ -33,12 +33,16 @@ type weakerFound struct {
 	asBefore bool
 	// folders are those the line holds in, none for all of its comparison
 	folders []string
+	// file is the file the line is in, and handed whether compare was given it
+	file   string
+	handed bool
 }
 
 // noteWeaker keeps the weaker line of tool, whose finding was added last, for
 // the record to be held against. files are the own files compared.
 func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.CompareLine) {
-	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil, folders: line.Folders}
+	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil, folders: line.Folders, file: line.File,
+		handed: slices.ContainsFunc(files, func(f plugin.File) bool { return f.Path == line.File })}
 	if !found.asBefore {
 		found.lines = weakerOf(tool, line, files, string(c.l.Root))
 	}
@@ -106,14 +110,21 @@ func namesPlace(v canon.Value, root string) bool {
 	return false
 }
 
-// noteGaps keeps a file of tool that got did not read or not see whole.
+// noteGaps keeps a file of tool that got did not read, and apart from it one
+// that was read and not seen whole.
 func (c *placedCheck) noteGaps(tool string, got plugin.CompareResponse) {
-	if len(got.Unread) > 0 || len(got.Unseen) > 0 {
+	if len(got.Unread) > 0 {
 		c.gap(tool)
+	}
+	if len(got.Unseen) > 0 {
+		if c.unseen == nil {
+			c.unseen = map[string]bool{}
+		}
+		c.unseen[tool] = true
 	}
 }
 
-// gap keeps that a file of tool may hold a line nobody saw.
+// gap keeps that a file of tool, or a folder of its, was not compared.
 func (c *placedCheck) gap(tool string) {
 	if c.gaps == nil {
 		c.gaps = map[builtEntry]bool{}
@@ -191,23 +202,37 @@ func recordedAmong(record []project.WeakerLine, found []weakerFound) []bool {
 	return out
 }
 
-// takeRecorded puts into c.recorded each entry of a built file whose every
-// weaker line is recorded, as kept says of c.weak, where the comparison of its
-// tool left no file unread and no such rule missing that they don't explain.
+// takeRecorded puts into c.recorded each entry of a file whose every weaker
+// line is recorded, as kept says of c.weak, where the comparison of its tool
+// left no file unread and no such rule missing that they don't explain. The
+// file is a placed one as built, or one of the project's own that compare was
+// handed. Of the latter, and of a placed one beside a part nobody saw, only a
+// rule that is recorded as off and found off is taken (offAsRecorded).
 func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	all := map[builtEntry]bool{}
+	take := func(e builtEntry, ok bool) {
+		before, seen := all[e]
+		all[e] = ok && (before || !seen)
+	}
 	for i, w := range c.weak {
-		// a line of no rule excuses itself and no entry of a built file
+		// a line of no rule excuses itself and no entry of a file
 		if w.rule == "" {
 			continue
 		}
-		ok, missing := explained[builtEntry{tool: w.tool, rule: w.rule}]
+		rule := builtEntry{tool: w.tool, rule: w.rule}
+		ok, missing := explained[rule]
 		whole := kept[i] && !c.gaps[builtEntry{tool: w.tool}] && (ok || !missing)
+		off := whole && !c.uncompared[w.tool] && c.offAsRecorded(rule, w.lines)
+		own := w.handed
 		for _, b := range c.built[w.tool] {
 			e := builtEntry{w.tool, w.rule, path.Join(c.l.Folder, b.Path())}
-			if before, seen := all[e]; c.asBuilt[e.file] {
-				all[e] = whole && (before || !seen)
+			own = own && e.file != w.file
+			if c.asBuilt[e.file] {
+				take(e, whole && (!c.unseen[w.tool] || off))
 			}
+		}
+		if own {
+			take(builtEntry{w.tool, w.rule, w.file}, off)
 		}
 	}
 	for e, ok := range all {
@@ -215,6 +240,50 @@ func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 			c.recorded[e] = true
 		}
 	}
+}
+
+// offAsRecorded says whether the entry of rule is off, and off is what lines
+// record of it. A finding carries no value, so this holds only of a rule bound
+// to one key, which a weaker line need not name, with every placed file of the
+// tool as built.
+func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine) bool {
+	keys := slices.Compact(slices.Sorted(slices.Values(c.boundKeys[rule])))
+	placed := c.built[rule.tool]
+	if len(keys) != 1 || len(lines) == 0 || len(placed) == 0 {
+		return false
+	}
+	for _, b := range placed {
+		if !c.asBuilt[path.Join(c.l.Folder, b.Path())] {
+			return false
+		}
+	}
+	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return !saysOff(l.Theirs) }) {
+		return false
+	}
+	found := false
+	for _, j := range c.judgedEntries {
+		if j.Tool != rule.tool || j.Rule != rule.rule || j.Key != keys[0] || j.Why == "" {
+			continue
+		}
+		if j.Why != whyOff {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+// saysOff says whether text, the canonical form of a value, turns a rule off:
+// the word itself, or a setting whose severity it is.
+func saysOff(text string) bool {
+	v, err := canon.Decode([]byte(text))
+	if err != nil {
+		return false
+	}
+	if o, ok := v.(canon.Object); ok {
+		v = o["severity"]
+	}
+	return v == canon.String("off")
 }
 
 // weakerRecord is the record at file, whether there is one, and whether it was

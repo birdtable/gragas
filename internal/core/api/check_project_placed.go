@@ -80,6 +80,10 @@ type placedCheck struct {
 	// gaps are the rules of a tool a comparison found missing, and with no
 	// rule the tools it left a file of unread or unseen.
 	gaps map[builtEntry]bool
+	// unseen are the tools with a file that was not seen whole
+	unseen map[string]bool
+	// uncompared are the tools with a config of the project's that was not read
+	uncompared map[string]bool
 	// missed are the rules the comparisons found missing.
 	missed []missedRule
 	// boundKeys are, by tool and rule, the entries the rulebook binds, and
