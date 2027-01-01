@@ -57,8 +57,15 @@ func TestAPluginToldOfACheckerKeepsItsNamesHidden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	said := maskedFrom(toldChecker{Plugin: maskedPlugin{needing{}, list}}, &plugin.AnswerError{Why: "holds zorbquux"})
-	if answer, ok := errors.AsType[*plugin.AnswerError](said); !ok || strings.Contains(answer.Why, "zorbquux") {
-		t.Errorf("said %q, want the name hidden", said)
+	masked := maskedPlugin{needing{}, list}
+	for name, p := range map[string]port.Plugin{
+		// as a check holds it: wrapped as it is opened, then told
+		"a run's nesting": toldChecker{Plugin: firstCall{Plugin: masked}},
+		"the other one":   firstCall{Plugin: toldChecker{Plugin: masked}},
+	} {
+		said := maskedFrom(p, &plugin.AnswerError{Why: "holds zorbquux"})
+		if answer, ok := errors.AsType[*plugin.AnswerError](said); !ok || strings.Contains(answer.Why, "zorbquux") {
+			t.Errorf("%s: said %q, want the name hidden", name, said)
+		}
 	}
 }

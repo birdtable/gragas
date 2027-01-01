@@ -50,16 +50,18 @@ func (m maskedPlugins) OpenFrom(ctx context.Context, from port.Bundles, root str
 // error is left as it is. check, and explain and tools in a project, open
 // theirs through it; every other command does not, and that is meant.
 func maskedFrom(p port.Plugin, err error) error {
-	if f, ok := p.(firstCall); ok {
-		p = f.Plugin
+	for {
+		switch w := p.(type) {
+		case firstCall:
+			p = w.Plugin
+		case toldChecker:
+			p = w.Plugin
+		case maskedPlugin:
+			return maskCall(w.names, err)
+		default:
+			return err
+		}
 	}
-	if t, ok := p.(toldChecker); ok {
-		p = t.Plugin
-	}
-	if m, ok := p.(maskedPlugin); ok {
-		return maskCall(m.names, err)
-	}
-	return err
 }
 
 type maskedPlugin struct {
