@@ -98,12 +98,17 @@ func targetsOf(served map[string]port.Plugin) func(tool string) ([]model.TargetT
 		if !ok {
 			return nil, false
 		}
-		var ts []model.TargetType
-		for _, t := range pl.Manifest().Targets {
-			ts = append(ts, model.TargetType(t))
-		}
-		return ts, true
+		return targetTypes(pl.Manifest()), true
 	}
+}
+
+// targetTypes are the targets m names, as a book's bindings name them.
+func targetTypes(m plugin.Tool) []model.TargetType {
+	var ts []model.TargetType
+	for _, t := range m.Targets {
+		ts = append(ts, model.TargetType(t))
+	}
+	return ts
 }
 
 // shippableBy is link.Shippable over the book and its chain for the tools of

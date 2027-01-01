@@ -12,7 +12,7 @@ set -eu
 
 # The lists, cut so that each job's run takes about the same time: 1 half the folder scenes, 2 a TypeScript project's
 # build, 3 a Go project's own settings and the pnpm workspace, 4 the TypeScript project at
-# report beside the short cases and the tsc base, 5 the other folder scenes, 6 the Go project at report, old findings,
+# report beside the short cases, the tsc base and the depguard journey, 5 the other folder scenes, 6 the Go project at report, old findings,
 # the ESLint times, a Go rule switched off in the project's own file and an ast-grep rule off on the CI line, 7 the
 # TypeScript project's own ESLint file, 8 its own tsc setting. The projects that left gragas: TypeScript keeping its
 # settings on 1, TypeScript building as before on 2, both Go ones on 3.
@@ -25,7 +25,8 @@ list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorksp
 list4='TestRealPluginsATypeScriptProjectAtReportRunsAsBefore TestRealPluginsInAFolderBookReleases
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
   TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile
-  TestRealPluginsTscReadsABaseInAPackageBeside'
+  TestRealPluginsTscReadsABaseInAPackageBeside
+  TestRealPluginsDepguardLetsTheExcludedFolderGoAndNoOther'
 list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint'
 list6='TestRealPluginsAGoProjectAtReportBuildsAsBefore TestRealPluginsGolangciLintOldFindingsAreRecorded
   TestRealPluginsEslintTimesANewProject TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile
