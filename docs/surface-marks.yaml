@@ -1374,3 +1374,5 @@ changes:
     reason: "gragas switch pairs an old rule with a new one: model.SwitchRulebook gains Same, the pairs of --same, and model.Book gains Replaced, the rules a project's own rules replace. Internal."
   - step: "a9603fe19e94058287088b455988bd455e159fd59665b1e096cae3659775a8e8"
     reason: "A lock of several rulebooks holds the source of each, from which one taken out of the pin is read: model.LockRulebook gains Source. Internal."
+  - step: "3c32d020b8b2de0a4b2f50b3cd9194337134a2df07e3a94af25cb5ebcf753dc6"
+    reason: "model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental."
