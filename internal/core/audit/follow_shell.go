@@ -156,7 +156,7 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	inner := *s
 	inner.counts = counts
 	inner.vars = slices.Concat(s.vars, assigns)
-	if f.call(words, inner) {
+	if f.unread(words) || f.call(words, inner) {
 		return
 	}
 	step := f.at

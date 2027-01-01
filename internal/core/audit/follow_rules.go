@@ -18,7 +18,11 @@ type testRun struct {
 // testRunOf reads a step as a test run, through the programs that start one of
 // a package.
 func testRunOf(s GateStep) (testRun, bool) {
-	words := s.Words
+	return runnerOf(s, unwrappedRunner(s.Words))
+}
+
+// unwrappedRunner takes off npx and the like.
+func unwrappedRunner(words []string) []string {
 	for len(words) > 1 {
 		head := path.Base(words[0])
 		switch {
@@ -27,13 +31,13 @@ func testRunOf(s GateStep) (testRun, bool) {
 		case (head == "npm" || head == "pnpm" || head == "yarn") && (words[1] == "exec" || words[1] == "dlx"):
 			words = words[2:]
 		default:
-			return runnerOf(s, words)
+			return words
 		}
 		for len(words) > 0 && strings.HasPrefix(words[0], "-") {
 			words = words[1:]
 		}
 	}
-	return runnerOf(s, words)
+	return words
 }
 
 func runnerOf(s GateStep, words []string) (testRun, bool) {

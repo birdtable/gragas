@@ -73,12 +73,17 @@ type GateLost struct {
 	Line  int
 	Chain []string
 	Why   string
+	// Foreign says the step is a script in a language gragas does not read.
+	Foreign bool
 }
 
 // Followed is what the gates reach.
 type Followed struct {
-	Steps []GateStep
-	Lost  []GateLost
+	// Scripts are the shell scripts that were followed, each with its path as
+	// its one word.
+	Scripts []GateStep
+	Steps   []GateStep
+	Lost    []GateLost
 }
 
 // followDepth ends a chain of calls that never repeats a name.
@@ -251,6 +256,9 @@ func (f *follower) script(file string, itself bool, s shellState) {
 	if fields := strings.Fields(line); itself && len(fields) > 1 {
 		errexit = slices.ContainsFunc(fields[1:], func(w string) bool { return strings.HasPrefix(w, "-") && strings.Contains(w, "e") })
 	}
+	called := f.at
+	called.Words, called.Counts = []string{p}, s.counts
+	f.out.Scripts = append(f.out.Scripts, called)
 	f.into(p, func() {
 		f.shell(p, text, shellState{errexit: errexit, counts: s.counts, last: true, vars: s.vars})
 	})
