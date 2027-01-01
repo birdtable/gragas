@@ -200,22 +200,34 @@ func hostileQueryPart(t *testing.T, part int) {
 	if part == 0 {
 		const files = askedFiles
 		names := []string{"-w", "--output=made", "--stdin", ":(top)a/main.go", ":!a", "a/*", `"a/main.go"`, `a/"x".go`, "' OR '1'='1"}
-		for _, name := range names[:2] { // the shape of a git option, as an argument of its own
-			answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
-		}
+		// each question only reads, so they are asked at the same time
 		// A colon or a backslash in a name with no file yet: where the system takes
 		// it for part of a local name, it is answered by its path alone and named,
 		// in every form, as any other such name is.
 		namedAsNotThereYet(t, dir, env, files)
 		all := append(slices.Clone(names), "a/"+sqlName)
 		asked := answerable(t, all, "-w", "--output=made", "--stdin", "' OR '1'='1", "a/"+sqlName)
-		answersTheNames(t, namesAsked{
-			dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
-			args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
+		t.Run("named", func(t *testing.T) {
+			for _, name := range names[:2] { // the shape of a git option, as an argument of its own
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
+				})
+			}
+			t.Run("all on standard input", func(t *testing.T) {
+				t.Parallel()
+				answersTheNames(t, namesAsked{
+					dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
+					args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
+				})
+			})
+			t.Run("the rules for a file named in SQL", func(t *testing.T) {
+				t.Parallel()
+				if r := queryRun(t, dir, env, "", "--file", "a/"+sqlName); r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") || !strings.Contains(r.stdout, "go.errors.2") {
+					t.Errorf("the rules for the file named in SQL: exit %d, want 0 and both rules\n%s%s", r.code, r.stdout, r.stderr)
+				}
+			})
 		})
-		if r := queryRun(t, dir, env, "", "--file", "a/"+sqlName); r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") || !strings.Contains(r.stdout, "go.errors.2") {
-			t.Errorf("the rules for the file named in SQL: exit %d, want 0 and both rules\n%s%s", r.code, r.stdout, r.stderr)
-		}
 	}
 
 	if n := hits.Load(); n != 0 {
@@ -263,25 +275,31 @@ func answerable(t *testing.T, names []string, everywhere ...string) []string {
 // by each way of giving a path and in each form, and wants each one named.
 func namedAsNotThereYet(t *testing.T, dir string, env map[string]string, files string) {
 	t.Helper()
-	for _, name := range answerable(t, []string{":(top)a/main.go", ":!a", "a" + `\` + "new.go"}) {
-		event := `{"tool_input":{"file_path":` + strconv.Quote(name) + `}}`
-		for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
-			for _, from := range []struct {
-				stdin string
-				args  []string
-			}{
-				{args: []string{"--file=" + name}},
-				{stdin: name + "\n", args: []string{"--files-from", "-"}},
-				{stdin: event, args: []string{"--file-at", "tool_input.file_path"}},
-			} {
-				args := slices.Concat([]string{files}, from.args, more)
-				r := queryRun(t, dir, env, from.stdin, args...)
-				if r.code != 0 || !strings.Contains(r.stdout, "not there yet, answered by the path alone") {
-					t.Errorf("%q: exit %d, want 0 and the note\n%s%s", args, r.code, r.stdout, r.stderr)
+	// it returns when every question has been answered
+	t.Run("not there yet", func(t *testing.T) {
+		for _, name := range answerable(t, []string{":(top)a/main.go", ":!a", "a" + `\` + "new.go"}) {
+			event := `{"tool_input":{"file_path":` + strconv.Quote(name) + `}}`
+			for _, more := range [][]string{{"--json"}, nil, {"--hook"}} {
+				for _, from := range []struct {
+					stdin string
+					args  []string
+				}{
+					{args: []string{"--file=" + name}},
+					{stdin: name + "\n", args: []string{"--files-from", "-"}},
+					{stdin: event, args: []string{"--file-at", "tool_input.file_path"}},
+				} {
+					args := slices.Concat([]string{files}, from.args, more)
+					t.Run(strings.Join(args[1:], " "), func(t *testing.T) {
+						t.Parallel()
+						r := queryRun(t, dir, env, from.stdin, args...)
+						if r.code != 0 || !strings.Contains(r.stdout, "not there yet, answered by the path alone") {
+							t.Errorf("%q: exit %d, want 0 and the note\n%s%s", args, r.code, r.stdout, r.stderr)
+						}
+					})
 				}
 			}
 		}
-	}
+	})
 }
 
 // TestAQueryOfAProjectBelowItsRepositorysRootNamesWhatIsNotThereYet: a project
