@@ -17,13 +17,15 @@ type noting struct {
 	seen *runsSeen
 }
 
-// runsSeen is whether a runner ran a program, and whether it refused one or was
-// not ready for it, which it then says with its own way out.
-type runsSeen struct{ ran, refused bool }
+// runsSeen is whether a runner ran a program, and whether its failure says what
+// to do already: it refused the program or was not ready for it, or it named
+// the block itself.
+type runsSeen struct{ ran, answered bool }
 
 func (s *runsSeen) note(err error, steps ...plugin.Step) {
 	s.ran = s.ran || slices.ContainsFunc(steps, func(p plugin.Step) bool { return p.Run != nil })
-	s.refused = s.refused || errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrStepNotReady)
+	s.answered = s.answered || errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrStepNotReady) ||
+		errors.Is(err, port.ErrMayBeTheBlock)
 }
 
 func (n noting) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
@@ -45,10 +47,10 @@ func (n noting) Together(ctx context.Context, round int, steps []plugin.Step) ([
 }
 
 // blockMayBe is err of a read, and where the settings hold every program and
-// the read ran one, with the block named as what may be why, unless the runner
-// refused it or the read was cancelled.
+// the read ran one, with the block named as what may be why, unless the
+// runner's own failure says what to do or the read was cancelled.
 func (r pluginRead) blockMayBe(ctx context.Context, err error, seen runsSeen) error {
-	if !seen.ran || seen.refused || ctx.Err() != nil || r.sandbox.Floor() != model.Sandboxed {
+	if !seen.ran || seen.answered || ctx.Err() != nil || r.sandbox.Floor() != model.Sandboxed {
 		return err
 	}
 	return fmt.Errorf("%w; %s", err, model.MayBeTheBlock)

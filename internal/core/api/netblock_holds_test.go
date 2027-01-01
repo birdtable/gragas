@@ -187,6 +187,7 @@ func TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks(t *testing.T) {
 		"held, the run was ended":          {held: true, runner: errors.New(own), want: 1},
 		"held, the runner refused":         {held: true, runner: fmt.Errorf("%s: %w", own, port.ErrRefused)},
 		"held, the runner was not ready":   {held: true, runner: fmt.Errorf("%s: %w", own, port.ErrStepNotReady)},
+		"held, the runner named the block": {held: true, runner: fmt.Errorf("%s: %w", own, port.ErrMayBeTheBlock), want: 1},
 		"not held":                         {exit: 2},
 	} {
 		oneStep := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {

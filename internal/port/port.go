@@ -144,6 +144,10 @@ var ErrRefused = errors.New("it is refused")
 // started, and no setting of the tool's fixes it: the host's does.
 var ErrNotHeld = errors.New("this system can neither hold nor read the run's memory")
 
+// ErrMayBeTheBlock is matched by a failure that says model.MayBeTheBlock
+// already, so that nothing above says it a second time.
+var ErrMayBeTheBlock = errors.New(model.MayBeTheBlock)
+
 // ErrNotOwned is a file outside the roots that the owned read refuses:
 // another account owns it or can write it, or it is not a regular file this
 // account may read whole.

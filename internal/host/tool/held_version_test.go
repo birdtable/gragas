@@ -155,7 +155,7 @@ func TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock(t *testing.T) {
 			tl.Bound(versionWait, row.most)
 			_, err := tl.Bind(t.Context(), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
 			e, ok := errors.AsType[*tool.Ended](err)
-			if !ok || e.Why != why || strings.Contains(err.Error(), askedBehind) != block || strings.Contains(err.Error(), model.MayBeTheBlock) != block {
+			if !ok || e.Why != why || strings.Contains(err.Error(), askedBehind) != block || strings.Contains(err.Error(), model.MayBeTheBlock) != block || errors.Is(err, port.ErrMayBeTheBlock) != block {
 				t.Errorf("%s, block %v: %v; want it ended so, saying %q and that the block may be the cause only behind it", why, block, err, askedBehind)
 			}
 		}

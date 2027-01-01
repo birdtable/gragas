@@ -19,6 +19,7 @@ import (
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Step names where a tool was looked for, in the order they are tried.
@@ -329,7 +330,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 func (t *Tool) asked(ctx context.Context, l launch) (model.Output, error) {
 	out, err := t.start(ctx, l)
 	if _, ended := errors.AsType[*Ended](err); ended && t.cfg.Block {
-		return out, fmt.Errorf("%w; %s", err, model.MayBeTheBlock)
+		return out, fmt.Errorf("%w; %w", err, port.ErrMayBeTheBlock)
 	}
 	return out, err
 }
