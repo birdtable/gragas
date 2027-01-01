@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -153,17 +152,8 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 // follows has it, and each value the pin gives. preset has been asked.
 func (r *projectRead) sidedWant(ctx context.Context, t toolReader, side explainSide, book model.Book, at configAt, want toolConfig) (toolConfig, error) {
 	if side.apart != nil {
-		var bs []audit.Binding
-		for _, rule := range book.Rules {
-			if !slices.ContainsFunc(r.taken, func(u unit) bool {
-				return within(u.dir, at.folder) && u.scope.Applies(rule).Verdict == project.InScope
-			}) {
-				continue
-			}
-			for _, bd := range rule.Bindings {
-				bs = append(bs, audit.Binding{Rule: string(rule.ID), Tool: bd.Tool, Key: bd.Key})
-			}
-		}
+		dir, bs := r.governedBy(book, t.manifest, at.folder)
+		at.folder = folderOr(dir, r.l.Folder)
 		at.followed = side.apart.followed(book, t.manifest.Tool, model.TargetType(at.target), bs)
 		var err error
 		if want, err = side.apart.asFollowed(ctx, t, at.target, at.followed, want); err != nil {
@@ -171,6 +161,37 @@ func (r *projectRead) sidedWant(ctx context.Context, t toolReader, side explainS
 		}
 	}
 	return side.changed.asGiven(ctx, t, at, want)
+}
+
+// governedBy is the folder of the config of m's tool that governs the package
+// at folder, "" for the root's, and the bindings that config is held to, as
+// check groups them (configGroups): the first package is the root's.
+func (r *projectRead) governedBy(book model.Book, m plugin.Tool, folder string) (string, []audit.Binding) {
+	src := audit.Source{Tool: m.Tool, Kind: audit.KindEntries}
+	if m.Config != nil {
+		src.Files = m.Config.Files
+	}
+	of := func(dir string) string {
+		// a folder that cannot be looked in is the root's, as check has it
+		d, err := governing(r.p.Tree, r.l, src, dir)
+		if err != nil {
+			return ""
+		}
+		return d
+	}
+	at := of(folder)
+	inUnit := scopeBook(book, r.taken).inUnit
+	var bs []audit.Binding
+	for i, u := range r.taken {
+		d := ""
+		if i > 0 {
+			d = of(u.dir)
+		}
+		if d == at {
+			bs = append(bs, inUnit[i]...)
+		}
+	}
+	return at, bs
 }
 
 // dropUnjudged takes from the two sides of tool at target what check takes
@@ -212,6 +233,9 @@ func checkedWords(book model.Book, tool string, target model.TargetType, sides h
 			out[bd.Key] = checkedWord{reason: why}
 		}
 		if sides.side.onlyHeld[waitingBinding{string(rule.ID), tool, bd.Key}] {
+			unsaid[bd.Key] = why
+		}
+		if why, not := sides.want.Unbuilt[bd.Key]; not {
 			unsaid[bd.Key] = why
 		}
 		return !waits

@@ -30,8 +30,10 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		}
 		return nil, slices.Compact(unchecked), judged
 	}
+	bound, unbuilt, notBuilt := builtOf(tool, bound, want.Unbuilt)
 	wanted, runs := slices.Clone(want.Entries), slices.Clone(got.Entries)
 	entries, unchecked, judged := unwaived(tool, bound, wanted, runs, exempt)
+	unchecked, judged = append(unbuilt, unchecked...), append(notBuilt, judged...)
 	for _, h := range link.HeldAgainst(entries, wanted, runs) {
 		if len(h.Rules) == 0 {
 			continue
@@ -58,6 +60,25 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		}
 	}
 	return findings, unchecked, judged
+}
+
+// builtOf is bound without the keys of unbuilt, each of those said unchecked
+// for its rules and judged so.
+func builtOf(tool string, bound []boundEntry, unbuilt map[string]string) (built []boundEntry, unchecked []string, judged []audit.Judged) {
+	for _, b := range bound {
+		why, not := unbuilt[b.Key]
+		if !not {
+			built = append(built, b)
+			continue
+		}
+		rules := make([]string, len(b.Rules))
+		for i, r := range b.Rules {
+			rules[i] = string(r)
+		}
+		unchecked = append(unchecked, strings.Join(rules, ", ")+": "+why)
+		judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
+	}
+	return built, unchecked, judged
 }
 
 // unwaived are the entries of bound to hold the project to, with the options

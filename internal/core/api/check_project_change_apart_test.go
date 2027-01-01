@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ func TestCheckHoldsAKeyStatedApartAgainstTheValueThePinsChangeGives(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ports, root, ask := apartWorld(t, apartProject{c.parts, c.config, false, model.Active, false, false}, c.change, "")
+			ports, root, ask := apartWorld(t, apartProject{c.parts, c.config, false, model.Active, false, false, false, nil}, c.change, "")
 			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
 			if err != nil {
 				t.Fatal(err)
@@ -52,19 +53,115 @@ func TestCheckHoldsAKeyStatedApartAgainstTheValueThePinsChangeGives(t *testing.T
 	}
 }
 
-// TestCheckLeavesAConfigUncomparedWhereThePinsValueIsNotBuilt: a build that
-// doesn't give the changed key back leaves the config not compared, with why.
-// Planted failure: the key is taken out of what is wanted, and nothing is said.
-func TestCheckLeavesAConfigUncomparedWhereThePinsValueIsNotBuilt(t *testing.T) {
+// TestThePlacedFileIsHeldToTheBuildOfTheSideItsFolderFollows: with a line for
+// a folder below, the placed file is held to the build with the line as written,
+// where its own value is that of the side it follows.
+// Planted failure: a build of the other side is taken, so a right config is a
+// finding and the other side's value passes.
+func TestThePlacedFileIsHeldToTheBuildOfTheSideItsFolderFollows(t *testing.T) {
 	t.Parallel()
-	ports, root, ask := apartWorld(t, apartProject{`"part:server"`, "max 7\n", false, model.Active, false, false}, serverTo7, "7")
+	for name, c := range map[string]struct {
+		side, config string
+		findings     int
+	}{
+		"server, its value":   {"server", "max 5\n", 0},
+		"server, the other's": {"server", "max 3\n", 1},
+		"react, its value":    {"react", "max 3\n", 0},
+		"react, the other's":  {"react", "max 5\n", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			line := `{"rule":"` + c.side + `.a.1","tool":"lint-a","key":"max","value":7,"reason":"r","in":["sub"]}`
+			p := apartProject{parts: `"part:` + c.side + `"`, config: c.config, server: model.Active, placed: true}
+			ports, root, ask := apartWorld(t, p, line, "")
+			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := 0
+			for _, f := range got.Findings {
+				if strings.Contains(f.Msg, "max differs") {
+					found++
+				}
+			}
+			if found != c.findings || strings.Contains(placeRows(got), "lint-a rules were not checked") {
+				t.Errorf("%d findings about max, want %d\n%s", found, c.findings, placeRows(got))
+			}
+		})
+	}
+}
+
+// TestAKeyWhoseValueIsNotBuiltIsNotJudgedAlone: a build that doesn't give the
+// changed key back leaves that key not judged, with why, and the config's other
+// keys held. explain has no word of the key.
+// Planted failure: the whole config is left uncompared, so the weaker value of
+// the other key is no finding.
+func TestAKeyWhoseValueIsNotBuiltIsNotJudgedAlone(t *testing.T) {
+	t.Parallel()
+	p := apartProject{parts: `"part:server"`, config: "max 7\nmin 9\n", server: model.Active, second: true}
+	ports, root, ask := apartWorld(t, p, serverTo7, "7")
 	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "the pin's value for max could not be built"
-	if got.Word() == model.Done || !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, want) }) {
-		t.Errorf("the check ends %q with rows %+v, want %q", got.Word(), got.NotChecked, want)
+	const want = "server.a.1: the pin's value for max could not be built"
+	if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, want) }) {
+		t.Errorf("the rows are %+v, want %q", got.NotChecked, want)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "min") }) {
+		t.Errorf("no finding about min\n%s", placeRows(got))
+	}
+	said, err := coreapi.ExplainProject(t.Context(), ports, string(root), pinFile, []string{"server.a.1"}, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(said.Observations, func(o model.ObservedEntry) bool {
+		return o.Key == "max" && o.Word == "" && strings.Contains(o.Reason, "could not be built")
+	}) {
+		t.Errorf("explain says of max %+v, want no word and why", said.Observations)
+	}
+}
+
+// TestExplainTakesThePackagesTheConfigGoverns: a package below with a config of
+// its own follows the other side of a key, and explain says of each config's
+// entry what check says of it: the value is right.
+// Planted failure: explain counts the packages at or above the folder, not those
+// the config governs, so it holds a config to both sides or the other one.
+func TestExplainTakesThePackagesTheConfigGoverns(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		below, config, belowConfig, asked string
+		server                            model.Status
+	}{
+		"a package of one side":       {"react", "max 3\n", "max 3\n", "packages/a", model.Active},
+		"a package of the trial's":    {"server", "max 3\n", "max 5\n", "packages/a", model.Trial},
+		"the root, beside such a one": {"server", "max 3\n", "max 5\n", "", model.Trial},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := apartProject{parts: `"part:react","part:server"`, config: c.config, server: c.server, more: map[string]string{
+				"packages/a/.gragas/manifest.json": jsonLine("format: 1\nparts: [" + c.below + "]\n"),
+				"packages/a/a.json":                c.belowConfig,
+			}}
+			ports, root, ask := apartWorld(t, p, "", "")
+			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "max") }) {
+				t.Errorf("check has a finding about max\n%s", placeRows(got))
+			}
+			said, err := coreapi.ExplainProject(t.Context(), ports, path.Join(string(root), c.asked), pinFile, []string{"lint-a", "max"}, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.asked != "" && said.Unit != c.asked {
+				t.Fatalf("explain answers for %q, want %q", said.Unit, c.asked)
+			}
+			if !slices.ContainsFunc(said.Observations, func(o model.ObservedEntry) bool { return o.Key == "max" && o.Word == model.ObservedAsSet }) {
+				t.Errorf("explain of %q says of max %+v, want it as set", said.Unit, said.Observations)
+			}
+		})
 	}
 }
 
@@ -75,7 +172,7 @@ func TestCheckLeavesAConfigUncomparedWhereThePinsValueIsNotBuilt(t *testing.T) {
 // it has no such word of the entry.
 func TestExplainNamesTheValueOfALineOnAKeyStatedApart(t *testing.T) {
 	t.Parallel()
-	ports, root, ask := apartWorld(t, apartProject{`"part:server"`, "max 7\n", false, model.Active, false, false}, serverTo7, "")
+	ports, root, ask := apartWorld(t, apartProject{`"part:server"`, "max 7\n", false, model.Active, false, false, false, nil}, serverTo7, "")
 	got, err := coreapi.ExplainProject(t.Context(), ports, string(root), pinFile, []string{"server.a.1"}, ask)
 	if err != nil {
 		t.Fatal(err)

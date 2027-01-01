@@ -132,8 +132,8 @@ type configAt struct {
 
 // asGiven is want, the release's preset of a tool as read, with each setting
 // the pin gives a value as the preset built with it reads back: for a config of
-// folder that the line covers, and for the placed file. Where a build doesn't
-// read its key back, the config is not compared: no wanted entry is left out.
+// folder that the line covers, and for the placed file. A key that its build doesn't read
+// back is not judged (Unbuilt), and the others are held as without the line.
 func (c *changedSides) asGiven(ctx context.Context, r toolReader, at configAt, want toolConfig) (toolConfig, error) {
 	if c == nil {
 		return want, nil
@@ -158,7 +158,11 @@ func (c *changedSides) asGiven(ctx context.Context, r toolReader, at configAt, w
 		}
 		read := slices.DeleteFunc(got.Entries, func(e plugin.Entry) bool { return !of(e) })
 		if len(read) == 0 {
-			return toolConfig{Uncompared: fmt.Sprintf("the pin's value for %s could not be built", v.key)}, nil
+			if want.Unbuilt == nil {
+				want.Unbuilt = map[string]string{}
+			}
+			want.Unbuilt[v.key] = fmt.Sprintf("the pin's value for %s could not be built", v.key)
+			continue
 		}
 		want.Entries = append(slices.DeleteFunc(slices.Clone(want.Entries), of), read...)
 	}

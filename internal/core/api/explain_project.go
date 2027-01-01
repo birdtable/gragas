@@ -64,7 +64,7 @@ type projectRead struct {
 	joined []model.PresetEntry
 	// judged says which rules are judged in some package, set with joined.
 	judged func(model.RuleID) bool
-	// units are the project's packages, set with judged.
+	// taken are the project's packages, set with judged.
 	taken []unit
 }
 
