@@ -434,6 +434,19 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 	}
 }
 
+// goProject is a Go program with a golangci-lint file of its own.
+func goProject(t *testing.T, plugins, own, program string) *adopter {
+	t.Helper()
+	a := newAdopter(t, plugins, "go", map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": program, ".golangci.yml": own})
+	// golangci-lint ends a run while another holds the lock in its temporary folder
+	temp, err := proc.TempEnv(testenv.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.host = append(a.host, temp...)
+	return a
+}
+
 // typeScriptProject is a TypeScript project with a long ESLint file of its own, its packages installed.
 func typeScriptProject(t *testing.T, plugins string) *adopter {
 	t.Helper()
@@ -546,13 +559,7 @@ func TestRealPluginsAGoProjectKeepsItsOwnSettings(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a := newAdopter(t, plugins, "go", map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": c.program, ".golangci.yml": c.own})
-			// golangci-lint ends a run while another holds the lock in its temporary folder
-			temp, err := proc.TempEnv(testenv.TempDir(t))
-			if err != nil {
-				t.Fatal(err)
-			}
-			a.host = append(a.host, temp...)
+			a := goProject(t, plugins, c.own, c.program)
 			before := a.passes(t, []string{"golangci-lint run"})
 
 			said := a.adopt(t, "go")

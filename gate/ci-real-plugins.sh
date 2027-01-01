@@ -14,10 +14,14 @@ set -eu
 # build, 3 a Go project's own settings and the pnpm workspace, 4 the TypeScript project at
 # report beside the short cases and the tsc base, 5 the other folder scenes, 6 the Go project at report, old findings,
 # the ESLint times, a Go rule switched off in the project's own file and an ast-grep rule off on the CI line, 7 the
-# TypeScript project's own ESLint file, 8 its own tsc setting.
-list1='TestRealPluginsInAFolderSayWhatTheyPrint'
-list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings'
-list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead'
+# TypeScript project's own ESLint file, 8 its own tsc setting. The projects that left gragas: TypeScript keeping its
+# settings on 1, TypeScript building as before on 2, both Go ones on 3.
+list1='TestRealPluginsInAFolderSayWhatTheyPrint
+  TestRealPluginsATypeScriptProjectKeepingItsSettingsStillLints'
+list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings
+  TestRealPluginsATypeScriptProjectBuildsAsBeforeOnceItLeft'
+list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead
+  TestRealPluginsAGoProjectBuildsAsBeforeOnceItLeft TestRealPluginsAGoProjectKeepingItsSettingsStillLints'
 list4='TestRealPluginsATypeScriptProjectAtReportRunsAsBefore TestRealPluginsInAFolderBookReleases
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
   TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile
