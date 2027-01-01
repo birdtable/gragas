@@ -12,8 +12,8 @@ import (
 // GateTexts reads the texts the gates of the tracked files run: lefthook, the
 // hook files and the workflows with their actions. The second result names
 // what of them is not read.
-func GateTexts(tracked []string, read func(string) (string, error)) ([]GateText, []GateLost) {
-	g := &gateRead{read: read}
+func GateTexts(tracked []string, read func(string) (string, error), interpreters []string) ([]GateText, []GateLost) {
+	g := &gateRead{read: read, interpreters: interpreters}
 	for _, p := range slices.Sorted(slices.Values(tracked)) {
 		dir, name := path.Dir(p), path.Base(p)
 		switch {
@@ -31,9 +31,10 @@ func GateTexts(tracked []string, read func(string) (string, error)) ([]GateText,
 }
 
 type gateRead struct {
-	read func(string) (string, error)
-	out  []GateText
-	lost []GateLost
+	read         func(string) (string, error)
+	interpreters []string
+	out          []GateText
+	lost         []GateLost
 }
 
 // gitHook says a file of a hooks folder is one git runs.
@@ -86,7 +87,7 @@ func (g *gateRead) hookFile(p string, husky bool) {
 		return
 	}
 	line := shebang.FindString(text)
-	if line != "" && !isShell(p, text) {
+	if line != "" && !shellReads(p, text, g.interpreters) {
 		g.loseIn(path.Base(p), p, p+" is not a shell script")
 		return
 	}

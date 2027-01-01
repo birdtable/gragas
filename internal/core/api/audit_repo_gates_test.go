@@ -34,6 +34,12 @@ func gatesSaid(t *testing.T, before, files map[string]string, must bool) coreapi
 // gatesBeside is gatesSaid with files in the folder that git does not track.
 func gatesBeside(t *testing.T, before, files, untracked map[string]string, must bool) coreapi.RepoFindings {
 	t.Helper()
+	return coreapi.CheckRepo(context.Background(), gatesAsk(t, before, files, untracked, must))
+}
+
+// gatesAsk is the audit gatesBeside runs.
+func gatesAsk(t *testing.T, before, files, untracked map[string]string, must bool) coreapi.RepoAudit {
+	t.Helper()
 	repo := porttest.Repo{Index: files,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: before, Links: map[string]string{}}}}
@@ -47,22 +53,50 @@ func gatesBeside(t *testing.T, before, files, untracked map[string]string, must 
 	for p, s := range untracked {
 		work[p] = &fstest.MapFile{Data: []byte(s)}
 	}
-	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	words, err := project.ParseWords(data)
-	if err != nil {
-		t.Fatal(err)
-	}
 	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Src: work, Today: "2026-06-01",
-		ScriptInterpreters: words.ScriptInterpreters,
-		Rules:              map[string]string{audit.KeyCached: "t.cached", audit.KeySelected: "t.selected"}}
+		Words: coreapi.ShippedWords(),
+		Rules: map[string]string{audit.KeyCached: "t.cached", audit.KeySelected: "t.selected"}}
 	if must {
 		a.Must = []string{audit.KeyCached, audit.KeySelected}
 		a.MustRules = map[string][]model.RuleID{audit.KeyCached: {"t.cached"}, audit.KeySelected: {"t.selected"}}
 	}
-	return coreapi.CheckRepo(context.Background(), a)
+	return a
+}
+
+// TestWithoutTheWordsNoKeyOfTheGatesIsJudged: with no words a `node` step reads
+// as any program, and the whole test run after it would pass the keys. Risk: a
+// build that cannot read its words file says green of what it did not read.
+func TestWithoutTheWordsNoKeyOfTheGatesIsJudged(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{prePush: byScript + "go test -count=1 ./...\n", "go.mod": "module m\n"}
+	keys := []string{audit.KeyCached, audit.KeySelected, audit.KeyGolden, audit.KeyOwnScripts}
+	for name, must := range map[string]bool{"a must rule": true, "a should rule": false} {
+		a := gatesAsk(t, files, files, nil, must)
+		a.Words, a.Rules, a.MustRules = coreapi.CIWords{}, map[string]string{}, map[string][]model.RuleID{}
+		for _, key := range keys {
+			a.Rules[key] = "t." + key
+			if must {
+				a.MustRules[key] = []model.RuleID{model.RuleID("t." + key)}
+			}
+		}
+		if must {
+			a.Must = keys
+		}
+		got := coreapi.CheckRepo(context.Background(), a)
+		said := 0
+		for _, n := range got.Unjudged {
+			if strings.Contains(n.Msg, a.Words.Missing()) {
+				said++
+			}
+		}
+		want := 0
+		if must {
+			want = 4
+		}
+		if red, halting, _ := counts(got); red != 0 || said != 4 || halting != want {
+			t.Errorf("%s: red %d, rows that say why %d, halting %d: %+v", name, red, said, halting, got)
+		}
+	}
 }
 
 // counts are the findings, the rows that end the run and the rows that do not

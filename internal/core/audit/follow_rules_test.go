@@ -21,7 +21,7 @@ func judged(files map[string]string) (red, open []string) {
 	for p := range files {
 		tracked = append(tracked, p)
 	}
-	gates, lost := audit.GateTexts(tracked, read)
+	gates, lost := audit.GateTexts(tracked, read, interpreters())
 	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Interpreters: interpreters(), Target: func(tool, name string) (audit.Target, string) {
 		return audit.Target{}, "there is no " + tool + " target " + name
 	}})

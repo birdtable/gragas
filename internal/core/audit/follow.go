@@ -386,9 +386,9 @@ func (f *follower) script(file string, itself bool, s shellState) {
 	}
 	head, _, _ := strings.Cut(text, "\n")
 	line := shebang.FindString(head)
-	if itself && (line == "" || !isShell(p, head)) {
+	if itself && (line == "" || !shellReads(p, head, f.in.Interpreters)) {
 		f.lose(p + " is not a shell script")
-		f.out.Lost[len(f.out.Lost)-1].Foreign = otherLanguage(p, head)
+		f.out.Lost[len(f.out.Lost)-1].Foreign = otherLanguage(p, head, f.in.Interpreters)
 		return
 	}
 	errexit := s.errexit && !itself
@@ -403,8 +403,8 @@ func (f *follower) script(file string, itself bool, s shellState) {
 
 // otherLanguage says a file's first line or ending names a language that is not
 // a shell's.
-func otherLanguage(p, head string) bool {
-	return strings.HasPrefix(head, "#!") && !isShell(p, head) ||
+func otherLanguage(p, head string, interpreters []string) bool {
+	return strings.HasPrefix(head, "#!") && !shellReads(p, head, interpreters) ||
 		slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".pl", ".php"}, path.Ext(p))
 }
 

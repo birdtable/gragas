@@ -26,7 +26,7 @@ func ownScriptsSaid(files map[string]string) ([]audit.Finding, []audit.NotChecke
 		return "", fs.ErrNotExist
 	}
 	tracked := slices.Collect(maps.Keys(files))
-	gates, lost := audit.GateTexts(tracked, read)
+	gates, lost := audit.GateTexts(tracked, read, interpreters())
 	makes := func(name string) (string, []string, []string, string) {
 		recipe, ok := files["Makefile"]
 		if !ok || name != "check" {

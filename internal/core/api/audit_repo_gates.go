@@ -71,14 +71,14 @@ func (t trackedFS) Open(name string) (fs.File, error) {
 func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
 	// what git does not track is not there in CI, nor at the merge base
 	repo = trackedOnly(repo, tracked)
-	f := gatesReach{linters: a.ScriptLinters, tracked: tracked, read: func(file string) (string, error) { return readCapped(repo, file) }}
-	texts, lost := audit.GateTexts(tracked, f.read)
+	f := gatesReach{linters: a.Words.read.ScriptLinters, tracked: tracked, read: func(file string) (string, error) { return readCapped(repo, file) }}
+	texts, lost := audit.GateTexts(tracked, f.read, a.Words.read.ScriptInterpreters)
 	target := func(string, string) (audit.Target, string) { return audit.Target{}, "the task runner was not read" }
 	if a.targets != nil {
 		target = a.targets(repo)
 	}
 	f.texts = texts
-	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target, GoCheckers: a.GoCheckers, Interpreters: a.ScriptInterpreters, Tracked: tracked})
+	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target, GoCheckers: a.Words.read.GoCheckers, Interpreters: a.Words.read.ScriptInterpreters, Tracked: tracked})
 	f.out.Lost = append(lost, f.out.Lost...)
 	slices.SortStableFunc(f.out.Lost, func(x, y audit.GateLost) int {
 		switch {
@@ -122,9 +122,14 @@ func uncheckedKey(n audit.NotChecked) string { return strings.TrimPrefix(n.Tool,
 
 // gates asks the four keys of what the gates run. A key a must rule binds and
 // that cannot be judged ends the run, but where steps in another language alone
-// keep it: then it is counted, and red where the merge base judged it.
+// keep it: then it is counted, and red where the merge base judged it. Without
+// the words no key is judged: a step of another language would pass unnamed.
 func (r *repoRun) gates(ctx context.Context, a RepoAudit, tracked []audit.Tracked) {
 	if !slices.ContainsFunc(gateKeys(), func(k string) bool { return r.rules.Has(k) }) {
+		return
+	}
+	if why := a.Words.Missing(); why != "" {
+		r.noWords(why)
 		return
 	}
 	paths := make([]string, len(tracked))
@@ -161,6 +166,20 @@ func (r *repoRun) gates(ctx context.Context, a RepoAudit, tracked []audit.Tracke
 		}
 	}
 	r.foreignSteps(ctx, a, foreign)
+}
+
+// noWords leaves each key of the gates that a rule binds not judged, for why.
+func (r *repoRun) noWords(why string) {
+	for _, key := range gateKeys() {
+		switch {
+		case !r.rules.Has(key):
+		case slices.Contains(r.must, key):
+			r.cannot(key, model.CauseFile, why)
+		default:
+			r.leftOpen(key)
+			r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why+"; "+r.rules[key]+" is not judged")})
+		}
+	}
 }
 
 // foreignSteps counts each key that steps in another language keep from being

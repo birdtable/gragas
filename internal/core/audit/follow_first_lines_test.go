@@ -35,7 +35,7 @@ func asHook(text string) audit.Followed {
 		}
 		return "", fs.ErrNotExist
 	}
-	gates, lost := audit.GateTexts([]string{"hooks/pre-push"}, read)
+	gates, lost := audit.GateTexts([]string{"hooks/pre-push"}, read, interpreters())
 	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Interpreters: interpreters()})
 	followed.Lost = append(followed.Lost, lost...)
 	return followed
@@ -52,10 +52,13 @@ func TestTheFirstLinesThatHooksHaveAreReadForTheirShell(t *testing.T) {
 		steps []string // of the hook itself and of the script alike
 		shell bool
 	}{
-		"sh":   {[]string{"~a", "b"}, true},
-		"sh-e": {[]string{"a", "b"}, true},
-		"bash": {[]string{"~a", "b"}, true},
-		"node": {nil, false},
+		"sh":       {[]string{"~a", "b"}, true},
+		"sh-e":     {[]string{"a", "b"}, true},
+		"bash":     {[]string{"~a", "b"}, true},
+		"node":     {nil, false},
+		"fish":     {nil, false},
+		"env-fish": {nil, false},
+		"windows":  {nil, false},
 	} {
 		text := firstLine(t, name) + "\na\nb\n"
 		for way, got := range map[string]struct {

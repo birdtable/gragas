@@ -45,9 +45,18 @@ func (f *follower) unread(words []string) bool {
 }
 
 // interpreter says a program runs scripts of a language gragas does not read.
-func (f *follower) interpreter(name string) bool {
+func (f *follower) interpreter(name string) bool { return isInterpreter(name, f.in.Interpreters) }
+
+func isInterpreter(name string, interpreters []string) bool {
 	// python3.12 is python
-	return slices.Contains(f.in.Interpreters, strings.TrimRight(name, "0123456789."))
+	return slices.Contains(interpreters, strings.TrimRight(name, "0123456789."))
+}
+
+// shellReads says whether the file at p, holding text, is read as a shell reads
+// it: its first line names no interpreter, as fish, which ends as sh does.
+func shellReads(p, text string, interpreters []string) bool {
+	named := strings.Fields(strings.TrimPrefix(shebang.FindString(text), "#!"))
+	return isShell(p, text) && !slices.ContainsFunc(named, func(word string) bool { return isInterpreter(path.Base(word), interpreters) })
 }
 
 // operand is the first word that is no option, "" for none.

@@ -75,9 +75,9 @@ type RepoAudit struct {
 	// not be told.
 	TasksRead, Raced bool
 	RaceUnread       string
-	// targets runs a task or make target of a tree; ScriptLinters is Words'.
-	targets                                       func(fs.FS) func(tool, name string) (audit.Target, string)
-	ScriptLinters, GoCheckers, ScriptInterpreters []string
+	// targets runs a task or make target of a tree.
+	targets func(fs.FS) func(tool, name string) (audit.Target, string)
+	Words   CIWords
 	// CheckFolders and Uncalled are the checks file's, TaskFiles, Tiers and
 	// Hooks the tier table's names, and Today the day its rows are held to.
 	CheckFolders            []string
