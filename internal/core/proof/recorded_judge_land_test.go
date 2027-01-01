@@ -20,6 +20,8 @@ type landSide struct {
 	// began is when the run began, "b" where that is no matter.
 	began string
 	good  []string
+	// facts is what the project says of its files, where a judge holds a digest to one.
+	facts proof.RecordFacts
 }
 
 // planExample is the fixed example of docs/checks.md: its hash was worked out with shasum, not with gragas.
@@ -98,15 +100,17 @@ func landRecord(t *testing.T, s landSide) *proof.Record {
 
 func judgeLand(t *testing.T, s landSide) proof.RecordVerdict {
 	t.Helper()
-	v, ok := proof.JudgeRecorded(s.judge, landRecord(t, s), proof.RecordFacts{})
+	v, ok := proof.JudgeRecorded(s.judge, landRecord(t, s), s.facts)
 	if !ok {
 		t.Fatalf("no judge %s", s.judge)
 	}
 	return v
 }
 
-// everySide is one good side of every judge of these four groups.
-func everySide() []landSide { return slices.Concat(goodLand(), goodWork(), goodProven(), goodLanded()) }
+// everySide is one good side of every judge of these five groups.
+func everySide() []landSide {
+	return slices.Concat(goodLand(), goodWork(), goodProven(), goodLanded(), goodAgent())
+}
 
 func landOf(judge string) landSide {
 	all := everySide()
@@ -185,11 +189,15 @@ func TestAJudgeOfALandReadsItsOwnKind(t *testing.T) {
 		"plan-current": {"land"}, "rebase-kept": {"land"}, "edit-caught": {"test"}, "protected-reviewed": {"land"},
 		"conflict-sent": {"land"}, "artifact-scanned": {"land", "release"}, "browser-at-land": {"land"}, "real-server": {"land"},
 		"named-check-ran": {"land"}, "purpose-given": {"land"},
+		"read-first": {"test"}, "lens-planted": {"test"}, "claim-shown": {"test"},
 	}
 	alone := map[string]string{
 		"helper": "gate", "landed": "land", "moved": "land", "area": "land", "member": "release", "guard": "test", "managed": "test",
 		"mode": "test", "anchor": "test", "blockers": "test", "fault": "test", "step": "test",
 		"rebased": "land", "managed-edit": "test", "touched": "land", "served": "land", "named-check": "land", "purpose": "land",
+		"instructions-read": "test", "ticket-read": "test", "anchor-read": "test", "first-change": "test",
+		"lens-prompt": "test", "lens-bad": "test", "lens-control": "test", "lens-run": "test",
+		"done-claim": "test", "claim-artefact": "test",
 	}
 	for _, s := range everySide() {
 		if v := judgeLand(t, s); v.Answer != proof.RecordNothingFound || len(v.Parts)+len(v.Own) > 0 {
