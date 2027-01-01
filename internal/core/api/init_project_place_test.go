@@ -328,9 +328,10 @@ func TestAFileThatMovedUnderAnInitsPlanRefusesTheYes(t *testing.T) {
 // TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn: what a release places
 // is read from its plugin's manifest, and one that is not of the tool, the
 // version and the module it lies with, that this engine does not take, or that
-// names a file the release does not ship, refuses the release and writes
-// nothing: the run ends refused, and says who mends it. Planted failure: a file
-// placed on the word of a manifest nobody judged, or a run ended failed.
+// names a file the release does not ship for an entry it holds, refuses the
+// release and writes nothing: the run ends refused, and says who mends it.
+// Planted failure: a file placed on the word of a manifest nobody judged, or a
+// run ended failed.
 func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -347,7 +348,10 @@ func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			tree := placingRelease(t)
+			book := followedBook(t)
+			book.Rules = slices.Clone(book.Rules)
+			book.Rules[1].Bindings = []model.Binding{{Tool: "standin", Target: model.TargetSource, Key: "a", Value: true, Severity: model.SeverityError}}
+			tree := placingReleaseOf(t, bookText(t, book))
 			shipsPlugin(t, tree, "standin", places, append(mergesOwn(), c.replace...)...)
 			w, root, f := placingWorld(t, tree)
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")

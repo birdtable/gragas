@@ -109,7 +109,8 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 }
 
 // placeNamed adds to out each file m names in place, as the release ships it,
-// but for one ofKept says is not written.
+// but for one ofKept says is not written and one the release lists none of
+// because its book leaves none to list, as presetless tells by the entries.
 func placeNamed(tree port.Tree, from pinnedRelease, m plugin.Tool, ofKept func(string) bool, out *toPlace) error {
 	// a file a release ships is not cut, so none that only a private rulebook
 	// ships is placed where its texts are not
@@ -119,9 +120,10 @@ func placeNamed(tree port.Tree, from pinnedRelease, m plugin.Tool, ofKept func(s
 		}
 		at := path.Join(presetsDir, m.Tool, name)
 		// a release lists none where its preset holds nothing of the tool: the
-		// project's build writes the file, once it has what the release left
-		if listedDigest(from.held, at) == "" && slices.Contains(out.builds, m.Tool) {
-			none, err := presetless(from.released(), m)
+		// project has what the tool's build answers, and no file where it has none.
+		// An input of the build is listed with no entry too, so one missing is lost
+		if listedDigest(from.held, at) == "" && (m.Build == nil || !slices.Contains(m.Build.Inputs, name)) {
+			none, err := presetless(from.released(), m, slices.Contains(out.builds, m.Tool))
 			if err != nil {
 				return err
 			}

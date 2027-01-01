@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A project takes a release that holds no entry of a tool whose plugin places a file: each of the tool''s rules is proposed, binds it at a target the plugin doesn''t serve, or isn''t there. The release ships no file for that tool, and the project isn''t refused for it. It has the file the plugin builds, or none. A file that the release''s entries call for and the release doesn''t list is refused as before.'
+time: 2027-01-01T19:00:00.000000000Z
