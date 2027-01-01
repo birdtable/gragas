@@ -2213,6 +2213,12 @@ tasks:
       - cmd: sh gate/ci-real-plugins.sh 7
         timeout: 8m
 
+  ci-real-plugins-8:
+    desc: list 8 of the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh 8
+        timeout: 8m
+
   # hatch oscode calls over the whole module. It loads the module once for each system, so it is Linux CI's alone.
   ci-os-calls:
     desc: hatch oscode calls, as the caller's extra check

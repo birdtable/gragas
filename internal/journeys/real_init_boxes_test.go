@@ -4,51 +4,60 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// A project with settings of its own that follows a release with the four real
-// plugins and linters: what init's printed steps leave of its build, what check
+// A project with settings of its own that follows a release with the real
+// plugins and linters of its part: what init's printed steps leave of its build, what check
 // names when a setting is made weaker, and what a level of report leaves.
 
-// boxesBook is placedBook with a second part, TypeScript, and should rules
-// beside the must rules.
-func boxesBook() map[string]string {
+// boxesBook is placedBook for the one part a project has, with a should rule
+// beside each tool's must rules, and the tools it names: a project's release
+// approves no plugin that no check of it would ask.
+func boxesBook(part string) (map[string]string, []string) {
 	book := placedBook()
 	rule := func(part, n, strength, files, tool, entry, more string) string {
 		return `{"id":"` + part + `.errors.` + n + `","statement":"Hold the key.","strength":"` + strength + `","status":"active","origin":"authored",` +
 			`"files":["` + files + `"],"tags":["` + part + `","` + part + `.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],` +
 			`"bindings":[{"tool":"` + tool + `","target":"source","entry":"` + entry + `","severity":"error","rung":0,"run_point":"push"` + more + `}]}` + "\n"
 	}
-	book["rulebook.json"] = strings.Replace(book["rulebook.json"], `"concerns":[{"key":"errors","name":"Errors"}]}`,
-		`"concerns":[{"key":"errors","name":"Errors"}]},{"key":"ts","name":"TypeScript","concerns":[{"key":"errors","name":"Errors"}]}`, 1)
-	book["tag_relations.jsonl"] += `{"related_tag_id":"lang","relation":"implies","tag_id":"ts"}
-{"related_tag_id":"ts","relation":"implies","tag_id":"ts.errors"}
-`
-	book["tags.jsonl"] += `{"description":"TypeScript","dimension_id":"part","position":2,"tag_id":"ts"}
-{"description":"TypeScript errors","dimension_id":"concern","position":2,"tag_id":"ts.errors"}
-`
-	var tools string
-	for _, name := range []string{"ast-grep", "eslint", "golangci-lint", "tsc"} {
-		tools += `{"description":"` + name + `","hand_written_presets":false,"parts":[],"tool_id":"` + name + `"}` + "\n"
+	tools := []string{"golangci-lint"}
+	if part == "ts" {
+		tools = []string{"ast-grep", "eslint", "tsc"}
+		toTS := strings.NewReplacer(`"key":"go","name":"Go"`, `"key":"ts","name":"TypeScript"`, `"go"`, `"ts"`, `"go.errors"`, `"ts.errors"`,
+			`"Go"`, `"TypeScript"`, `"Go errors"`, `"TypeScript errors"`)
+		for _, file := range []string{"rulebook.json", "tag_relations.jsonl", "tags.jsonl"} {
+			book[file] = toTS.Replace(book[file])
+		}
+		delete(book, "lang/go/rules/errors.jsonl")
+		delete(book, "presets/golangci-lint/settings.yml")
 	}
-	book["tools.jsonl"] = tools
+	var rows string
+	for _, name := range tools {
+		rows += `{"description":"` + name + `","hand_written_presets":false,"parts":[],"tool_id":"` + name + `"}` + "\n"
+	}
+	book["tools.jsonl"] = rows
+	if part == "go" {
+		book["lang/go/rules/errors.jsonl"] = rule("go", "1", "must", "**/*.go", "golangci-lint", "errcheck", "") +
+			rule("go", "6", "should", "**/*.go", "golangci-lint", "unused", "")
+		return book, tools
+	}
 	const ts = "**/*.ts"
-	book["lang/go/rules/errors.jsonl"] = rule("go", "1", "must", "**/*.go", "golangci-lint", "errcheck", "") +
-		rule("go", "6", "should", "**/*.go", "golangci-lint", "unused", "")
 	book["lang/ts/rules/errors.jsonl"] = rule("ts", "2", "must", ts, "tsc", "strict", `,"value":true`) +
 		rule("ts", "3", "must", ts, "ast-grep", "no-console", `,"value":{"pattern":"console.log($A)"},"options":{"language":"typescript","message":"console.log is left in"}`) +
 		rule("ts", "4", "must", ts, "eslint", "no-var", "") +
 		rule("ts", "5", "should", ts, "eslint", "@typescript-eslint/no-explicit-any", "") +
 		rule("ts", "7", "should", ts, "tsc", "noImplicitReturns", `,"value":true`) +
 		rule("ts", "8", "should", ts, "eslint", "no-empty", "")
-	return book
+	return book, tools
 }
 
 // adopter is one project and the release it is to follow.
@@ -60,14 +69,15 @@ type adopter struct {
 	built  builtRelease
 }
 
-// newAdopter releases boxesBook with the real plugins and commits files as a
-// new project.
-func newAdopter(t *testing.T, plugins string, files map[string]string) *adopter {
+// newAdopter releases boxesBook of part with its real plugins and commits files
+// as a new project.
+func newAdopter(t *testing.T, plugins, part string, files map[string]string) *adopter {
 	t.Helper()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := builtSourceOf(t, env, boxesBook())
-	for _, name := range []string{"ast-grep", "eslint", "golangci-lint", "tsc"} {
+	book, tools := boxesBook(part)
+	source := builtSourceOf(t, env, book)
+	for _, name := range tools {
 		realApproved(t, source, plugins, name)
 	}
 	ends(t, "preset in the book", run(t, source.book, source.env, "preset", "--apply"), 0, "done")
@@ -95,8 +105,18 @@ func (a *adopter) adopt(t *testing.T, part string) string {
 	t.Helper()
 	args := []string{"init", "--kind", "project", "--rulebook", a.built.name, "--from", a.source.bare,
 		"--version", a.built.version, "--tags", "part:" + part}
-	said := run(t, a.dir, a.env, args...)
-	plan := run(t, a.dir, a.env, append(args, "--json")...)
+	// the two previews write nothing into the project, so they run side by side
+	var said, plan result
+	t.Run("previews", func(t *testing.T) {
+		t.Run("text", func(t *testing.T) {
+			t.Parallel()
+			said = run(t, a.dir, a.env, args...)
+		})
+		t.Run("json", func(t *testing.T) {
+			t.Parallel()
+			plan = run(t, a.dir, a.env, append(slices.Clone(args), "--json")...)
+		})
+	})
 	t.Logf("init ended %d\n%s%s", said.code, said.stdout, said.stderr)
 	applied := run(t, a.dir, a.env, append(args, "--apply")...)
 	ends(t, "init --apply", applied, 0, "done")
@@ -371,13 +391,13 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// a file that only tsc's strict setting, which the project doesn't have, refuses
+	// a file that only tsc's strict setting, which TypeScript 6 has by default, refuses
 	loose := map[string]string{"src/s.ts": "export const w = (s?: string) => s.length;\n"}
 	tsc := []string{"node_modules/.bin/tsc --noEmit"}
 	put(t, a.dir, loose)
 	beforeTsc := a.passes(t, tsc)
-	if !strings.Contains(beforeTsc, ": true\n") {
-		t.Fatalf("tsc fails before gragas, so it compares nothing: %s", beforeTsc)
+	if !strings.Contains(beforeTsc, ": false\n") {
+		t.Fatalf("tsc passes before gragas, so a setting turned off would not show: %s", beforeTsc)
 	}
 	if err := confine.Remove(configtest.Root(t, a.dir), "src/s.ts"); err != nil {
 		t.Fatal(err)
@@ -414,7 +434,7 @@ func typeScriptProject(t *testing.T, plugins string) *adopter {
 	if n := strings.Count(own, "\n"); n < 400 {
 		t.Fatalf("the ESLint file has %d lines, want 400", n)
 	}
-	a := newAdopter(t, plugins, map[string]string{
+	a := newAdopter(t, plugins, "ts", map[string]string{
 		"package.json": `{"name":"program","private":true,"type":"module","packageManager":"` + pnpmPinned + `",` +
 			`"devDependencies":{"eslint":"10.16.0","typescript":"6.0.3","typescript-eslint":"8.74.0"}}` + "\n",
 		// pnpm ends an add with an error over a package whose install script the project has not decided on
@@ -444,7 +464,7 @@ func TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile(t *testing.T) {
 	if plugins == "" {
 		return
 	}
-	a := newAdopter(t, plugins, map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": goProgram})
+	a := newAdopter(t, plugins, "go", map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": goProgram})
 	a.adopt(t, "go")
 	a.check(t, "after init's steps", 0)
 
@@ -466,7 +486,7 @@ func TestRealPluginsAGoProjectAtReportBuildsAsBefore(t *testing.T) {
 		return
 	}
 	const own = "version: \"2\"\nlinters:\n  default: none\n  enable: [govet]\n"
-	a := newAdopter(t, plugins, map[string]string{
+	a := newAdopter(t, plugins, "go", map[string]string{
 		"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": goProgram, "broken.go": goBreaks, ".golangci.yml": own,
 	})
 	before := a.passes(t, []string{"golangci-lint run"})
@@ -518,7 +538,13 @@ func TestRealPluginsAGoProjectKeepsItsOwnSettings(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a := newAdopter(t, plugins, map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": c.program, ".golangci.yml": c.own})
+			a := newAdopter(t, plugins, "go", map[string]string{"go.mod": "module example.test/program\n\ngo 1.24\n", "main.go": c.program, ".golangci.yml": c.own})
+			// golangci-lint ends a run while another holds the lock in its temporary folder
+			temp, err := proc.TempEnv(testenv.TempDir(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			a.host = append(a.host, temp...)
 			before := a.passes(t, []string{"golangci-lint run"})
 
 			said := a.adopt(t, "go")

@@ -71,6 +71,7 @@ func shapeExceptions() map[string]map[string]string {
 		"ci-real-plugins-5":           {"sh": "gate/ci-real-plugins.sh runs list 5 of the cases with the real plugins, on a hosted runner alone"},
 		"ci-real-plugins-6":           {"sh": "gate/ci-real-plugins.sh runs list 6 of the cases with the real plugins, on a hosted runner alone"},
 		"ci-real-plugins-7":           {"sh": "gate/ci-real-plugins.sh runs list 7 of the cases with the real plugins, on a hosted runner alone"},
+		"ci-real-plugins-8":           {"sh": "gate/ci-real-plugins.sh runs list 8 of the cases with the real plugins, on a hosted runner alone"},
 		"ci-edit-lint":                {"sh": "gate/ci-edit-lint.sh times the edit lint through its server and stops it, on a hosted runner alone"},
 		"ci-try-empty":                {"sh": "gate/ci-try-empty.sh takes the rulebook by its commit into a new temporary folder and runs its try, on a hosted runner alone"},
 		"ci-compiler-refused":         {"bash": "the night's row runs .github/scripts/compiler-refused.sh, on a hosted runner alone"},
