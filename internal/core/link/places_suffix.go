@@ -64,7 +64,7 @@ func knownSuffix(at, suffix string, suffixed, excluded bool) error {
 	case !suffixed:
 		return nil
 	case suffix == suffixBasePath && !excluded:
-		return fmt.Errorf("fills %s has the suffix |%s, a suffix for an excluded place only", at, suffix)
+		return fmt.Errorf("fills %s has the suffix |%s, a suffix for an excluded place only: a place that is not excluded takes |%s", at, suffix, suffixFiles)
 	case suffix == suffixBasePath:
 		return nil
 	case suffix != suffixFiles && suffix != suffixImports:

@@ -21,6 +21,18 @@ func pinRead(pin model.Pin, book model.Book, day string, units func(model.Pin) (
 	return changes, found, nested, err
 }
 
+// initPlanBelow is initPlan with the folder the project lies in below its
+// repository's root, which a folder that is let go is counted from. An import
+// path still counts from the root init was given.
+func initPlanBelow(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, project.Nested, error)) ([]model.Target, model.Plan, []string, error) {
+	above, err := o.above()
+	if err != nil {
+		return nil, model.Plan{}, nil, err
+	}
+	o.modules.folder = above
+	return initPlan(ctx, o, f, got, own, units)
+}
+
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
 // pin and the state file, and the lock last, which holds each placed file and

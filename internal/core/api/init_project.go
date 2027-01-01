@@ -205,7 +205,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		units := initUnits(ctx, p, root, f, got.book())
 		readers := LoadReaders(p.Assets)
 		asked.offers = nil
-		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: standingAt(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say), ownIDs: f.ownIDsOf(p, root), join: f.ownJoin(p, root)}, f, got, inputs, units)
+		targets, pl, notes, err = initPlanBelow(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: standingAt(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say), ownIDs: f.ownIDsOf(p, root), join: f.ownJoin(p, root)}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)

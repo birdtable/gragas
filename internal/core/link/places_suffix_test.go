@@ -95,7 +95,7 @@ func TestTheRootSuffixRefusesWhatItCannotSay(t *testing.T) {
 			t.Errorf("%s: err = %v, want one with %q", named, err, say)
 		}
 	}
-	const only = "a suffix for an excluded place only"
+	const only = "a suffix for an excluded place only: a place that is not excluded takes |files"
 	refused(layersOf("a/**"), "layers.core|base-path", only)
 	refused(layersOf("a/**"), "tests|base-path", only)
 	refused(layersOf("a/**"), "!tests|files", "a suffix goes on no excluded place")
