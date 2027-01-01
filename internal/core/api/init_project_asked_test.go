@@ -117,3 +117,36 @@ func TestPresetAndUpgradeHoldTheLinesTheirNotesSay(t *testing.T) {
 		})
 	}
 }
+
+// TestInitsDocumentHoldsTheLineOfEachPackage: init's document holds, after a
+// tool's root CI line, the line for each package that has a config of the tool.
+// Risk: a CI that follows every printed line never checks a package.
+func TestInitsDocumentHoldsTheLineOfEachPackage(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "other", extending, `"needs": []`, `"needs": ["run-line-config"]`, `"warning": false, `,
+		`"warning": false, "config": {"files": ["other.json"]}, "wiring": {"run_line": "other", "run_line_config": "other -p {config}"}, `)
+	w, _, f := projectInitWorldOf(t, tree, "")
+	f.Files.Manifest = ".gragas/manifest.json"
+	f.Parts = []string{"std"}
+	root := w.Seed("/repo", map[string]string{".git": "gitdir: elsewhere\n", "a/" + f.Files.Manifest: `{"format":1,"parts":["std"]}` + "\n", "a/other.json": "{}"})
+	hosted(w, root)
+	approvesShipped(w, tree)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	ch, err := coreapi.InitProject(w.Ports(), root, f, coreapi.Lines{Command: "c", Who: "w"}, "run-1", "v0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("apply: %q, %+v %v", out.Word, out.Refusal, out.Cause)
+	}
+	var got []string
+	for _, l := range ch.OneWayIn(model.ProjectWiring{Lines: []model.WiringLine{{Kind: model.WiringCI, Tool: "other", Text: "other"}}}).Lines {
+		if l.Kind == model.WiringCI {
+			got = append(got, l.Text)
+		}
+	}
+	if want := []string{"other", "other -p a/other.json"}; !slices.Equal(got, want) {
+		t.Errorf("the CI lines are %q, want %q", got, want)
+	}
+}

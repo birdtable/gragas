@@ -212,6 +212,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		ci.released = readReleased(p.Tree, got.held)
+		ci.packages = packageLines{words: words, places: LoadTiers(p.Assets).table.Wired[string(model.WiringCI)]}
+		ask := ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}
+		if ci.packages.dirs, err = packageFolders(ctx, p, root, ci.released, ask); err != nil {
+			return model.Plan{}, err
+		}
 		return pl, ci.then(targets, say, refusedInit(ch, pl.Delta.Changes, targets, code, brings))
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }

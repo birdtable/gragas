@@ -225,6 +225,9 @@ type ProjectWiring struct {
 	Without []string `json:"without,omitempty"`
 	// NoHook are the wired tools no hook line was made for, and why.
 	NoHook []WiringNoHook `json:"no_hook,omitempty"`
+	// NoPackageLine are the packages' configs that no line holds as their path
+	// is written, so that none was made for them.
+	NoPackageLine []string `json:"no_package_line,omitempty"`
 	// Files are the files the lines name that are not there yet, each whole,
 	// and the CI file that is there and does not run the line.
 	Files []WiringFile `json:"files,omitempty"`

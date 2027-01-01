@@ -148,6 +148,12 @@ func wiringBlock(w model.ProjectWiring) []string {
 		out = append(out, "  ("+w.From+")")
 	}
 	out = append(append(out, linesSaid(w.Lines)...), wholeFiles(w)...)
+	if len(w.NoPackageLine) > 0 {
+		out = append(out, "No line was made for these packages' configs, whose paths a line can't hold as they are written:")
+	}
+	for _, config := range w.NoPackageLine {
+		out = append(out, "  "+config)
+	}
 	if len(w.Remove) > 0 {
 		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
 	}
