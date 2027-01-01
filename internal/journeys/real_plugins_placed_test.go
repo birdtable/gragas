@@ -319,7 +319,8 @@ func follow(t *testing.T, dir, p string, host []string, out *programs, lines []w
 		case l.Place.File == "":
 			t.Errorf("%s: the line %q names no file: %s", p, l.Text, l.Place.Unknown)
 		case l.Place.How == "line" || l.Place.How == "head" || l.Place.How == "first":
-			// git's hooks lie at the repository's root, wherever in it the project is
+			// git's hooks lie at the repository's root, wherever in it the project is. init names them from the
+			// project's folder, as every other file: this stands in until it names the place
 			at := at
 			if strings.HasPrefix(l.Place.File, ".git/") {
 				at = dir
