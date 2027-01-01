@@ -93,7 +93,13 @@ func (r *leaveRun) staysSaid(say func(string) string) []string {
 		if b, ok := r.loadsRulebook(f.Path); ok {
 			out = append(out, shownParts("/", f.Path, say)+" loads a checker of the rulebook from "+packageSaid(b, say)+": keep that package installed as long as you use the file")
 		}
+		// with keep the built file holds those lines
+		if tool, own := r.owns[f.Path]; own && !r.keep {
+			out = append(out, shownParts("/", f.Path, say)+": where you moved lines here out of a config of "+shownBy(say)(tool)+
+				"'s own, move them back there, then delete this file and the folders that leaves empty")
+		}
 	}
+	out = append(out, r.installsKept(say)...)
 	if len(r.out.Stays) > 0 {
 		out = append(out, "each file that stays is yours to keep or delete")
 	}

@@ -27,6 +27,8 @@ type leaveRun struct {
 	root model.Root
 	la   LedgerAsk
 	keep bool
+	// owns is the tool of each file of the project's own settings, by its path
+	owns map[string]string
 	say  func(string) string
 
 	lock   model.LockRecord
