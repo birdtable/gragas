@@ -243,7 +243,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	}, sent...)
 	if err != nil {
-		return plugin.EntriesResponse{}, r.blockMayBe(ctx, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked))), *runner.seen)
+		return plugin.EntriesResponse{}, runner.seen.blockMayBe(ctx, r.sandbox.Floor(), fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked))))
 	}
 	r.keep(ran)
 	got.Held = heldOfRoot(r.placed, sent, got.Held)

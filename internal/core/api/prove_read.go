@@ -48,9 +48,11 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 		cfg = append(cfg, plugin.Config{Path: f.Path, Data: &plugin.Bytes{Text: &text}})
 	}
 	tool := steps.Tool().Version
-	got, ran, err := plugins.FindingsRun(ctx, pl, steps, plugin.PlanRequest{ToolVersion: tool, Scratch: &sc.Dir, Config: cfg, Target: target, Fixtures: fixtures})
+	// the findings' tap runs one step after the other, so together is not used
+	runner := noting{together{steps, steps}, &runsSeen{}}
+	got, ran, err := plugins.FindingsRun(ctx, pl, runner, plugin.PlanRequest{ToolVersion: tool, Scratch: &sc.Dir, Config: cfg, Target: target, Fixtures: fixtures})
 	if err != nil {
-		return proof.Side{}, fmt.Errorf("run the plugin findings: %w", err)
+		return proof.Side{}, runner.seen.blockMayBe(ctx, r.p.Sandbox.Floor(), fmt.Errorf("run the plugin findings: %w", err))
 	}
 	side := proof.Side{ToolVersion: tool, Ran: got.Ran, SaysRead: saysRead(pl), Read: got.Read, Findings: got.Findings, Steps: ran,
 		Blocked: r.p.Sandbox.Floor() == model.Sandboxed}

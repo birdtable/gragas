@@ -46,12 +46,12 @@ func (n noting) Together(ctx context.Context, round int, steps []plugin.Step) ([
 	return got, at, ok, err
 }
 
-// blockMayBe is err of a read, and where the settings hold every program and
-// the read ran one, with the block named as what may be why, unless the
-// runner's own failure says what to do or the read was cancelled.
-func (r pluginRead) blockMayBe(ctx context.Context, err error, seen runsSeen) error {
-	if !seen.ran || seen.answered || ctx.Err() != nil || r.sandbox.Floor() != model.Sandboxed {
+// blockMayBe is err of a read, and where the settings hold every program
+// (floor) and the read ran one, with the block named as what may be why, unless
+// the runner's own failure says what to do or the read was cancelled.
+func (s runsSeen) blockMayBe(ctx context.Context, floor model.Level, err error) error {
+	if !s.ran || s.answered || ctx.Err() != nil || floor != model.Sandboxed {
 		return err
 	}
-	return fmt.Errorf("%w; %s", err, model.MayBeTheBlock)
+	return fmt.Errorf("%w; %w", err, port.ErrMayBeTheBlock)
 }

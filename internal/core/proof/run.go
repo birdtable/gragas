@@ -177,6 +177,10 @@ type Request struct {
 	// (ErrOutput), once a job: the batch's cases are then not run, tool
 	// failed, and the run goes on. With none, that error ends the run.
 	Failed func(j Job, err error)
+	// Limited, when not nil, is told of a job a side of which a limit ended,
+	// where the run names the block as what may be why (port.ErrMayBeTheBlock),
+	// once a text. The cell, limit hit, holds no words, and the run goes on.
+	Limited func(j Job, err error)
 	// Named, when set, hears of a case that a further bad example failed. The
 	// error names that file, which a cell cannot.
 	Named func(j Job, err error)
@@ -417,7 +421,7 @@ type verdict struct {
 // nothing run, and so does a tool found at fault itself (alone), tool failed.
 func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo []placed) ([]verdict, error) {
 	out := make([]verdict, len(todo))
-	req.Failed = onceEach(req.Failed)
+	req.Failed, req.Limited = onceEach(req.Failed), onceEach(req.Limited)
 	var all model.Reason // why every later case is not run, once it is known
 	for _, idx := range batchesOf(todo) {
 		// The groups are made of every case, so a group that runs is the
@@ -727,6 +731,7 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	var limit interface{ NotRun() (string, bool) }
 	if errors.As(err, &limit) {
 		if _, ok := limit.NotRun(); ok {
+			req.limited(j, err)
 			return nil, model.ReasonLimitHit, nil
 		}
 	}
@@ -747,6 +752,14 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	}
 	got, err := within(req.Say, sc, side.Findings)
 	return got, "", err
+}
+
+// limited tells Limited of err, which ended a side of j at a limit, where it
+// names the block.
+func (r Request) limited(j Job, err error) {
+	if r.Limited != nil && errors.Is(err, port.ErrMayBeTheBlock) {
+		r.Limited(j, err)
+	}
 }
 
 // sandboxGone is a sandboxed run that found no sandbox on the machine: the
@@ -789,14 +802,14 @@ func uncounted(format string, args ...any) error {
 // finding that names a file counts as read: within leaves the others out, so a
 // crash the plugin reads as one pathless finding would otherwise count as clean.
 func held(say Say, s Side) error {
-	for _, r := range s.Steps {
-		if r.Cut != nil && *r.Cut {
-			return uncounted("step %d of round %d printed more than the cap, so the run is not counted", r.Step, r.Round)
-		}
-	}
 	may := ""
 	if s.Blocked {
 		may = "; " + model.MayBeTheBlock
+	}
+	for _, r := range s.Steps {
+		if r.Cut != nil && *r.Cut {
+			return uncounted("step %d of round %d printed more than the cap, so the run is not counted%s", r.Step, r.Round, may)
+		}
 	}
 	if !s.Ran {
 		const why = "the plugin says the tool did not run over the examples: "

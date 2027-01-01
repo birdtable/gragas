@@ -142,6 +142,7 @@ func TestWithTheBlockSetAReadWithNoBlockEndsAsSandboxMissing(t *testing.T) {
 type ownRefusal struct {
 	port.Steps
 	err error
+	cut bool
 }
 
 func (o ownRefusal) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error) {
@@ -149,16 +150,26 @@ func (o ownRefusal) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, 
 	if err != nil {
 		return nil, fmt.Errorf("%w", err)
 	}
-	return refusingRunner{r, o.err}, nil
+	return refusingRunner{r, o.err, o.cut}, nil
 }
 
 type refusingRunner struct {
 	port.StepRunner
 	err error
+	cut bool
 }
 
-func (r refusingRunner) Run(context.Context, int, int, plugin.Step) (plugin.Result, error) {
-	return plugin.Result{}, r.err
+// Run answers err, and with none the runner's own result, cut where cut says.
+func (r refusingRunner) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
+	if r.err != nil {
+		return plugin.Result{}, r.err
+	}
+	res, err := r.StepRunner.Run(ctx, round, step, s)
+	if err != nil {
+		return res, fmt.Errorf("%w", err)
+	}
+	res.Cut = &r.cut
+	return res, nil
 }
 
 // TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks: a read of a config
@@ -209,7 +220,7 @@ func TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks(t *testing.T) {
 			a.Sandbox = &allHeld{}
 		}
 		if row.runner != nil {
-			a.Steps = ownRefusal{a.Steps, row.runner}
+			a.Steps = ownRefusal{Steps: a.Steps, err: row.runner}
 		}
 		call, _, _ := coreapi.PluginAuditEntries(a, nil)("ast-grep")
 		_, err := call(t.Context(), auditRequest("{}\n"))
@@ -240,6 +251,57 @@ func TestWithTheBlockSetAProofRunThatDidNotRunMayBeTheBlocks(t *testing.T) {
 		}
 		if !strings.Contains(said, "could not open the cache") || strings.Contains(said, model.MayBeTheBlock) != held {
 			t.Errorf("held %v: %q; want the plugin's reason, and the block named: %v", held, said, held)
+		}
+	}
+}
+
+// pastLimitError is a run that a time or memory limit ended.
+type pastLimitError struct{}
+
+func (pastLimitError) Error() string          { return "the run was past its deadline" }
+func (pastLimitError) NotRun() (string, bool) { return "not run: its deadline was hit", true }
+
+// TestWithTheBlockSetEveryEndOfAProofRunMayBeTheBlocks: a proof run that a
+// limit ended, one whose step printed more than its cap and one whose findings
+// call answered an error each say that the block may be the cause, and with the
+// setting none none of them does. Risk: a person told to raise a limit or mend
+// a plugin where the block is why.
+func TestWithTheBlockSetEveryEndOfAProofRunMayBeTheBlocks(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		runner       error
+		cut          bool
+		call         error
+		always, held string
+	}{
+		"a time or memory limit": {runner: pastLimitError{}, held: "the run was past its deadline"},
+		"an output limit":        {cut: true, always: "printed more than the cap"},
+		"a findings call":        {call: errors.New("the answer is broken"), always: "the answer is broken"},
+	} {
+		for _, held := range []bool{true, false} {
+			pw := newProveWorldOf(t, proveBookValue(), nil)
+			if held {
+				pw.w.SandboxHoldsAll()
+			}
+			if row.call != nil {
+				pw.standin.OnFindings = func(plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+					return plugin.FindingsResponse{}, row.call
+				}
+			}
+			pw.ports.Steps = ownRefusal{Steps: pw.ports.Steps, err: row.runner, cut: row.cut}
+			got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+			said := fmt.Sprint(err)
+			for _, f := range got.Findings {
+				said += " " + f.Msg
+			}
+			want := row.always
+			if held {
+				want += row.held
+			}
+			if !strings.Contains(said, want) || strings.Contains(said, model.MayBeTheBlock) != held ||
+				strings.Count(said, model.MayBeTheBlock) > 1 || !held && row.held != "" && strings.Contains(said, row.held) {
+				t.Errorf("%s, held %v: %q; want %q, and the block named: %v", name, held, said, want, held)
+			}
 		}
 	}
 }
