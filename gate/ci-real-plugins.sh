@@ -12,18 +12,19 @@ set -eu
 
 # The lists, cut so that each job's run takes about the same time: 1 half the folder scenes, 2 a TypeScript project's
 # own tsc setting and the pnpm workspace, 3 a Go project's own settings, 4 the TypeScript project at report beside the
-# short cases, 5 the other folder scenes, 6 the Go project at report, old findings, the ESLint times and a Go rule
-# switched off in the project's own file, 7 the TypeScript project's own linters and the tsc base.
+# short cases, the ESLint times and the tsc base, 5 the other folder scenes, 6 the Go project at report, old findings
+# and a Go rule switched off in the project's own file, 7 the TypeScript project's own linters.
 list1='TestRealPluginsInAFolderSayWhatTheyPrint'
 list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead'
 list3='TestRealPluginsAGoProjectKeepsItsOwnSettings'
 list4='TestRealPluginsATypeScriptProjectAtReportRunsAsBefore TestRealPluginsInAFolderBookReleases
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
-  TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile'
+  TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile
+  TestRealPluginsEslintTimesANewProject TestRealPluginsTscReadsABaseInAPackageBeside'
 list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint'
 list6='TestRealPluginsAGoProjectAtReportBuildsAsBefore TestRealPluginsGolangciLintOldFindingsAreRecorded
-  TestRealPluginsEslintTimesANewProject TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile'
-list7='TestRealPluginsATypeScriptProjectKeepsItsOwnLinters TestRealPluginsTscReadsABaseInAPackageBeside'
+  TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile'
+list7='TestRealPluginsATypeScriptProjectKeepsItsOwnLinters'
 
 # shellcheck disable=SC2086 # a list is split into its names
 listed=$(printf '%s\n' $list1 $list2 $list3 $list4 $list5 $list6 $list7 | LC_ALL=C sort)
