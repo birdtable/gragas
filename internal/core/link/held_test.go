@@ -106,7 +106,7 @@ func TestHeldAgainstComparesExceptionsByWhatTheySay(t *testing.T) {
 		word      link.HeldWord
 	}{
 		"the same":                {read(tests, gen), read(tests, gen), link.HeldAsSet},
-		"in another order":        {read(tests, gen), read(gen, tests), link.HeldAsSet},
+		"in another order":        {read(tests, gen), read(gen, tests), link.HeldDiffers},
 		"another severity":        {read(tests), read(other(`"warning"`, `"error"`)), link.HeldDiffers},
 		"another on":              {read(tests), read(other(`"on":true`, `"on":false`)), link.HeldDiffers},
 		"another value":           {read(tests), read(other(`4`, `5`)), link.HeldDiffers},

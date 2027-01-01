@@ -1,6 +1,7 @@
 package link
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 
@@ -89,22 +90,14 @@ func byKey(entries []plugin.Entry) map[string][]plugin.Entry {
 	return out
 }
 
-// sameExcepts says whether both sides hold the same exceptions, by what each
-// says. A plugin judges each exception by itself, so their order says nothing.
+// sameExcepts says whether both sides hold the same exceptions in the same
+// order, by what each says: in some tools a later one wins where two meet.
 func sameExcepts(want, got []plugin.Except) bool {
-	texts := func(list []plugin.Except) []string {
-		out := make([]string, 0, len(list))
-		for _, x := range list {
-			b, err := canon.Encode(x.ToCanon(), canon.Canonical)
-			if err != nil {
-				b = []byte(err.Error())
-			}
-			out = append(out, string(b))
-		}
-		slices.Sort(out)
-		return out
-	}
-	return slices.Equal(texts(want), texts(got))
+	return slices.EqualFunc(want, got, func(a, b plugin.Except) bool {
+		x, errA := canon.Encode(a.ToCanon(), canon.Canonical)
+		y, errB := canon.Encode(b.ToCanon(), canon.Canonical)
+		return errA == nil && errB == nil && bytes.Equal(x, y)
+	})
 }
 
 // heldWord is the word for the entries of one key. An entry that is off, or
