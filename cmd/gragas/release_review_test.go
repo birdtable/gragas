@@ -198,7 +198,7 @@ func TestAReviewWithoutApplyWritesNothing(t *testing.T) {
 	before := readIn(t, dir, "history.jsonl")
 	_, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann")
 	flat := strings.Join(strings.Fields(said), " ")
-	for _, want := range []string{"history.jsonl adds:", noLoopsDigest, "checker: no-loops, published by me", "files read: " + built, "reviewer: ann", "git is set here to: a <a@example.com>", coreapi.ReviewUnproven, "nothing was written"} {
+	for _, want := range []string{"history.jsonl adds:", noLoopsDigest, "checker: no-loops, published by me", "files read: " + filepath.ToSlash(built), "reviewer: ann", "git is set here to: a <a@example.com>", coreapi.ReviewUnproven, "nothing was written"} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("the plan lacks %q\n%s", want, said)
 		}
@@ -281,7 +281,7 @@ func TestTheAnalyzersAreReviewedByTheirFolder(t *testing.T) {
 		if exit != 0 {
 			t.Fatalf("gragas release review %s: exit %d\n%s", name, exit, said)
 		}
-		if name == "go-analyzers" && !strings.Contains(said, "files read: "+code) {
+		if name == "go-analyzers" && !strings.Contains(said, "files read: "+filepath.ToSlash(code)) {
 			t.Errorf("the plan names another folder than the analyzers'\n%s", said)
 		}
 	}
