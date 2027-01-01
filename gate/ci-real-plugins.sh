@@ -11,19 +11,21 @@
 set -eu
 
 # The lists, cut so that each job's run takes about the same time: 1 half the folder scenes, 2 a TypeScript project's
-# own tsc setting and the pnpm workspace, 3 a Go project's own settings, 4 the TypeScript project at report beside the
-# short cases and the tsc base, 5 the other folder scenes, 6 the Go project at report, old findings, the ESLint times
-# and a Go rule switched off in the project's own file, 7 the TypeScript project's own linters.
+# build and its own tsc setting, 3 a Go project's own settings and the pnpm workspace, 4 the TypeScript project at
+# report beside the short cases and the tsc base, 5 the other folder scenes, 6 the Go project at report, old findings,
+# the ESLint times, a Go rule switched off in the project's own file and an ast-grep rule off on the CI line, 7 the
+# TypeScript project's own ESLint file.
 list1='TestRealPluginsInAFolderSayWhatTheyPrint'
-list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead'
-list3='TestRealPluginsAGoProjectKeepsItsOwnSettings'
+list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings TestRealPluginsATypeScriptProjectNamesAWeakerTscLine'
+list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead'
 list4='TestRealPluginsATypeScriptProjectAtReportRunsAsBefore TestRealPluginsInAFolderBookReleases
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
   TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile
   TestRealPluginsTscReadsABaseInAPackageBeside'
 list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint'
 list6='TestRealPluginsAGoProjectAtReportBuildsAsBefore TestRealPluginsGolangciLintOldFindingsAreRecorded
-  TestRealPluginsEslintTimesANewProject TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile'
+  TestRealPluginsEslintTimesANewProject TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile
+  TestRealPluginsATypeScriptProjectNamesAnAstGrepRuleOff'
 list7='TestRealPluginsATypeScriptProjectKeepsItsOwnLinters'
 
 # shellcheck disable=SC2086 # a list is split into its names

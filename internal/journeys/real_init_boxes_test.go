@@ -261,10 +261,8 @@ func ownESLintFile() string {
 
 // TestRealPluginsATypeScriptProjectKeepsItsOwnSettings: a TypeScript project
 // with a long ESLint file of its own follows the release. Its build is as
-// before, and a tsc setting made weaker later is named until a waiver records
-// it.
-// Risk: a real plugin reads a project's own file otherwise than a stand-in, so
-// a weaker line goes unnamed or a recorded one fails.
+// before.
+// Risk: init's steps change what the project's own build says.
 func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	plugins := realPlugins(t)
@@ -280,6 +278,21 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 		t.Errorf("the build before gragas:\n%safter init's steps:\n%s", before, after)
 	}
 	a.check(t, "after init's steps", 0)
+}
+
+// TestRealPluginsATypeScriptProjectNamesAWeakerTscLine: in such a project a tsc
+// setting made weaker later is named until a waiver records it.
+// Risk: the real plugin reads the project's own tsc file otherwise than a
+// stand-in, so a weaker line goes unnamed or a recorded one fails.
+func TestRealPluginsATypeScriptProjectNamesAWeakerTscLine(t *testing.T) {
+	t.Parallel()
+	plugins := realPlugins(t)
+	if plugins == "" {
+		return
+	}
+	a := typeScriptProject(t, plugins)
+	a.adopt(t, "ts")
+	a.check(t, "after init's steps", 0)
 
 	// one new line weaker than a should rule of tsc; the line recorded before does not fail
 	put(t, a.dir, map[string]string{"tsconfig.json": strings.Replace(read(t, a.dir, "tsconfig.json"), `"noEmit":true`, `"noEmit":true,`+"\n"+`"noImplicitReturns":false`, 1)})
@@ -294,10 +307,9 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 }
 
 // TestRealPluginsATypeScriptProjectKeepsItsOwnLinters: in such a project an
-// ESLint rule that only warns and an ast-grep rule switched off on the CI line
-// are each named until a waiver records it.
-// Risk: a real plugin reads the project's own ESLint file or CI line otherwise
-// than a stand-in, so a weaker line goes unnamed or a recorded one fails.
+// ESLint rule that only warns is named until a waiver records it.
+// Risk: the real plugin reads the project's own ESLint file otherwise than a
+// stand-in, so a weaker line goes unnamed or a recorded one fails.
 func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
 	t.Parallel()
 	plugins := realPlugins(t)
@@ -312,6 +324,21 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
 	put(t, a.dir, map[string]string{"eslint.config.mjs": strings.Replace(eslint, "\n];\n", "\n  { files: [\"**/*.ts\"], rules: { \"no-empty\": \"warn\" } },\n];\n", 1)})
 	a.check(t, "no-empty only warns", 1, `eslint[.]config[.]mjs`, `ts[.]errors[.]8`)
 	a.waived(t, "ts.errors.8")
+}
+
+// TestRealPluginsATypeScriptProjectNamesAnAstGrepRuleOff: in such a project an
+// ast-grep rule switched off on the CI line is named until a waiver records it.
+// Risk: the real plugin reads the project's own CI line otherwise than a
+// stand-in, so a weaker line goes unnamed or a recorded one fails.
+func TestRealPluginsATypeScriptProjectNamesAnAstGrepRuleOff(t *testing.T) {
+	t.Parallel()
+	plugins := realPlugins(t)
+	if plugins == "" {
+		return
+	}
+	a := typeScriptProject(t, plugins)
+	a.adopt(t, "ts")
+	a.check(t, "after init's steps", 0)
 
 	workflow := read(t, a.dir, ".github/workflows/ci.yml")
 	off := strings.Replace(workflow, "ast-grep scan\n", "ast-grep scan --off=no-console\n", 1)
@@ -324,7 +351,7 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
 }
 
 // TestRealPluginsATypeScriptProjectAtReportRunsAsBefore: such a project with
-// every rule at report. Its ESLint run is as before gragas.
+// every rule at report. Its ESLint and tsc runs are as before gragas.
 // Risk: a real plugin reads a project's own file otherwise than a stand-in, so
 // a project cannot start gently.
 func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
@@ -344,8 +371,27 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// a file that only tsc's strict setting, which the project doesn't have, refuses
+	loose := map[string]string{"src/s.ts": "export const w = (s?: string) => s.length;\n"}
+	tsc := []string{"node_modules/.bin/tsc --noEmit"}
+	put(t, a.dir, loose)
+	beforeTsc := a.passes(t, tsc)
+	if !strings.Contains(beforeTsc, ": true\n") {
+		t.Fatalf("tsc fails before gragas, so it compares nothing: %s", beforeTsc)
+	}
+	if err := confine.Remove(configtest.Root(t, a.dir), "src/s.ts"); err != nil {
+		t.Fatal(err)
+	}
+
 	a.adopt(t, "ts")
 	a.reportAll(t)
+	put(t, a.dir, loose)
+	if after := a.passes(t, tsc); after != beforeTsc {
+		t.Errorf("tsc at report:\n%sbefore gragas:\n%s", after, beforeTsc)
+	}
+	if err := confine.Remove(configtest.Root(t, a.dir), "src/s.ts"); err != nil {
+		t.Fatal(err)
+	}
 	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
 	if after := a.passes(t, []string{strict}); after != beforeBroken {
 		t.Errorf("at report:\n%sbefore gragas:\n%s", after, beforeBroken)
