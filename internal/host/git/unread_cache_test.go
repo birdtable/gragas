@@ -40,17 +40,21 @@ func TestAFetchedReleaseThatCannotBeReadIsNotCalledUnfetched(t *testing.T) {
 	}
 	for name, spoil := range map[string]func(t *testing.T, repo, commit string){
 		"the tag's ref": func(t *testing.T, repo, _ string) {
+			t.Helper()
 			shut(t, filepath.Join(repo, "refs", "tags", "v1"))
 		},
 		"the folder of the refs": func(t *testing.T, repo, _ string) {
+			t.Helper()
 			shut(t, filepath.Join(repo, "refs", "tags"))
 		},
 		"the commit gone from a loose ref": func(t *testing.T, repo, commit string) {
+			t.Helper()
 			if err := os.WriteFile(filepath.Join(repo, "refs", "tags", "v1"), []byte(strings.Repeat("1", len(commit))+"\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"the commit gone from a packed ref": func(t *testing.T, repo, commit string) {
+			t.Helper()
 			line := strings.Repeat("1", len(commit)) + " refs/tags/v1\n"
 			if err := os.WriteFile(filepath.Join(repo, "packed-refs"), []byte(line), 0o600); err != nil {
 				t.Fatal(err)

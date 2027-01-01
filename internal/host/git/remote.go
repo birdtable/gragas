@@ -288,7 +288,7 @@ func (g *Git) noCachedTag(from, tag, repo string) error {
 	_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(name)))
 	if errors.Is(err, fs.ErrNotExist) {
 		var packed []byte
-		packed, err = os.ReadFile(filepath.Join(repo, "packed-refs"))
+		packed, err = fs.ReadFile(os.DirFS(repo), "packed-refs")
 		if errors.Is(err, fs.ErrNotExist) || err == nil && !bytes.Contains(packed, []byte(" "+name+"\n")) {
 			return fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 		}
