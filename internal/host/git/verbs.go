@@ -83,9 +83,10 @@ func words(ss ...string) []gitrun.Arg {
 // so git never finds one from a tree's text. None reads the account's
 // configuration.
 
-// verbInit makes the bare repository of a source in the cache.
-func verbInit() verb {
-	return verb{v: gitrun.Verb{Name: "init-cache", Args: words("init", "--bare", "-q"), Max: maxStdout,
+// verbInit makes the bare repository of a source in the cache, with format
+// more options of init.
+func verbInit(format ...string) verb {
+	return verb{v: gitrun.Verb{Name: "init-cache", Args: words(append([]string{"init", "--bare", "-q"}, format...)...), Max: maxStdout,
 		Writes: true, NoAccount: true, Bare: true}}
 }
 

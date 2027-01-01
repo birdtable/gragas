@@ -301,10 +301,10 @@ func (f fetching) heldToTag(version string, info model.TagInfo, sum string, stat
 }
 
 // held is the cache's copy of the tag of release version and its sum, with no
-// Root when there is none.
+// Root when there is none, or none the cache can be read for.
 func (f fetching) held(ctx context.Context, version string) (model.Placed, string, error) {
 	got, err := f.medium.Held(ctx, f.pin.Source, version)
-	if errors.Is(err, port.ErrNotFetched) {
+	if errors.Is(err, port.ErrNotFetched) || errors.Is(err, port.ErrCacheUnread) {
 		return model.Placed{}, "", nil
 	} else if errors.Is(err, port.ErrUnavailable) {
 		pin := f.pin
