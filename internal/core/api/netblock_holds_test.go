@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // allHeld is a scripted sandbox whose settings hold every program behind the
@@ -251,6 +252,48 @@ func TestWithTheBlockSetAProofRunThatDidNotRunMayBeTheBlocks(t *testing.T) {
 		}
 		if !strings.Contains(said, "could not open the cache") || strings.Contains(said, model.MayBeTheBlock) != held {
 			t.Errorf("held %v: %q; want the plugin's reason, and the block named: %v", held, said, held)
+		}
+	}
+}
+
+// TestWithTheBlockSetAReadWhoseCauseIsKnownNamesNoBlock: a read that ran a
+// program and then ended over a file git does not track, or in a read step of
+// gragas's own, says that cause and not that the block may be it. Risk: a
+// person takes the block from every tool for a cause it is not.
+func TestWithTheBlockSetAReadWhoseCauseIsKnownNamesNoBlock(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		unlisted bool
+		want     string
+	}{
+		"a file git does not track":             {want: "is not given to a read of"},
+		"the tracked files could not be listed": {unlisted: true, want: "the tracked files could not be listed"},
+	} {
+		plan := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+			if len(in.Have) > 0 {
+				return plugin.PlanResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a.json is not there"}
+			}
+			return plugin.PlanResponse{Steps: []plugin.Step{
+				{Run: &plugin.Run{Program: "ast-grep", Argv: []string{"scan"}}},
+				{Read: &plugin.Read{Glob: "a.json"}},
+			}}, nil
+		}
+		w, a, _ := auditWorld(t, someEntry, plan)
+		w.SeedRead("a.json", nil)
+		w.Track(a.Root)
+		w.SeedRepo(a.Root, porttest.Repo{Index: map[string]string{}})
+		ports := w.Ports()
+		a.Sandbox, a.Tree, a.Writer = &allHeld{}, ports.Tree, ports.Writer
+		a.OpenHistory = func() (port.History, error) {
+			if row.unlisted {
+				return nil, errors.New("no index")
+			}
+			return ports.History, nil
+		}
+		call, _, _ := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+		_, err := call(t.Context(), auditRequest("{}\n"))
+		if err == nil || !strings.Contains(err.Error(), row.want) || strings.Contains(err.Error(), model.MayBeTheBlock) {
+			t.Errorf("%s: %v; want %q and no word of the block", name, err, row.want)
 		}
 	}
 }
