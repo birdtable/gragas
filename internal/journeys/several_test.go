@@ -10,7 +10,7 @@ import (
 )
 
 // emptyFolder is the empty folder of a run as a screen names it, another each run.
-var emptyFolder = regexp.MustCompile(`\/\S+/001`)
+var emptyFolder = regexp.MustCompile(`(?:[A-Za-z]:)?/\S+/001`)
 
 // TestAMoveOfOneOfSeveralRulebooksOutsideAProject: upgrade, plan and switch given
 // the rulebook of the pin to move, in a folder with no project, say what they

@@ -334,10 +334,16 @@ func (trusting) Approved(context.Context, model.Digest) (bool, error) { return t
 func agentFilesWritten(t *testing.T, cfg config.Config, dir string) string {
 	t.Helper()
 	wasm := []byte("\x00asm\x01\x00\x00\x00standin")
-	bundles := &porttest.Bundles{}
-	bundles.Put(dir, model.PluginRef{Name: "fixture", Version: "1.0.0"}, []byte(`{"contract": 4, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", `+
-		`"harness": {"folder": ".harness", "index": "rules.md", "file_pattern": {"field": "globs", "form": "list"}, "hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, "wasm": "`+porttest.Wasm(wasm)+`"}`+"\n"), wasm)
 	w := testWorld(t, nil, cfg)
+	// the name the tree answers is the folder's: dir may reach it through a
+	// link or a short name
+	root, err := w.Tree.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundles := &porttest.Bundles{}
+	bundles.Put(string(root), model.PluginRef{Name: "fixture", Version: "1.0.0"}, []byte(`{"contract": 4, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", `+
+		`"harness": {"folder": ".harness", "index": "rules.md", "file_pattern": {"field": "globs", "form": "list"}, "hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, "wasm": "`+porttest.Wasm(wasm)+`"}`+"\n"), wasm)
 	w.Bundles, w.Trust = bundles, trusting{w.Trust}
 	history, err := historyFor(cfg, coreapi.SayBeforeCut(w.Owned, cfg.NamesFile))("opt-in")
 	if err != nil {
@@ -358,10 +364,7 @@ func agentFilesWritten(t *testing.T, cfg config.Config, dir string) string {
 		Line:        func(argv []string) (string, error) { return strings.Join(argv, " "), nil },
 		OpenHistory: func() (port.History, error) { return history, nil }}
 	lines := coreapi.Lines{Command: "gragas init --agents fixture", Applies: "gragas init --agents fixture --apply", Who: "gragas init", NamesFile: cfg.NamesFile}
-	if _, err := w.Tree.Open(dir); err != nil {
-		t.Fatal(err)
-	}
-	out := coreapi.AgentsIn(t.Context(), w, model.Root(dir), []string{"fixture"}, ask)(lines, "opt-in", "v1.2.3").Apply(t.Context(), "")
+	out := coreapi.AgentsIn(t.Context(), w, root, []string{"fixture"}, ask)(lines, "opt-in", "v1.2.3").Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("the opt-in: %s, refusal %+v, cause %v", out.Word, out.Refusal, out.Cause)
 	}

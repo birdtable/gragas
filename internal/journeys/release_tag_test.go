@@ -143,7 +143,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	r = run(t, book, env, plan...)
 	uitest.Golden(t, "release-tag-plan-80", tagShown(plan, r, dir))
 	ends(t, "release tag without --apply", r, 6, tag+", annotated", "fingerprint: "+fingerprint, "nothing was changed")
-	applies, err := shell.Quote(shell.POSIX, []string{"gragas", "release", "tag", folder, "--apply"})
+	applies, err := shell.Quote(shell.POSIX, []string{"gragas", "release", "tag", filepath.ToSlash(folder), "--apply"})
 	if err != nil {
 		t.Fatal(err)
 	}
