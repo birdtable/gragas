@@ -669,3 +669,31 @@ func TestATasksFolderHoldsItsIncludesFolder(t *testing.T) {
 		t.Errorf("steps %q, lost %q", said(got), lost(got))
 	}
 }
+
+func TestTheLengthOfGOFLAGSIsInTheBoundForEveryRun(t *testing.T) {
+	t.Parallel()
+	runs := strings.Repeat("go test\n", 200)
+	long := `GOFLAGS="` + strings.Repeat("a ", 20000) + `"`
+	for name, hook := range map[string]string{
+		"sure": "export " + long + "\n" + runs,
+		"may":  "if x; then export " + long + "; fi\n" + runs,
+	} {
+		if !followed(hook, nil, nil).Over {
+			t.Errorf("%s: within the bound", name)
+		}
+	}
+	if followed("export GOFLAGS=-count=1\n"+runs, nil, nil).Over {
+		t.Error("a short value is past the bound")
+	}
+}
+
+func TestTheTopOfTheDiskIsNotTheRoot(t *testing.T) {
+	t.Parallel()
+	const some, all = "go test -count=1 -run X ./p", "go test -count=1 ./..."
+	for _, move := range []string{"cd /\n" + all, "go -C / test -count=1 ./..."} {
+		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\n" + move + "\n"})
+		if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
+			t.Errorf("%q: found %q, not judged %q", move, red, open)
+		}
+	}
+}

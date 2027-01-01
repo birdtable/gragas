@@ -145,7 +145,7 @@ func tidy(dir string) string {
 // moved is the folder after a move to dir from away: known for one plain path
 // from the root.
 func moved(away, dir string) string {
-	if dir != "" && (tidy(dir) == "" || tidy(dir) == ".") {
+	if dir != "" && !strings.HasPrefix(dir, "/") && (tidy(dir) == "" || tidy(dir) == ".") {
 		return away
 	}
 	plain := dir != "" && !strings.ContainsAny(dir, "$`") && !strings.Contains(dir, "..") &&
@@ -567,8 +567,9 @@ func (f *follower) step(words []string, s shellState) {
 	step := f.at
 	step.Words, step.Vars, step.May, step.Counts, step.Away = words, s.vars, s.may, s.counts, s.away
 	// a step holds its variables, and the rules read them for each run
-	// and read its words again for each value a variable they ask may have
-	if !f.spend(1 + len(step.Vars) + len(step.May) + len(words)*asked(step.May)) {
+	// and read its words again for each value a variable they ask may have, and
+	// the text of each GOFLAGS
+	if !f.spend(1 + len(step.Vars) + len(step.May) + len(words)*asked(step.May) + flagsLength(step)) {
 		return
 	}
 	step.Chain = slices.Clone(f.at.Chain)
@@ -586,6 +587,19 @@ func asked(may []string) (n int) {
 	for _, a := range may {
 		if name, _, _ := strings.Cut(a, "="); slices.Contains([]string{"GOFLAGS", "TURBO_FORCE", "NX_SKIP_NX_CACHE"}, name) {
 			n++
+		}
+	}
+	return n
+}
+
+// flagsLength is the length of the GOFLAGS a run's rules read: the one that
+// surely holds, and each it may have.
+func flagsLength(s GateStep) int {
+	sure, _ := variableOf(s, "GOFLAGS")
+	n := len(sure)
+	for _, a := range s.May {
+		if named("GOFLAGS")(a) {
+			n += len(a)
 		}
 	}
 	return n
