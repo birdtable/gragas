@@ -13,20 +13,22 @@ func (f *follower) unread(words []string) bool {
 	has := func(names ...string) bool {
 		return slices.ContainsFunc(args, func(a string) bool { return slices.Contains(names, a) })
 	}
+	run := unwrappedRunner(words)
 	switch {
 	case interpreter(head):
 		if head == "node" && has("--test", "--check") || onlyAsks(args) {
 			return false
 		}
 		f.foreign(head, args)
-	case interpreter(path.Base(unwrappedRunner(words)[0])):
-		run := unwrappedRunner(words)
+	case len(run) > 0 && strings.Contains(run[0], unknownWord):
+		f.lose("the program's name holds a variable")
+	case len(run) > 0 && interpreter(path.Base(run[0])):
 		f.foreign(path.Base(run[0]), run[1:])
 	case head == "eval":
 		f.lose("eval runs text, which is not followed")
 	case head == "just":
 		f.lose("just runs recipes, which are not followed")
-	case head == "go" && runsAnything(afterChdir(args), f.in.GoCheckers):
+	case head == "go" && runsAnything(afterChdir(args), f.in.GoCheckers, f.module()):
 		f.lose("go " + afterChdir(args)[0] + " runs a program, which is not followed")
 	case head == "find" && has("-exec", "-execdir"):
 		f.lose("find runs a program on the files it finds, which is not followed")
@@ -34,8 +36,8 @@ func (f *follower) unread(words []string) bool {
 		f.lose("docker runs a program in a container, which is not followed")
 	case (head == "turbo" || head == "nx") && slices.ContainsFunc(args, namesLint):
 		f.lose(head + " runs the lint tasks of the packages, which are not followed")
-	case head == "bun" && has("run"):
-		f.lose("bun run is not followed")
+	case head == "bun" && (has("run") || slices.ContainsFunc(args, scriptFile)):
+		f.lose("bun runs a script, which is not followed")
 	default:
 		return false
 	}
@@ -44,7 +46,27 @@ func (f *follower) unread(words []string) bool {
 
 // interpreter says a program runs scripts of a language gragas does not read.
 func interpreter(name string) bool {
-	return slices.Contains([]string{"node", "python", "python3", "ruby", "deno", "perl", "php", "tsx", "ts-node", "zsh", "fish"}, name)
+	// python3.12 is python
+	return slices.Contains([]string{"node", "python", "ruby", "deno", "perl", "php", "tsx", "ts-node", "zsh", "fish", "pwsh"},
+		strings.TrimRight(name, "0123456789."))
+}
+
+func scriptFile(arg string) bool {
+	return slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"}, path.Ext(arg))
+}
+
+// module is the path of the project's Go module, "" where none is read.
+func (f *follower) module() string {
+	text, err := f.file("go.mod")
+	if err != nil {
+		return ""
+	}
+	for line := range strings.Lines(text) {
+		if words := strings.Fields(line); len(words) > 1 && words[0] == "module" {
+			return strings.Trim(words[1], `"`)
+		}
+	}
+	return ""
 }
 
 // onlyAsks says a call asks a program about itself, and runs nothing.
@@ -69,8 +91,9 @@ func (f *follower) foreign(head string, args []string) {
 
 // runsAnything says the words after go run a program that gragas does not know:
 // go run, or go tool, of what is neither a checker, the test runner nor one of
-// go's own tools.
-func runsAnything(args, checkers []string) bool {
+// go's own tools. A package of the project itself, whose module is module, is
+// never a known program.
+func runsAnything(args, checkers []string, module string) bool {
 	if len(args) < 2 || args[0] != "run" && args[0] != "tool" {
 		return false
 	}
@@ -79,6 +102,9 @@ func runsAnything(args, checkers []string) bool {
 		return false
 	}
 	name, _, _ := strings.Cut(args[1+i], "@")
+	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") || module != "" && (name == module || strings.HasPrefix(name, module+"/")) {
+		return true
+	}
 	if isGotestsum(args[1+i]) || slices.Contains(checkers, path.Base(name)) {
 		return false
 	}

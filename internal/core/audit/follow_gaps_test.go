@@ -267,3 +267,186 @@ func TestAStepLostOutsideThePushHookHidesNothingItLacks(t *testing.T) {
 		t.Errorf("python before a commit: %d findings, open %v", red, open)
 	}
 }
+
+func TestAWrapperWithNothingBehindItIsNoInterpreter(t *testing.T) {
+	t.Parallel()
+	for _, hook := range []string{"npx --version", "npx --yes", "npm exec --", "pnpm exec"} {
+		if got := followed(hook, nil, nil); len(got.Lost) != 0 {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+}
+
+func TestTheBoundIsHeardByEveryKey(t *testing.T) {
+	t.Parallel()
+	const whole = "jobs:\n  t:\n    steps:\n      - run: go test -count=1 ./...\n"
+	diamond := func(files map[string]string) map[string]string {
+		for i := range 31 {
+			files[fmt.Sprintf("d/s%d.sh", i)] = fmt.Sprintf("sh d/s%d.sh\nsh d/s%d.sh\n", i+1, i+1)
+		}
+		files["d/s31.sh"] = "true\n"
+		return files
+	}
+	_, open := judged(diamond(map[string]string{
+		"hooks/pre-commit": "#!/bin/sh\nsh d/s0.sh\n", "hooks/pre-push": "#!/bin/sh\ngo test ./...\n", ".github/workflows/c.yml": whole,
+	}))
+	for _, key := range []string{audit.KeyCached, audit.KeySelected} {
+		if !slices.Contains(open, "gragas "+key) {
+			t.Errorf("before a commit: %s is judged, not judged %q", key, open)
+		}
+	}
+	seen := diamond(pushed("shellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test", ".github/workflows/z.yml", "jobs:\n  t:\n    steps:\n      - run: sh d/s0.sh\n"))
+	if red, open := ownScripts(seen); red != 0 || !open {
+		t.Errorf("all seen before the bound: %d findings, open %v", red, open)
+	}
+	files := diamond(pushed("shellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test", ".github/workflows/c.yml", "jobs:\n  t:\n    steps:\n      - run: sh d/s0.sh\n"))
+	if red, open := ownScripts(files); red != 0 || !open {
+		t.Errorf("workflow: %d findings, open %v", red, open)
+	}
+}
+
+func TestPipefailIsNotHandedToAProgram(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"x.sh": "#!/bin/bash -e\nshellcheck x | tee log\n"}
+	for hook, want := range map[string][]string{
+		"set -euo pipefail\n./x.sh":  {"~shellcheck x", "tee log"},
+		"bash -e -o pipefail x.sh":   {"shellcheck x", "tee log"},
+		"set -euo pipefail\nsh x.sh": {"~shellcheck x", "tee log"},
+	} {
+		if got := said(followed(hook, files, nil)); !slices.Equal(got, want) {
+			t.Errorf("%q: steps %q, want %q", hook, got, want)
+		}
+	}
+}
+
+func TestAStepInAnotherFolderDoesNotStandForTheRoot(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ file, text, red string }{
+		"cd":              {"hooks/pre-push", "#!/bin/sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web && go test -count=1 ./...\n", audit.KeySelected},
+		"both there":      {"hooks/pre-push", "#!/bin/sh\nset -e\ncd web\ngo test -count=1 -run TestX ./p\ngo test -count=1 ./...\n", ""},
+		"cd . stays":      {"hooks/pre-push", "#!/bin/sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web\ncd .\ngo test -count=1 ./...\n", audit.KeySelected},
+		"a lefthook root": {"lefthook.yml", "pre-push:\n  jobs:\n    - run: go test -count=1 -run TestX ./p\n    - root: web/\n      run: go test -count=1 ./...\n", audit.KeySelected},
+		"red stays red":   {"hooks/pre-push", "#!/bin/sh\nset -e\ncd web\ngo test ./...\n", audit.KeyCached},
+	} {
+		if red, _ := judged(map[string]string{c.file: c.text}); strings.Join(red, " ") != c.red {
+			t.Errorf("%s: found %q, want %q", name, red, c.red)
+		}
+	}
+	for _, lint := range []string{"cd web && npx eslint .", "cd web && shellcheck *.sh"} {
+		hook := "node --test\nshellcheck tools/leak.sh\n" + lint
+		if strings.Contains(lint, "shellcheck") {
+			hook = "node --test\nnode --check tools/count.mjs\n" + lint
+		}
+		found, rows := ownScriptsSaid(pushed(hook))
+		if len(found) != 0 || len(rows) != 1 || !strings.Contains(fmt.Sprint(rows), "after `cd web`") {
+			t.Errorf("%q: found %+v, rows %+v", lint, found, rows)
+		}
+	}
+}
+
+func TestASyntaxCheckRunsNothingOfTheScript(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"t.sh": "UPDATE_GOLDEN=1 go test ./...\n"}
+	for _, hook := range []string{"bash -n t.sh", "sh -o noexec t.sh", "bash -en t.sh"} {
+		if got := followed(hook, files, nil); !slices.Equal(said(got), []string{hook}) || len(got.Lost) != 0 {
+			t.Errorf("%q: steps %q, lost %q", hook, said(got), lost(got))
+		}
+	}
+}
+
+func TestOnlyANumberOtherThanZeroIsASureExit(t *testing.T) {
+	t.Parallel()
+	got := said(followed("set +e\na || { e; exit $?; }\nb", nil, nil))
+	if len(got) == 0 || got[0] != "~a" {
+		t.Errorf("steps %q", got)
+	}
+}
+
+func TestTheCopiesOfVariablesAreInTheBound(t *testing.T) {
+	t.Parallel()
+	got := followed(strings.Repeat("export a=1\n", 4000), nil, nil)
+	if !strings.Contains(strings.Join(lost(got), ";"), "more than gragas follows") {
+		t.Errorf("lost %q", lost(got))
+	}
+	steps := followed("export a=1\nb\nc", nil, nil).Steps
+	if len(steps) != 2 || &steps[0].Vars[0] != &steps[1].Vars[0] {
+		t.Errorf("each step keeps a copy of its own: %+v", steps)
+	}
+}
+
+func TestTheRulesAskOfAWholeRunOnce(t *testing.T) {
+	t.Parallel()
+	for _, n := range []int{100, 400} {
+		f := followed(strings.Repeat("go test -run X ./p\n", n), nil, nil)
+		if got := audit.WholeAsks(f); got != n {
+			t.Errorf("%d runs: asked %d times", n, got)
+		}
+	}
+}
+
+func TestWhatABranchSetsCountsAsSet(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"env.sh": "export UPDATE_GOLDEN=1\n"}
+	for _, hook := range []string{
+		"if [ -n \"$CI\" ]; then export UPDATE_GOLDEN=1; fi",
+		"if [ -n \"$CI\" ]; then . ./env.sh; fi",
+		"for x in a; do declare -x UPDATE_GOLDEN=1; done",
+		"[ -z \"$CI\" ] || export UPDATE_GOLDEN=1",
+		"[ -z \"$CI\" ] || . ./env.sh",
+		"export UPDATE_GOLDEN\nUPDATE_GOLDEN=1",
+		"declare -x UPDATE_GOLDEN=1",
+		"typeset -x UPDATE_GOLDEN=1",
+	} {
+		all := map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test -count=1 ./...\n", "env.sh": files["env.sh"]}
+		if red, _ := judged(all); !slices.Equal(red, []string{audit.KeyGolden}) {
+			t.Errorf("%q: found %q", hook, red)
+		}
+	}
+	for _, hook := range []string{"set -e\nif x; then set +e; fi\na\nb", "set +e\nx && set -e\na\nb"} {
+		if got := said(followed(hook, nil, nil)); !slices.Contains(got, "~a") {
+			t.Errorf("%q: steps %q", hook, got)
+		}
+	}
+	// what a branch sets passes nothing
+	for _, hook := range []string{
+		"x && export GOFLAGS=-count=1", "x || export GOFLAGS=-count=1", "if x; then export GOFLAGS=-count=1; fi",
+		"if x; then GOFLAGS=-count=1; fi\nexport GOFLAGS",
+	} {
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test ./...\n"})
+		if !slices.Equal(red, []string{audit.KeyCached}) {
+			t.Errorf("%q: found %q", hook, red)
+		}
+	}
+	for _, hook := range []string{"[ -d web ] || cd web\nnpm test", "builtin cd web\nnpm test", "if x; then cd web; fi\nnpm test"} {
+		if got := followed(hook, map[string]string{"package.json": `{"scripts":{"test":"vitest run"}}`}, nil); len(got.Lost) == 0 {
+			t.Errorf("%q: nothing is lost, steps %q", hook, said(got))
+		}
+	}
+}
+
+func TestAProgramOfTheProjectIsNoKnownChecker(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"go.mod": "module example.com/app\n"}
+	for _, hook := range []string{"go run ./tools/golangci-lint", "go run ./tools/gotestsum ./...", "go run example.com/app/tools/golangci-lint"} {
+		if got := followed(hook, files, nil); len(got.Steps) != 0 || len(got.Lost) != 1 {
+			t.Errorf("%q: steps %q lost %q", hook, said(got), lost(got))
+		}
+	}
+	if got := followed("go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1 run", files, nil); len(got.Lost) != 0 {
+		t.Errorf("lost %q", lost(got))
+	}
+}
+
+func TestACallThatRunsWhatIsNotReadIsNamed(t *testing.T) {
+	t.Parallel()
+	for _, hook := range []string{"python3.12 x.py", "bun x.ts", "pwsh ./gate.ps1", "npx $TOOL run"} {
+		if got := followed(hook, nil, nil); len(got.Lost) != 1 {
+			t.Errorf("%q: steps %q lost %q", hook, said(got), lost(got))
+		}
+	}
+	for _, hook := range []string{"bash -c -e 'go test -update ./p'", "sh -c -- 'go test -update ./p'"} {
+		if got := said(followed(hook, nil, nil)); !slices.Equal(got, []string{"go test -update ./p"}) {
+			t.Errorf("%q: steps %q", hook, got)
+		}
+	}
+}

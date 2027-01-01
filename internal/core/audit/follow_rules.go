@@ -141,6 +141,38 @@ func switchedOn(s GateStep, name string) bool {
 	return ok && v != "" && v != "0" && v != "false"
 }
 
+// readings are the run as its variables surely are, and as they may be too. What
+// is red under either is red.
+func (r testRun) readings() []testRun {
+	if len(r.step.May) == 0 {
+		return []testRun{r}
+	}
+	may := r
+	may.step.Vars = slices.Concat(r.step.Vars, r.step.May)
+	return []testRun{r, may}
+}
+
+// mayUpdate and mayCache are updates and cached under either reading.
+func mayUpdate(s GateStep) bool {
+	if updates(s) {
+		return true
+	}
+	s.Vars = slices.Concat(s.Vars, s.May)
+	return len(s.May) > 0 && updates(s)
+}
+
+func (r testRun) mayCache() bool { return slices.ContainsFunc(r.readings(), testRun.cached) }
+
+// leftOut is the flag by which a run leaves tests out under either reading.
+func (r testRun) leftOut() string {
+	for _, o := range r.readings() {
+		if by := o.selects(); by != "" {
+			return by
+		}
+	}
+	return ""
+}
+
 // goFlag is the names a flag of go test goes by.
 func goFlag(name string) []string { return []string{"-" + name, "--" + name, "-test." + name} }
 
@@ -216,7 +248,8 @@ func hidesFlags(s GateStep) bool {
 		return false
 	}
 	flags, _ := variableOf(s, "GOFLAGS")
-	return run.runner == "go" && strings.Contains(flags, unknownWord) ||
+	maybe, _ := variableOf(GateStep{Vars: s.May}, "GOFLAGS")
+	return run.runner == "go" && strings.Contains(flags+maybe, unknownWord) ||
 		slices.ContainsFunc(run.args, func(a string) bool { return strings.HasPrefix(a, unknownWord) })
 }
 
@@ -249,11 +282,21 @@ func (r testRun) selects() string {
 	return ""
 }
 
-// wholeFor says o runs all that r leaves out: the same runner in the same gate,
-// with nothing left out.
-func (r testRun) wholeFor(o testRun) bool {
-	same := o.runner == r.runner && o.step.File == r.step.File && o.step.Hook == r.step.Hook
-	return same && o.step.Counts && !o.measures() && o.selects() == "" && (o.runner != "go" || slices.Contains(o.args, "./..."))
+// place is where a run stands: its runner, its gate and its folder.
+func (r testRun) place() [4]string {
+	return [4]string{r.runner, r.step.File, r.step.Hook, r.step.Away}
+}
+
+// wholes are the places where a run that counts leaves nothing out. It is asked
+// once of each run: asking every pair grows by the square of the runs.
+func wholes(runs []testRun, leftOut func(testRun) string) map[[4]string]bool {
+	out := map[[4]string]bool{}
+	for _, o := range runs {
+		if o.step.Counts && !o.measures() && leftOut(o) == "" && (o.runner != "go" || slices.Contains(o.args, "./...")) {
+			out[o.place()] = true
+		}
+	}
+	return out
 }
 
 // NoTestRun is why a key is not judged where the gates run no test that is
@@ -289,17 +332,18 @@ func reachedAt(rules RepoRules, key string, s GateStep, missing string) Finding 
 func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotChecked) {
 	all, pushed := testRuns(f)
 	var cached, selected, golden []Finding
+	whole := wholes(pushed, testRun.leftOut)
 	for _, r := range pushed {
-		if r.cached() {
+		if r.mayCache() {
 			cached = append(cached, reachedAt(rules, KeyCached, r.step, "this test run may take its answer from a cache"))
 		}
-		if by := r.selects(); by != "" && !slices.ContainsFunc(pushed, r.wholeFor) {
+		if by := r.leftOut(); by != "" && !whole[r.place()] {
 			selected = append(selected, reachedAt(rules, KeySelected, r.step,
 				"this test run leaves tests out ("+by+"), and no run of all of them is reached from the same gate"))
 		}
 	}
 	for _, s := range f.Steps {
-		if updates(s) {
+		if mayUpdate(s) {
 			golden = append(golden, reachedAt(rules, KeyGolden, s, "a gate writes golden files again, so a change to them passes"))
 		}
 	}
@@ -330,7 +374,7 @@ func LostFor(key string, lost []GateLost) []GateLost {
 		case KeyOwnScripts:
 			return l.Hook != "pre-push" && !l.AnyHook
 		case KeyCached, KeySelected:
-			return commitHook(l.Hook)
+			return commitHook(l.Hook) && !l.AnyHook
 		}
 		return false
 	})

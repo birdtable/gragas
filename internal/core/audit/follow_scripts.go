@@ -102,7 +102,7 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 		return []Finding{found(rules, KeyOwnScripts, "", 0, "there are scripts and no push hook lints or tests them")}, nil
 	}
 	lost := LostFor(KeyOwnScripts, f.Lost)
-	counted, swallowed := reachedKinds(f, linters, len(scripts.js) > 0)
+	counted, swallowed, elsewhere := reachedKinds(f, linters, len(scripts.js) > 0)
 	var missing []string
 	for _, want := range []struct {
 		kind   string
@@ -117,10 +117,15 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 		}
 	}
 	switch {
-	case len(missing) == 0:
+	case len(missing) == 0 && !f.Over:
 		return nil, nil
 	case len(lost) > 0:
 		return unjudged(lostWhy(lost))
+	}
+	for _, m := range missing {
+		if away := elsewhere[m]; away != "" {
+			return unjudged(m + " is run " + away + ", in another folder: run it from the root")
+		}
 	}
 	for _, m := range missing {
 		out = append(out, found(rules, KeyOwnScripts, gates[push].File, 1, "the push hook reaches no "+strings.TrimPrefix(m, "a ")+", and the project has scripts of its own"))
@@ -129,11 +134,13 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 }
 
 // reachedKinds is what the push hook reaches, by whether its failing counts.
-func reachedKinds(f Followed, linters []string, js bool) (counted, swallowed map[string]bool) {
-	counted, swallowed = map[string]bool{}, map[string]bool{}
+func reachedKinds(f Followed, linters []string, js bool) (counted, swallowed map[string]bool, elsewhere map[string]string) {
+	counted, swallowed, elsewhere = map[string]bool{}, map[string]bool{}, map[string]string{}
 	note := func(s GateStep, kinds []string) {
 		for _, k := range kinds {
-			if s.Counts {
+			if s.Away != "" {
+				elsewhere[k] = s.Away
+			} else if s.Counts {
 				counted[k] = true
 			} else {
 				swallowed[k] = true
@@ -150,7 +157,7 @@ func reachedKinds(f Followed, linters []string, js bool) (counted, swallowed map
 			note(s, []string{aTest})
 		}
 	}
-	return counted, swallowed
+	return counted, swallowed, elsewhere
 }
 
 // hookManager is the manager that sets the project's hooks from a file, "" for

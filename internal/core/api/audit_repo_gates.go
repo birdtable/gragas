@@ -22,8 +22,7 @@ import (
 func gateTargets(words project.Words, sources []audit.Source, say func(string) string) func(fs.FS) func(tool, name string) (audit.Target, string) {
 	return func(repo fs.FS) func(string, string) (audit.Target, string) {
 		read := func(file string) ([]byte, error) { return fs.ReadFile(repo, file) }
-		return audit.GateTargets(audit.TierInput{Repo: repo, Sources: sources, Say: say},
-			func(name string) (string, []string, []string, string) { return words.MakeTarget(read, name) })
+		return audit.GateTargets(audit.TierInput{Repo: repo, Sources: sources, Say: say}, words.MakeTargets(read))
 	}
 }
 

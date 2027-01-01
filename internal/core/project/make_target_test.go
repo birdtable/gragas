@@ -31,3 +31,23 @@ func TestATargetReadInPartGivesItsRecipeAndWhy(t *testing.T) {
 		}
 	}
 }
+
+func TestAMakefileIsReadOnceForItsTargets(t *testing.T) {
+	t.Parallel()
+	reads := 0
+	target := ciWords(t).MakeTargets(func(name string) ([]byte, error) {
+		if name != "Makefile" {
+			return nil, fs.ErrNotExist
+		}
+		reads++
+		return []byte(".PHONY: a b\na:\n\techo a\nb:\n\techo b\n"), nil
+	})
+	for _, name := range []string{"a", "b", "a"} {
+		if _, _, recipe, why := target(name); why != "" || len(recipe) != 1 {
+			t.Errorf("%s: %q %q", name, recipe, why)
+		}
+	}
+	if reads != 1 {
+		t.Errorf("read %d times", reads)
+	}
+}

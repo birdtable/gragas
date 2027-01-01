@@ -64,6 +64,10 @@ type FollowInput struct {
 // GateStep is one command a gate reaches.
 type GateStep struct {
 	Words, Vars []string
+	// May are the assignments that may or may not hold at the step.
+	May []string
+	// Away says the step runs in a folder that is not the root, and by what.
+	Away string
 	// Counts says its failing fails the gate.
 	Counts bool
 	// Hook is the git hook that reaches it, "" for a workflow.
@@ -96,6 +100,8 @@ type Followed struct {
 	Scripts []GateStep
 	Steps   []GateStep
 	Lost    []GateLost
+	// Over says the bound was passed, so that part of the gates was not read.
+	Over bool
 }
 
 // followDepth ends a chain of calls that never repeats a name.
@@ -137,8 +143,10 @@ func (f *follower) spend(cost int) bool {
 		return true
 	}
 	if !f.over {
-		f.over = true
+		f.over, f.out.Over = true, true
 		f.lose("the calls are more than gragas follows")
+		// what is not read after this may be any gate's
+		f.out.Lost[len(f.out.Lost)-1].AnyHook = true
 	}
 	return false
 }
@@ -204,7 +212,7 @@ func (f *follower) call(words []string, s shellState) bool {
 	case name == "npm" || name == "pnpm" || name == "yarn":
 		return f.packageScript(name, words[1:], s)
 	case slices.Contains([]string{"sh", "bash", "dash", "ksh"}, name):
-		f.handed(words[1:], s)
+		return f.handed(words[1:], s)
 	case name == "xargs":
 		f.lose("xargs runs what it is given, which is not followed")
 	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/"):
@@ -265,6 +273,7 @@ func (f *follower) target(tool, name string, s shellState) {
 	f.into(tool+" "+name, func() {
 		// what is read of a target is followed, whatever else of it is not
 		key := tool + " " + name
+		f.spend(callCost)
 		made, ok := f.made[key]
 		if !ok {
 			made.t, made.why = f.in.Target(tool, name)
@@ -279,7 +288,8 @@ func (f *follower) target(tool, name string, s shellState) {
 		}
 		// a failed command ends a target, so each one counts
 		for _, run := range t.Runs {
-			inner := shellState{errexit: !run.Loose, pipefail: run.Pipefail, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars), away: run.Away}
+			f.spend(len(s.vars))
+			inner := shellState{errexit: !run.Loose, pipefail: run.Pipefail, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars), may: s.may, away: run.Away}
 			f.shell(t.File, run.Text, inner)
 		}
 	})
@@ -287,30 +297,39 @@ func (f *follower) target(tool, name string, s shellState) {
 
 // handed follows what a shell is given: a script by its path, or after -c its
 // text.
-func (f *follower) handed(args []string, s shellState) {
-	inner := shellState{counts: s.counts, last: true, vars: s.vars, away: s.away}
+func (f *follower) handed(args []string, s shellState) bool {
+	inner := shellState{counts: s.counts, last: true, vars: s.vars, may: s.may, away: s.away}
+	text := false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "--rcfile" || a == "--init-file":
 			i++
 		case strings.HasPrefix(a, "--"):
-		case strings.HasPrefix(a, "-") && strings.Contains(a, "c") && i+1 < len(args):
-			f.shell("sh -c", args[i+1], inner)
-			return
 		case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+"):
-			if strings.HasSuffix(a, "o") && i+1 < len(args) {
+			on := a[0] == '-'
+			valued := strings.HasSuffix(a, "o") && i+1 < len(args)
+			// it reads the commands and runs none
+			if on && (strings.Contains(a, "n") || valued && args[i+1] == "noexec") {
+				return false
+			}
+			text = text || on && strings.Contains(a, "c")
+			if valued {
 				inner.set([]string{a, args[i+1]})
 				i++
 				continue
 			}
 			inner.set([]string{a})
+		case text:
+			f.shell("sh -c", a, inner)
+			return true
 		default:
 			f.script(a, false, inner)
-			return
+			return true
 		}
 	}
 	f.lose("a shell reads its commands from elsewhere")
+	return true
 }
 
 // open reads a script of the project for s, and says whether it did.
@@ -362,7 +381,7 @@ func (f *follower) script(file string, itself bool, s shellState) {
 	}
 	f.reached(p, s.counts)
 	f.into(p, func() {
-		f.shell(p, text, shellState{errexit: errexit, pipefail: s.pipefail, counts: s.counts, last: true, vars: s.vars})
+		f.shell(p, text, shellState{errexit: errexit, pipefail: s.pipefail && !itself, counts: s.counts, last: true, vars: s.vars, may: s.may})
 	})
 }
 
@@ -455,7 +474,7 @@ func (f *follower) ran(manager, name string, handed bool, scripts map[string]str
 	f.into(manager+" run "+name, func() {
 		for _, n := range all {
 			if scripts[n] != "" {
-				f.shell("package.json", scripts[n], shellState{counts: s.counts, last: true, vars: s.vars})
+				f.shell("package.json", scripts[n], shellState{counts: s.counts, last: true, vars: s.vars, may: s.may})
 			}
 		}
 	})

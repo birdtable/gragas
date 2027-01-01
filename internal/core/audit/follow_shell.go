@@ -1,8 +1,10 @@
 package audit
 
 import (
+	"cmp"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -19,6 +21,10 @@ type shellState struct {
 	// alone holds. exporting says set -a is on.
 	vars, locals []string
 	exporting    bool
+	// may are the assignments of a statement that may not have run, and
+	// mayLocals those among them the shell alone holds. They count for what can
+	// go red, and never for what passes.
+	may, mayLocals []string
 	// away says the shell has left the root, and by what.
 	away string
 }
@@ -27,6 +33,7 @@ type shellState struct {
 func (s *shellState) keep(o shellState) {
 	s.errexit, s.pipefail, s.exporting = o.errexit, o.pipefail, o.exporting
 	s.vars, s.locals, s.away = o.vars, o.locals, o.away
+	s.may, s.mayLocals = o.may, o.mayLocals
 }
 
 // assign notes an assignment that stands alone: it is handed on where the name
@@ -41,13 +48,33 @@ func (s *shellState) assign(a string) {
 	s.locals = append(slices.Clone(s.locals), a)
 }
 
+// branch takes over what a statement that may not have run left behind: o
+// started from s. What it may set, turn off or move to is taken; what it may
+// set or turn on passes nothing.
+func (s *shellState) branch(o shellState) {
+	s.errexit, s.pipefail = s.errexit && o.errexit, s.pipefail && o.pipefail
+	s.exporting = s.exporting || o.exporting
+	s.may = slices.Concat(o.may, o.vars[len(s.vars):])
+	s.mayLocals = slices.Concat(o.mayLocals, o.locals[len(s.locals):])
+	s.away = cmp.Or(o.away, s.away)
+}
+
 // export hands on the value the shell holds for name.
 func (s *shellState) export(name string) {
+	for _, a := range s.mayLocals {
+		if strings.HasPrefix(a, name+"=") {
+			s.may = append(slices.Clone(s.may), a)
+		}
+	}
 	for _, a := range slices.Backward(s.locals) {
 		if strings.HasPrefix(a, name+"=") {
 			s.vars = append(slices.Clone(s.vars), a)
 			return
 		}
+	}
+	// no value yet: the name is handed on, so a later assignment is too
+	if !slices.ContainsFunc(s.vars, func(a string) bool { return strings.HasPrefix(a, name+"=") }) {
+		s.vars = append(slices.Clone(s.vars), name+"=")
 	}
 }
 
@@ -69,6 +96,9 @@ func (f *follower) shell(file, text string, s shellState) shellState {
 	start := f.at.Line
 	defer func() { f.at.Line = start }()
 	for i, stmt := range parsed.Stmts {
+		if f.over {
+			break
+		}
 		if own && (start > 0 || file == f.at.File) {
 			f.at.Line = max(start, 1) + int(stmt.Pos().Line()) - 1
 		}
@@ -83,6 +113,9 @@ func (f *follower) shell(file, text string, s shellState) shellState {
 func (f *follower) statements(stmts []*syntax.Stmt, s *shellState) {
 	last := s.last
 	for i, stmt := range stmts {
+		if f.over {
+			break
+		}
 		s.last = last && i == len(stmts)-1
 		f.statement(stmt, s)
 	}
@@ -96,16 +129,7 @@ func (f *follower) statement(stmt *syntax.Stmt, s *shellState) {
 	case *syntax.CallExpr:
 		f.command(c, s, counts)
 	case *syntax.DeclClause:
-		for _, a := range c.Args {
-			f.substituted(a, *s)
-			switch {
-			case c.Variant.Value != "export" || a.Name == nil:
-			case a.Naked:
-				s.export(a.Name.Value)
-			case a.Value != nil:
-				s.vars = append(slices.Clone(s.vars), a.Name.Value+"="+wordText(a.Value))
-			}
-		}
+		f.declare(c, s)
 	case *syntax.BinaryCmd:
 		f.binary(c, s, stmt.Background || stmt.Negated)
 	case *syntax.Block:
@@ -126,15 +150,43 @@ func (f *follower) statement(stmt *syntax.Stmt, s *shellState) {
 		inner := *s
 		inner.counts = false
 		syntax.Walk(c, func(n syntax.Node) bool {
-			if call, ok := n.(*syntax.CallExpr); ok {
-				f.command(call, &inner, false)
-				return false
+			switch x := n.(type) {
+			case *syntax.CallExpr:
+				f.command(x, &inner, false)
+			case *syntax.DeclClause:
+				f.declare(x, &inner)
+			default:
+				return true
 			}
-			return true
+			return false
 		})
-		if inner.away != "" {
-			s.away = inner.away
+		s.branch(inner)
+		f.spend(len(s.may) + len(s.mayLocals))
+	}
+}
+
+// declare reads export, declare and their like. What each assignment copies is
+// counted in the bound.
+func (f *follower) declare(c *syntax.DeclClause, s *shellState) {
+	exported := c.Variant.Value == "export"
+	for _, a := range c.Args {
+		f.substituted(a, *s)
+		switch {
+		case a.Name == nil:
+			flags := ""
+			if a.Value != nil {
+				flags = wordText(a.Value)
+			}
+			exported = exported || strings.HasPrefix(flags, "-") && strings.Contains(flags, "x")
+			continue
+		case !a.Naked && a.Value != nil && exported:
+			s.vars = append(slices.Clone(s.vars), a.Name.Value+"="+wordText(a.Value))
+		case !a.Naked && a.Value != nil:
+			s.assign(a.Name.Value + "=" + wordText(a.Value))
+		case exported:
+			s.export(a.Name.Value)
 		}
+		f.spend(len(s.vars) + len(s.locals))
 	}
 }
 
@@ -151,16 +203,20 @@ func (f *follower) binary(c *syntax.BinaryCmd, s *shellState, loose bool) {
 		f.statement(c.X, &left)
 		right.keep(left)
 		f.statement(c.Y, &right)
-		s.keep(right)
+		s.keep(left)
+		s.branch(right)
+		f.spend(len(s.may) + len(s.mayLocals))
 	case syntax.OrStmt:
 		// an exit on the right stops the shell whether or not errexit is on
 		left.counts = held && (exits(c.Y) || counts && fails(c.Y))
 		left.last = left.last || left.counts
 		f.statement(c.X, &left)
 		right.keep(left)
-		right.counts, right.errexit = false, false
+		right.counts = false
 		f.statement(c.Y, &right)
 		s.keep(left)
+		s.branch(right)
+		f.spend(len(s.may) + len(s.mayLocals))
 	default:
 		left.counts, right.counts = counts && s.pipefail, counts
 		left.last, right.last = true, true
@@ -181,14 +237,33 @@ func exits(stmt *syntax.Stmt) bool {
 		return !bareExit(last) && exits(last)
 	case *syntax.CallExpr:
 		_, words := callWords(c)
-		return bareExit(stmt) || len(words) == 2 && (words[0] == "exit" || words[0] == "return") && words[1] != "0"
+		if bareExit(stmt) {
+			return true
+		}
+		if len(words) != 2 || words[0] != "exit" && words[0] != "return" {
+			return false
+		}
+		status, err := strconv.Atoi(words[1])
+		return err == nil && status != 0
 	}
 	return false
 }
 
 func bareExit(stmt *syntax.Stmt) bool {
 	c, ok := stmt.Cmd.(*syntax.CallExpr)
-	return ok && len(c.Args) == 1 && c.Args[0].Lit() == "exit"
+	if !ok || len(c.Args) == 0 || c.Args[0].Lit() != "exit" {
+		return false
+	}
+	return len(c.Args) == 1 || len(c.Args) == 2 && slices.Contains([]string{"$?", `"$?"`, "${?}"}, printed(c.Args[1]))
+}
+
+// printed is a word as it is written.
+func printed(w *syntax.Word) string {
+	var b strings.Builder
+	if err := syntax.NewPrinter().Print(&b, w); err != nil {
+		return ""
+	}
+	return b.String()
 }
 
 // fails says a statement ends with a failure, whatever ran before.
@@ -236,6 +311,7 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 		// an assignment alone holds for the lines below
 		for _, a := range assigns {
 			s.assign(a)
+			f.spend(len(s.vars) + len(s.locals))
 		}
 		return
 	}
@@ -245,9 +321,14 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 		s.set(words[1:])
 		return
 	case "cd", "pushd":
-		if atRoot(c.Args[len(c.Args)-len(words)+1:]) {
+		to := ""
+		if len(words) == 2 {
+			to = printed(c.Args[len(c.Args)-1])
+		}
+		switch {
+		case slices.Contains([]string{"$(git rev-parse --show-toplevel)", `"$(git rev-parse --show-toplevel)"`}, to):
 			s.away = ""
-		} else {
+		case !slices.Contains([]string{".", "./", "$PWD", `"$PWD"`}, to):
 			s.away = "after `" + strings.Join(words, " ") + "`"
 		}
 	case ".", "source":
@@ -256,29 +337,24 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	}
 	inner := *s
 	inner.counts = counts
-	inner.vars = slices.Concat(s.vars, assigns)
+	// shared where nothing is added: a copy for each command grows by the square
+	inner.vars = slices.Clip(s.vars)
+	if len(assigns) > 0 {
+		f.spend(len(s.vars))
+		inner.vars = slices.Concat(s.vars, assigns)
+	}
 	if f.unread(words) || f.call(words, inner) {
 		return
 	}
 	step := f.at
-	step.Words, step.Vars, step.Counts = words, inner.vars, counts
+	step.Words, step.Vars, step.May, step.Counts, step.Away = words, inner.vars, inner.may, counts, inner.away
+	// a step holds its variables, and the rules read them for each run
+	f.spend(1 + len(step.Vars) + len(step.May))
 	step.Chain = slices.Clone(f.at.Chain)
 	f.out.Steps = append(f.out.Steps, step)
 	if hidesFlags(step) {
 		f.lose("a test run's flags hold a variable, which may leave tests out or write files")
 	}
-}
-
-// atRoot says the folder of a cd is the root of the project, as it is written.
-func atRoot(args []*syntax.Word) bool {
-	if len(args) != 1 {
-		return false
-	}
-	var b strings.Builder
-	if err := syntax.NewPrinter().Print(&b, args[0]); err != nil {
-		return false
-	}
-	return slices.Contains([]string{".", "./", "$PWD", `"$PWD"`, "$(git rev-parse --show-toplevel)", `"$(git rev-parse --show-toplevel)"`}, b.String())
 }
 
 // set reads the options of set that say what a failure does.
@@ -333,7 +409,7 @@ func moving(wrapper string) []string {
 func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
 	for len(words) > 1 {
 		name := path.Base(words[0])
-		if !slices.Contains([]string{"exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
+		if !slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
 			break
 		}
 		if name == "command" && strings.HasPrefix(words[1], "-") {
