@@ -42,3 +42,6 @@ func Untrusted(dir string, err error) error { return untrusted(dir, err) }
 // Met is met, for the block's EPERM and EACCES, which a test cannot plant
 // without the block or an account that is refused a file.
 func Met(err error) string { return met(err) }
+
+// SystemName is systemName, which says what the system calls a folder.
+func SystemName(real string) (string, error) { return systemName(real) }
