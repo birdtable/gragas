@@ -25,6 +25,9 @@ type configGroup struct {
 	dir      string
 	bindings []audit.Binding
 	packages bool
+	// folders are those of the units the config governs, from the repository's
+	// root
+	folders []string
 }
 
 // configGroups are src's config files and their bindings, the root's first, then the
@@ -36,6 +39,7 @@ type configGroup struct {
 func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []unit, sc scoped) ([]configGroup, []model.NotChecked) {
 	var rows []model.NotChecked
 	held, packages := map[string][]audit.Binding{}, false
+	folders := map[string][]string{}
 	for i, u := range units {
 		bs := takenBy(sc.inUnit[i], src)
 		if len(bs) == 0 {
@@ -49,6 +53,7 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 			}
 			dir, packages = d, packages || d == "" && err == nil
 		}
+		folders[dir] = append(folders[dir], u.dir)
 		for _, b := range bs {
 			if !slices.Contains(held[dir], b) {
 				held[dir] = append(held[dir], b)
@@ -58,7 +63,7 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 	dirs := slices.Sorted(maps.Keys(held))
 	out := make([]configGroup, 0, len(dirs))
 	for _, d := range dirs {
-		out = append(out, configGroup{dir: d, bindings: inOrder(sc.all, held[d]), packages: d == "" && packages})
+		out = append(out, configGroup{dir: d, bindings: inOrder(sc.all, held[d]), packages: d == "" && packages, folders: folders[d]})
 	}
 	return out, rows
 }
@@ -127,7 +132,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		of[i] = readSource(ctx, configsOf{tree, l, in, units, sc}, in.Sources[i])
 	})
 	for i, src := range in.Sources {
-		rows = append(rows, of[i].rows...)
+		rows = append(append(rows, of[i].rows...), of[i].unrun...)
 		if len(of[i].rows) > 0 {
 			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
 		}
@@ -161,6 +166,8 @@ type sourceRead struct {
 	rows   []model.NotChecked
 	groups []configGroup
 	got    []audit.Result
+	// unrun are the rows of the configs that no command runs.
+	unrun []model.NotChecked
 }
 
 // at is group i as a row says it, nil where it is the source's one group.
@@ -199,12 +206,14 @@ func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead 
 			got, said := of.sc.by.group(ctx, read, of.l, src, g)
 			out.got, configs, bindings = append(out.got, got), append(configs, said...), append(bindings, g.bindings...)
 		} else {
-			out.got = append(out.got, checkGroup(ctx, one, src, g))
+			out.got = append(out.got, checkGroup(ctx, of.sc.judgedAt(one, folderOr(g.dir, of.l.Folder)), src, g))
 		}
 	}
 	if len(configs) > 0 {
 		of.sc.by.judgeLeft(src.Tool, configs, bindings, of.in.Tracked, out.got)
+		out.unrun = of.sc.by.unrun(of.tree, of.l, src.Tool, configs, of.units, of.in.Tracked)
 	}
+	out.unrun = append(out.unrun, of.sc.by.modulesUnrun(of.tree, of.l, src, of.units, of.sc.inUnit, of.in.Tracked)...)
 	return out
 }
 
@@ -225,33 +234,6 @@ func outOfTurn(turn *sync.Mutex, entries audit.Entries) audit.Entries {
 			return call(ctx, in)
 		}, version, why
 	}
-}
-
-// leftOut is each of the tool's bindings as not held: a config left out of the
-// read may be the one that switches its rule off.
-func leftOut(tool string, bs []audit.Binding) []audit.Judged {
-	var out []audit.Judged
-	for _, b := range bs {
-		if b.Tool == tool {
-			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " " + whyConfigLeft})
-		}
-	}
-	return out
-}
-
-// whyConfigLeft ends the reason of a binding whose config was left out.
-const whyConfigLeft = "was not compared"
-
-// unspoken is each binding of a group that its read gave no word of: it was not
-// compared there, whatever another package's config holds.
-func unspoken(bs []audit.Binding, judged []audit.Judged) []audit.Judged {
-	var out []audit.Judged
-	for _, b := range bs {
-		if !slices.ContainsFunc(judged, func(j audit.Judged) bool { return j.Rule == b.Rule && j.Tool == b.Tool && j.Key == b.Key }) {
-			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: whyUncompared})
-		}
-	}
-	return out
 }
 
 // checkGroup judges src's config file in g's folder against g's bindings. A

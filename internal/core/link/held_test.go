@@ -3,6 +3,7 @@ package link_test
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -73,6 +74,51 @@ func TestJoinedPresetSetsWhatThePresetSets(t *testing.T) {
 	for i, want := range []string{"map[rules:map[a:true]]", "map[rules:map[a:true b:true]]"} {
 		if said := fmt.Sprint(got[i].Binding.Options); said != want {
 			t.Errorf("with a alone judged, entry %d sets %s, want %s", i, said, want)
+		}
+	}
+}
+
+// TestHeldAgainstComparesExceptionsByWhatTheySay: both sides are decoded apart,
+// as two reads of a config are. Risk: equal exceptions read as a difference, or
+// another exception reads as held.
+func TestHeldAgainstComparesExceptionsByWhatTheySay(t *testing.T) {
+	t.Parallel()
+	read := func(excepts ...string) []plugin.Entry {
+		v, err := canon.Decode([]byte(`{"key":"k","on":true,"severity":"error","except":[` +
+			strings.Join(excepts, ",") + `]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var e plugin.Entry
+		if err := e.FromCanon(v); err != nil {
+			t.Fatal(err)
+		}
+		return []plugin.Entry{e}
+	}
+	const (
+		tests = `{"files":["test/**"],"on":true,"severity":"warning","value":{"max":4}}`
+		gen   = `{"outside":["gen/**"],"on":false}`
+		cut   = `{"on":true,"partial":true,"at":"a/overrides"}`
+	)
+	other := func(from, to string) string { return strings.Replace(tests, from, to, 1) }
+	for name, c := range map[string]struct {
+		want, got []plugin.Entry
+		word      link.HeldWord
+	}{
+		"the same":                {read(tests, gen), read(tests, gen), link.HeldAsSet},
+		"in another order":        {read(tests, gen), read(gen, tests), link.HeldDiffers},
+		"another severity":        {read(tests), read(other(`"warning"`, `"error"`)), link.HeldDiffers},
+		"another on":              {read(tests), read(other(`"on":true`, `"on":false`)), link.HeldDiffers},
+		"another value":           {read(tests), read(other(`4`, `5`)), link.HeldDiffers},
+		"another folder in files": {read(tests), read(other(`test/**`, `src/**`)), link.HeldDiffers},
+		"another place in at":     {read(cut), read(strings.Replace(cut, "a/", "b/", 1)), link.HeldDiffers},
+		"one more here":           {read(tests), read(tests, gen), link.HeldDiffers},
+		"one more there":          {read(tests, gen), read(tests), link.HeldDiffers},
+		"one twice for another":   {read(tests, gen), read(tests, tests), link.HeldDiffers},
+	} {
+		got := link.HeldAgainst([]link.HeldEntry{{Key: "k", On: true}}, c.want, c.got)
+		if len(got) != 1 || got[0].Word != c.word {
+			t.Errorf("%s: got %+v, want %s", name, got, c.word)
 		}
 	}
 }

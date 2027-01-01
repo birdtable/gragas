@@ -29,6 +29,8 @@ import (
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, rule model.WaiveRule) (*Change, *model.Refusal, error) {
 	at := la.at(la.PinFile, "waive "+rule.Rule)
+	// whether the plan made last changes a placed file
+	stale := false
 	return ledgerChange(ctx, p, ask, ledgerAsk[model.Pin, model.WaiveRule, project.Waived]{kind: skipLedger(p), at: at, req: rule,
 		held: func(l project.Loaded) error { return waiveNested(p, l, ask, rule) }}, ledgerWrite[project.Waived]{
 		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string, mask func(string) string) (model.Plan, error) {
@@ -40,8 +42,9 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 			}
 			var byFolder map[string]project.Said
 			var still []model.Section
+			stale = false
 			if !w.got.Already {
-				byFolder, still = ownStillWins(ctx, p, la, w.got, mask)
+				byFolder, still, stale = ownStillWins(ctx, p, la, w.got, mask)
 			}
 			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got, byFolder, mask)
 			if err != nil {
@@ -49,10 +52,19 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 			}
 			out := planWaive(w, lines, command, mask)
 			out.Sections = append(out.Sections, still...)
+			if stale {
+				out.Sections = append(out.Sections, model.Section{Title: "what you do next", Lines: []string{"once this is applied: " + presetApplyLine + ", which writes the placed files again"}})
+			}
 			return out, nil
 		},
 		render:    func(was []byte, g project.Waived) ([]byte, error) { return project.AddSkip(was, g.Skip) },
 		unchanged: standingWithNoEnd,
+		next: func() string {
+			if stale {
+				return presetApplyLine
+			}
+			return ""
+		},
 		closing: func(g project.Waived, say func(string) string) string {
 			return "a skip of " + say(g.Skip.Rule) + " is written in the pin"
 		},

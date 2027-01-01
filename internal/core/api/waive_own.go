@@ -26,10 +26,11 @@ const ownWinsTitle = "your own lines that still win over this waiver, each to ta
 // as if the waiver were enough where that is not known. It ends no plan, since a
 // waiver is recorded whatever the files say. byFolder is, of a waived folder,
 // what is said of a tool whose next build does not leave the rule out there.
-func ownStillWins(ctx context.Context, p port.Ports, la LedgerAsk, g project.Waived, mask func(string) string) (byFolder map[string]project.Said, _ []model.Section) {
+// stale is whether that build changes a file the project has placed.
+func ownStillWins(ctx context.Context, p port.Ports, la LedgerAsk, g project.Waived, mask func(string) string) (byFolder map[string]project.Said, _ []model.Section, stale bool) {
 	l, err := loadAtLock(ctx, p, la.Start, la.PinFile, la.Project)
 	if err != nil || l.Records.Lock.ReleaseVersion() == "" || len(l.Records.Lock.Tools) == 0 {
-		return nil, nil
+		return nil, nil, false
 	}
 	rule := g.Skip.Rule
 	// the files are built as the next build will, with this waiver in the pin
@@ -38,16 +39,40 @@ func ownStillWins(ctx context.Context, p port.Ports, la LedgerAsk, g project.Wai
 	r, err := readProjectPlaces(ctx, p, PlacesAsk{Start: la.Start, PinFile: la.PinFile, Project: la.Project, keep: with}, mask)
 	if err != nil {
 		why := Reason(err)
-		return unbuiltByFolder(g, waivedTools(g), why), weakerLines{own: ownSettings{say: mask}}.saidSection(ownWinsTitle, []project.Said{unreadOwn(rule, "your files were", why)})
+		return unbuiltByFolder(g, waivedTools(g), why), weakerLines{own: ownSettings{say: mask}}.saidSection(ownWinsTitle, []project.Said{unreadOwn(rule, "your files were", why)}), false
 	}
 	w := r.weaker
 	w.own.keep, w.seen = newKeeping(p, r.l.PinPath, mask), &weakerSeen{}
 	tools := slices.DeleteFunc(waivedTools(g), func(tool string) bool { return !slices.Contains(r.files.tools(), tool) })
 	if w.own.release != nil && len(w.own.release.open) > 0 {
 		const why = "a plugin is not approved yet"
-		return unbuiltByFolder(g, tools, why), w.saidSection(ownWinsTitle, []project.Said{unreadOwn(rule, "your files were", why)})
+		return unbuiltByFolder(g, tools, why), w.saidSection(ownWinsTitle, []project.Said{unreadOwn(rule, "your files were", why)}), false
 	}
-	return notLeftOut(g, tools, r.l.Folder, r.files.undone), w.saidSection(ownWinsTitle, w.winsOver(ctx, g))
+	return notLeftOut(g, tools, r.l.Folder, r.files.undone), w.saidSection(ownWinsTitle, w.winsOver(ctx, g)), changesPlaced(ctx, p, la, r, mask)
+}
+
+// changesPlaced is whether a file the project has placed is built another way
+// with the waiver, as with holds it, than without it. A file that was already
+// old before the waiver is not the waiver's.
+func changesPlaced(ctx context.Context, p port.Ports, la LedgerAsk, with projectPlaces, mask func(string) string) bool {
+	ask := PlacesAsk{Start: la.Start, PinFile: la.PinFile, Project: la.Project, keep: newKeeping(p, with.l.PinPath, mask)}
+	without, err := readProjectPlaces(ctx, p, ask, mask)
+	if err != nil {
+		return false
+	}
+	built := func(f toPlace) map[string]string {
+		out := map[string]string{}
+		for _, file := range slices.Concat(f.files, f.shown) {
+			out[file.Path()] = string(file.Data)
+		}
+		return out
+	}
+	now, was := built(with.files), built(without.files)
+	return slices.ContainsFunc(with.l.Records.Lock.Tools, func(t model.LockFile) bool {
+		a, kept := now[t.Path]
+		b, had := was[t.Path]
+		return kept != had || a != b
+	})
 }
 
 // waivedTools are the tools the rule of g binds, each once.

@@ -4,7 +4,6 @@ package coreapi
 
 import (
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -41,25 +40,46 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 	if err != nil {
 		return nil, fmt.Errorf("the line that lists the staged files' rules: %w", err)
 	}
+	// check takes a folder, which says the line's own where it is run from above it
+	var checkAbove string
+	if files.below != "" {
+		if checkAbove, err = lineOrWords(ask.Line, []string{"gragas", "check", files.below}); err != nil {
+			return nil, fmt.Errorf("the line that runs check from the repository's root: %w", err)
+		}
+	}
 	hook := func(tier, key, text, note string) model.WiringLine {
-		wl := model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text}
 		place := files.hook(tier, key, ask.Tiers.table.Wired[tier])
-		if path.Dir(place.File) == gitHooks {
+		if inGitsHooks(place.File) {
 			note = strings.TrimPrefix(note+". git's own hook is not in the repository, so check cannot see it", ". ")
 		}
-		return atPlace(wl, place, note)
+		return atPlace(model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text}, place, note)
+	}
+	checkHook := func(tier string) model.WiringLine {
+		wl := hook(tier, "gragas", check, "")
+		if files.runsAbove(wl.Place) {
+			wl.Text = checkAbove
+		}
+		return wl
 	}
 	pointer := model.WiringLine{Kind: model.WiringPointer, Text: PointerLine}
-	out := []model.WiringLine{hook(model.TierPreCommit, "gragas", check, ""), hook(model.TierPrePush, "gragas", check, "")}
+	out := []model.WiringLine{checkHook(model.TierPreCommit), checkHook(model.TierPrePush)}
 	out = append(append(out, inCI...), atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"))
 	// said once, for both hook lines: the setting it names moves every hook
-	if path.Dir(out[0].Place.File) == gitHooks {
+	if inGitsHooks(out[0].Place.File) {
 		out[0].Where += ". " + toTheRepositorysHooks
 	}
 	if rules != "" {
 		// above check: a hook ends with its last command's code, which has to be check's
 		optional := hook(model.TierPreCommit, "gragas-rules", rules, rulesSays)
 		optional.Optional = true
+		text, how, err := files.fromTheTop(ask.Line, optional.Text, optional.Place)
+		if err != nil {
+			return nil, fmt.Errorf("the line that lists the staged files' rules: %w", err)
+		}
+		optional.Text = text
+		if how != "" {
+			optional.Where += "; " + how
+		}
 		out = slices.Insert(out, 0, optional)
 	}
 	for _, line := range ignore {

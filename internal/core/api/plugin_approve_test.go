@@ -238,3 +238,21 @@ func TestShowPluginShowsWhereTheToolIsInstalled(t *testing.T) {
 		}
 	}
 }
+
+// TestAnApprovalHoldsThePackageLine: the approval of a plugin that gives
+// wiring.run_line_config holds that line, the tool filled and {config} as
+// written.
+// Risk: a person approves without having read a command init prints later.
+func TestAnApprovalHoldsThePackageLine(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	var b porttest.Bundles
+	manifest := strings.NewReplacer(`"needs": []`, `"needs": ["run-line-config"]`,
+		`"delivery": "none", "extends": false`, `"delivery": "extend", "extends": true, "wiring": {"run_line": "{tool}", "run_line_config": "{tool} -p {config}"}`,
+	).Replace(string(listManifest("zed", "1.0.0")))
+	b.Put("r", model.PluginRef{Name: "zed", Version: "1.0.0"}, []byte(manifest), listWasm())
+	got, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, nil, "r", "zed")
+	if err != nil || got.RunLineConfig != "standin -p {config}" {
+		t.Errorf("ShowPlugin = %q, %v; want the package line", got.RunLineConfig, err)
+	}
+}

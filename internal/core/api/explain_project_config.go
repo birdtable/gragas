@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -26,7 +27,7 @@ func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project
 	for _, rd := range r.ask.Readers.Rows {
 		none := rd.Kind == audit.KindNoConfig
 		if rd.Tool == tool && (none || len(rd.Files) > 0 && rd.Kind != kindCountOnly) {
-			if way, err := r.givesWay(ctx, rd); err != nil {
+			if way, err := r.rowGivesWay(ctx, rd); err != nil {
 				return nil, err
 			} else if way {
 				break
@@ -42,6 +43,19 @@ func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project
 		}
 	}
 	return r.pluginConfigOf(ctx, tool, dir)
+}
+
+// rowGivesWay is whether rd gives way to the installed plugin of its tool, by
+// that plugin's manifest or as givesWay has it.
+func (r *projectRead) rowGivesWay(ctx context.Context, rd Reader) (bool, error) {
+	m, found, err := r.manifestOf(ctx, rd.Tool)
+	if err != nil {
+		return false, err
+	}
+	if found && slices.ContainsFunc(sourcesOf([]Reader{rd}), func(s audit.Source) bool { return givesWayTo(s, m) }) {
+		return true, nil
+	}
+	return r.givesWay(ctx, rd)
 }
 
 // givesWay is whether rd gives way to the plugin of the release the lock holds,

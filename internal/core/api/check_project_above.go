@@ -25,10 +25,7 @@ func (c *placedCheck) above(repo fs.FS, tool string) {
 	if c.l.Folder == "" || m.Config == nil || m.Config.AtRepository == nil || s == nil || s.Argv == nil {
 		return
 	}
-	words := "the words that name its placed file"
-	if i := slices.IndexFunc(s.Argv.Argv, func(w string) bool { return strings.HasPrefix(w, "-") }); i >= 0 {
-		words, _, _ = strings.Cut(s.Argv.Argv[i], "=")
-	}
+	words := pointedBy(s)
 	said := map[string]bool{}
 	for _, name := range c.from.spellings(tool, m.Config.Files) {
 		stop, onWay, err := c.atRoot(repo, name)
@@ -46,10 +43,7 @@ func (c *placedCheck) above(repo fs.FS, tool string) {
 			continue
 		}
 		msg := tool + " takes " + plugin.Shown(stop) + " when it runs without " + plugin.Shown(words)
-		fix := "delete it, so that the placed file is the one config of " + tool
-		if own, ok := c.from.owns[tool]; ok {
-			fix = "move its lines to " + path.Join(c.l.Folder, ".gragas", presetsDir, tool, own) + " and delete it"
-		}
+		fix := c.from.ownFix(c.l.Folder, tool)
 		if onWay {
 			msg = "gragas doesn't look behind " + plugin.Shown(stop) + " for a config of " + tool
 			fix = "make it a folder of the repository's own"

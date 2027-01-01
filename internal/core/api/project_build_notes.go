@@ -57,6 +57,12 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	if o.ways == nil {
 		noteLines(lines, to)
 		to.asked = append(to.asked, lines...)
+		if m.Wiring != nil && m.Wiring.RunLineConfig != nil {
+			if to.gives == nil {
+				to.gives = map[string]plugin.Tool{}
+			}
+			to.gives[m.Tool] = m
+		}
 	}
 	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
 	o.ways.take(m.Tool, lines...)
@@ -282,19 +288,4 @@ func whyLeft(r model.Rule, m plugin.Tool, units []unit, out dropped) (why leftFo
 		}
 	}
 	return leftFor{why: leftForKind}, !applies
-}
-
-// boundTo are the active and trial rules of book that bind tool below the last
-// rung at one of targets, or at any target where targets is nil.
-func boundTo(book model.Book, tool string, targets []plugin.Target) []model.Rule {
-	var out []model.Rule
-	for _, r := range book.Rules {
-		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
-			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != "" &&
-				(targets == nil || slices.Contains(targets, plugin.Target(b.Target)))
-		}) {
-			out = append(out, r)
-		}
-	}
-	return out
 }

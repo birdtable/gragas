@@ -1,0 +1,3 @@
+go test fuzz v1
+string(".github/workflows/ci.yml")
+string("- run: x \\\n    y\r\n- run: z")

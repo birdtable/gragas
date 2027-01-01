@@ -31,15 +31,8 @@ const npmScriptsFile = "package.json"
 // and the project has, nothing looked at names. A tier table with no file to
 // look in reads none.
 func (c *placedCheck) namedFiles(ctx context.Context, repo fs.FS) {
-	var places []string
-	for _, wired := range c.ask.Tiers.table.Wired {
-		places = append(places, wired...)
-	}
-	looks := len(places) > 0
-	places = append(places, c.ask.Tiers.table.Taskfiles...)
-	places = append(places, npmScriptsFile)
-	slices.Sort(places)
-	places = slices.Compact(places)
+	places := c.lookedIn()
+	looks := len(c.ask.Tiers.table.Wired) > 0
 	if !looks {
 		places = nil
 	}
@@ -68,6 +61,22 @@ func (c *placedCheck) namedFiles(ctx context.Context, repo fs.FS) {
 		}
 		c.namedFile(ctx, repo, places, tool, s, rel)
 	}
+}
+
+// lookedIn are the places of the files check reads for a project's commands.
+func (c *placedCheck) lookedIn() []string { return c.ask.Tiers.commandPlaces() }
+
+// commandPlaces are the places of the files that may hold a command of a
+// project's.
+func (t TierTable) commandPlaces() []string {
+	var places []string
+	for _, wired := range t.table.Wired {
+		places = append(places, wired...)
+	}
+	places = append(places, t.table.Taskfiles...)
+	places = append(places, npmScriptsFile)
+	slices.Sort(places)
+	return slices.Compact(places)
 }
 
 // namedFile looks for the one placed file rel of tool.

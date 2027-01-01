@@ -212,6 +212,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		ci.released = readReleased(p.Tree, got.held)
+		ci.packages = packageLines{words: words, places: LoadTiers(p.Assets).table.Wired[string(model.WiringCI)]}
+		ask := ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}
+		if ci.packages.dirs, err = packageFolders(ctx, p, root, pinned.Pin, ci.released, ask); err != nil {
+			return model.Plan{}, err
+		}
 		return pl, ci.then(targets, say, refusedInit(ch, pl.Delta.Changes, targets, code, brings))
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
@@ -282,18 +287,4 @@ func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model
 		f.list = v.list
 	}
 	return f.answering(p, root, got)
-}
-
-// initUnits reads the packages of the project at root, and the nested projects,
-// held to no merge base, under the pin it is given, for f and the release's book.
-func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, project.Nested, error) {
-	return func(pin model.Pin) ([]unit, project.Nested, error) {
-		at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
-		repo, err := p.Tree.FS(root)
-		if err != nil {
-			return nil, project.Nested{}, err
-		}
-		out, _, nested, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
-		return out, nested, err
-	}
 }

@@ -2,7 +2,9 @@ package coreapi
 
 import (
 	"errors"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,4 +162,65 @@ func ownLock(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// TestABuiltFileOfAFolderIsTheProjectsOwn: in a project below the repository's
+// root the built file in its folder is given by that folder's lock, and no
+// other file of it: not one the lock holds other bytes of, not the project's
+// settings, and not to a config of a folder below or beside the project's.
+// Planted: any config's folder taken for the project's (the last two red).
+func TestABuiltFileOfAFolderIsTheProjectsOwn(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ config, glob, want string }{
+		"as built":              {config: "svc/tsconfig.json", glob: ownBuilt},
+		"changed":               {config: "svc/tsconfig.json", glob: ".gragas/presets/tsc/other.json", want: "changed since"},
+		"not held":              {config: "svc/tsconfig.json", glob: ".gragas/presets/tsc/settings.json", want: "not in the lock"},
+		"the project's setting": {config: "svc/tsconfig.json", glob: ".gragas/project.json", want: "config.project: true"},
+		"a config below":        {config: "svc/pkg/tsconfig.json", glob: ownBuilt, want: "config.project: true"},
+		"a config beside":       {config: "web/tsconfig.json", glob: ownBuilt, want: "config.project: true"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{
+				"svc/" + ownBuilt: "{}", "svc/.gragas/presets/tsc/settings.json": "{}",
+				"svc/.gragas/presets/tsc/other.json": "changed", "svc/.gragas/project.json": "{}",
+				"svc/" + project.LockPath: ownLock(t),
+			}
+			w := porttest.NewWorld(t)
+			root := w.Seed("/repo", files)
+			w.Track(root, slices.Collect(maps.Keys(files))...)
+			w.SeedRepo(root, porttest.Repo{Index: files})
+			scratch := w.Seed("/scratch", nil)
+			ports := w.Ports()
+			r := pluginRead{folder: "svc", root: root, tree: ports.Tree, writer: ports.Writer,
+				history: func() (port.History, error) { return ports.History, nil }}
+			no := false
+			m := plugin.Tool{Tool: "tsc", Config: &plugin.ToolConfig{Files: []string{"tsconfig.json"}, Project: &no}}
+			steps := r.mirrored(silentRunner{}, m, c.config, path.Dir(c.config), "/scratch", nil)
+			_, err := steps.Run(t.Context(), 1, 1, plugin.Step{Read: &plugin.Read{Glob: c.glob}})
+			_, missing := ports.Tree.Read(scratch, c.glob)
+			if c.want == "" {
+				if err != nil || missing != nil {
+					t.Fatalf("read of %s = %v, in scratch %v", c.glob, err, missing)
+				}
+				return
+			}
+			if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), c.want) || missing == nil {
+				t.Errorf("read of %s = %v, want a refusal that says %q and nothing in scratch", c.glob, err, c.want)
+			}
+		})
+	}
+}
+
+// TestTheTopsBuiltFileIsNoneOfAFoldersProject: a read in the project's shape
+// of a project in a folder is not given a built file of the repository's top,
+// which that project's lock does not hold.
+// Planted: a path outside the folder taken as it stands (allowed).
+func TestTheTopsBuiltFileIsNoneOfAFoldersProject(t *testing.T) {
+	t.Parallel()
+	a := aboveConfig{tool: "tsc", exts: []string{".json"}, in: "svc"}
+	why, err := a.allowed(".gragas/presets/tsc/base.json")
+	if err != nil || why == "" {
+		t.Errorf("allowed = %q, %v, want a refusal", why, err)
+	}
 }

@@ -30,8 +30,10 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 		}
 		return nil, slices.Compact(unchecked), judged
 	}
+	bound, unbuilt, notBuilt := builtOf(tool, bound, want.Unbuilt)
 	wanted, runs := slices.Clone(want.Entries), slices.Clone(got.Entries)
 	entries, unchecked, judged := unwaived(tool, bound, wanted, runs, exempt)
+	unchecked, judged = append(unbuilt, unchecked...), append(notBuilt, judged...)
 	for _, h := range link.HeldAgainst(entries, wanted, runs) {
 		if len(h.Rules) == 0 {
 			continue

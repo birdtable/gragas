@@ -75,6 +75,7 @@ func (u *upgrading) writeWeaker(seen *weakerSeen, tree port.Tree, root model.Roo
 	}
 	t, c, read, ok, unmade := seen.weakerRecordWrite(tree, root, folder, say)
 	u.weaker = slices.Concat(u.weaker, unmade)
+	u.notes = withUnwritten(slices.Clip(u.notes), unmade)
 	if ok {
 		u.targets = slices.Insert(u.targets, 0, t)
 		u.in.Own = append(u.in.Own, c)

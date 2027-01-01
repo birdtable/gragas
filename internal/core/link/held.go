@@ -1,9 +1,11 @@
 package link
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -88,6 +90,16 @@ func byKey(entries []plugin.Entry) map[string][]plugin.Entry {
 	return out
 }
 
+// sameExcepts says whether both sides hold the same exceptions in the same
+// order, by what each says: in some tools a later one wins where two meet.
+func sameExcepts(want, got []plugin.Except) bool {
+	return slices.EqualFunc(want, got, func(a, b plugin.Except) bool {
+		x, errA := canon.Encode(a.ToCanon(), canon.Canonical)
+		y, errB := canon.Encode(b.ToCanon(), canon.Canonical)
+		return errA == nil && errB == nil && bytes.Equal(x, y)
+	})
+}
+
 // heldWord is the word for the entries of one key. An entry that is off, or
 // not there, is below every entry that is on.
 func heldWord(want, got []plugin.Entry) (HeldWord, string) {
@@ -129,7 +141,7 @@ func heldWord(want, got []plugin.Entry) (HeldWord, string) {
 		return HeldDiffers, "the value differs from the release's"
 	case stable(plain(w.Options)) != stable(plain(g.Options)):
 		return HeldDiffers, "the options differ from the release's"
-	case stable(w.Except) != stable(g.Except):
+	case !sameExcepts(w.Except, g.Except):
 		return HeldDiffers, "the entry's exceptions differ from the release's"
 	case rank == tighter:
 		return HeldTighter, ""

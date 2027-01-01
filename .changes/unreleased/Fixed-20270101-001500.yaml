@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` judges the ESLint rules of a project whose ESLint plugin names its config, and `gragas explain` reads the config that plugin names.
+time: 2027-01-01T00:15:00Z

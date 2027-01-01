@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -44,6 +45,16 @@ type AuditPlugins struct {
 	OpenHistory func() (port.History, error)
 	// Root is the repository the plugins are installed under.
 	Root model.Root
+	// folder is the project's folder below Root, "" where Root is it.
+	folder string
+	// released says the configs read are the release's own, by bare names:
+	// each is read as if it stood in the project's folder, and the plugin is
+	// handed it by its bare name.
+	released bool
+	// readRoot is the repository's root, which the configs a plugin reads are
+	// named from, where Root, the folder its plugins are asked at, may lie
+	// below it. "" is Root.
+	readRoot model.Root
 	// Command and Engine name the run in the journal.
 	Command, Engine string
 	// Found, when set, is told each tool a read bound, for the state file.
@@ -116,6 +127,23 @@ func configTarget(m plugin.Tool) plugin.Target {
 	return plugin.TargetSource
 }
 
+// firstConfig is the name and text of the request's first config, both empty
+// where it has none.
+func (a AuditPlugins) firstConfig(in plugin.PlanRequest) (string, []byte, error) {
+	if len(in.Config) == 0 {
+		return "", nil, nil
+	}
+	c := in.Config[0]
+	if c.Data == nil || c.Data.Text == nil {
+		return "", nil, fmt.Errorf("%s: the config holds no text", c.Path)
+	}
+	name := c.Path
+	if a.released {
+		name = path.Join(a.folder, name)
+	}
+	return name, []byte(*c.Data.Text), nil
+}
+
 // read is the plugin's entries over the request's config, in a read run of its
 // own whose close is written whatever ends the read. The plugin is closed after.
 func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, project bool, in plugin.PlanRequest) (out plugin.EntriesResponse, err error) {
@@ -127,13 +155,9 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 	if in.Target == "" {
 		in.Target = configTarget(p.Manifest())
 	}
-	name, data := "", []byte(nil)
-	if len(in.Config) > 0 {
-		c := in.Config[0]
-		if c.Data == nil || c.Data.Text == nil {
-			return plugin.EntriesResponse{}, fmt.Errorf("%s: the config holds no text", c.Path)
-		}
-		name, data = c.Path, []byte(*c.Data.Text)
+	name, data, err := a.firstConfig(in)
+	if err != nil {
+		return plugin.EntriesResponse{}, err
 	}
 	// reads side by side share one run, which the one who started them ends
 	shared := a.shared
@@ -159,7 +183,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
+	read := pluginRead{released: a.released, folder: a.folder, sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.reading(), asked: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}
@@ -193,4 +217,24 @@ func (a AuditPlugins) installed(ctx context.Context) (string, error) {
 		b.WriteString(ref.Name + "@" + ref.Version + "\n")
 	}
 	return b.String(), nil
+}
+
+// reading is the root a plugin's reads are counted from.
+func (a AuditPlugins) reading() model.Root {
+	if a.readRoot != "" {
+		return a.readRoot
+	}
+	return a.Root
+}
+
+// startsIn is the folder a read of the config named name starts in, "" for the
+// root: the config's own, and with no config the project's.
+func (r pluginRead) startsIn(name string) string {
+	if name == "" {
+		return r.folder
+	}
+	if dir := path.Dir(name); dir != "." && dir != "/" {
+		return dir
+	}
+	return ""
 }

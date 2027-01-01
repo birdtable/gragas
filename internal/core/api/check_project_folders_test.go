@@ -47,6 +47,15 @@ type folderProject struct {
 	second string
 	// codes is the manifest's code_configs, as JSON, "" for none.
 	codes string
+	// project says standin's config files are a project's, one a project, and
+	// gives it the run line "standin check".
+	project bool
+	// perTree says standin's configs are not each a project's, which the
+	// stand-in else says they are.
+	perTree bool
+	// ownFile says standin's config takes no file in: the project's lines are
+	// built into the placed one from project.json.
+	ownFile bool
 }
 
 // folderAsk is one comparison that was asked.
@@ -78,6 +87,28 @@ func judgesFirst(in plugin.CompareRequest) (plugin.CompareResponse, error) {
 	return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: first.Path, Line: 1, EndLine: 1, Rule: "go.errors.9", Folders: folders, Verdict: plugin.VerdictCovered}}}, nil
 }
 
+// declare sets what s says of standin, as p asks.
+func (p folderProject) declare(s *porttest.StandinPlugin) {
+	s.Facts.Build.Own = nil
+	if p.unread {
+		s.Facts.Setting, s.Facts.Config = nil, nil
+	}
+	if p.perTree {
+		s.Facts.Config.Project = nil
+	}
+	if p.project {
+		s.Facts.Extends = true
+		s.Facts.Wiring = &plugin.Wiring{RunLine: new("node_modules/.bin/standin --noEmit")}
+	}
+	if p.ownFile {
+		own := "project.json"
+		s.Facts.Extends, s.Facts.Build.Own = false, &own
+	}
+	if p.lacking != nil {
+		s.Facts.ConfigLoadsCode, s.Facts.ResolveFrom = new(true), new("node_modules")
+	}
+}
+
 // check runs gragas check in the project, and gives every comparison asked and
 // how often the placed file was read by a plan.
 func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []folderAsk, placedRuns int) {
@@ -106,25 +137,36 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 	if p.codes != "" {
 		codes = `"code_configs": ` + p.codes + `, `
 	}
+	config := ""
+	if p.project {
+		config, codes = `, "project": true`, codes+`"wiring": {"run_line": "node_modules/.bin/standin --noEmit"}, `
+	}
+	extends := `"extends": false`
+	if p.project && !p.ownFile {
+		extends = `"extends": true`
+	}
+	var world *porttest.World
 	project := placedProject{files: files, links: p.links, names: p.names, folder: p.folder, have: presetKeys + p.built,
-		manifest: []string{`"warning": false, `, `"warning": false, ` + codes + `"config": {"files": ["standin.yml", "package.json", ".config/standin.yml", "cfg/standin.yml"]}, `,
-			`, "own": "project.json"`, "", `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`},
+		manifest: []string{`"warning": false, `, `"warning": false, ` + codes + `"config": {"files": ["standin.yml", "package.json", ".config/standin.yml", "cfg/standin.yml"]` + config + `}, `,
+			`, "own": "project.json"`, "", `"extends": false`, extends, `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`},
 		wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 			readsScratch(ports, a)
 			a.Files.Manifest = ".gragas/manifest.json"
+			if p.project {
+				a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+				a.OpenHistory = func() (port.History, error) { return world.Ports().History, nil }
+			}
 			if p.lacking != nil {
 				a.Plugins.Sandbox = p.lacking
 			}
 		},
 		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			world = w
 			s := with(w, root)
-			s.Facts.Build.Own = nil
-			if p.unread {
-				s.Facts.Setting, s.Facts.Config = nil, nil
+			if p.project {
+				w.SeedRepo(root, porttest.Repo{Index: tracked, Bases: noBases()})
 			}
-			if p.lacking != nil {
-				s.Facts.ConfigLoadsCode, s.Facts.ResolveFrom = new(true), new("node_modules")
-			}
+			p.declare(s)
 			s.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 				return builtConf(releaseAndOwn(in) + p.built), nil
 			}
@@ -354,7 +396,7 @@ func TestThePlacedFilesArePrintedOnceForEveryFolder(t *testing.T) {
 // gets all the configs in one request, as before.
 func TestAPluginThatIsHandedNoPrintsIsAskedOnce(t *testing.T) {
 	t.Parallel()
-	got, asked, _ := folderProject{same: true, files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/standin.yml": "a off\n", "package.json": "{}"},
+	got, asked, _ := folderProject{same: true, perTree: true, files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/standin.yml": "a off\n", "package.json": "{}"},
 		packages: []string{"packages/a", "packages/b"}}.check(t)
 	const want = "package.json packages/a/standin.yml packages/b/standin.yml for <> <packages/a> <packages/b>"
 	if len(asked) != 1 || asked[0].said() != want || len(rowsWith(got, "no config of standin")) != 0 {
@@ -719,4 +761,83 @@ func TestARowOfAFolderEscapesItsName(t *testing.T) {
 	if len(rows) != 1 || strings.Contains(rows[0].Msg, "\x1b") {
 		t.Errorf("rows %+v", got.NotChecked)
 	}
+}
+
+// TestAPackageNoConfigOfAProjectToolGovernsIsSaid: a tool whose configs are a
+// project's, one a project, checks nothing of a package that no config is at or
+// above, so check says which. It says nothing where a config above governs the
+// package or one could not be read. A config that a command of the project's
+// names counts in its own folder, and where that is neither the root nor a
+// package's, check says nothing of the tool.
+// Planted: the row asked of a tool that needs built-results alone (the case with
+// no config of its own red); folders above that are no package left out.
+func TestAPackageNoConfigOfAProjectToolGovernsIsSaid(t *testing.T) {
+	t.Parallel()
+	const workflow = ".github/workflows/ci.yml"
+	script := func(line string) string { return `{"scripts": {"types": "` + line + `"}}` }
+	for name, c := range map[string]struct {
+		files map[string]string
+		links map[string]string
+		none  []string
+	}{
+		"a package with none":                        {files: map[string]string{"packages/a/standin.yml": "a on\n"}, none: []string{"the root", "packages/b"}},
+		"the root's governs all":                     {files: map[string]string{"standin.yml": "a on\n"}},
+		"a folder above that is no package":          {files: map[string]string{"packages/standin.yml": "a on\n"}, none: []string{"the root"}},
+		"one that could not be read":                 {files: map[string]string{"packages/a/standin.yml": "a on\n"}, links: map[string]string{"standin.yml": "a.cfg"}},
+		"one above that could not be read":           {files: map[string]string{"packages/a/standin.yml": "a on\n"}, links: map[string]string{"packages/standin.yml": "../a.cfg"}, none: []string{"the root"}},
+		"a command names another at the root":        {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -p standin.build.yml")}},
+		"a command names another, joined by =":       {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("npx standin --project=cfg/other.yml && echo")}},
+		"a package's command names another":          {files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/package.json": script("standin -b ../../build.yml")}},
+		"a package's command names one of its own":   {files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/package.json": script("standin -p standin.build.yml")}, none: []string{"the root"}},
+		"a command names one in a package's folder":  {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -p packages/b/standin.build.yml")}, none: []string{"the root"}},
+		"a command names one in no package's folder": {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -p configs/standin.yml")}},
+		"a command names one that is looked for":     {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -p packages/a/standin.yml")}, none: []string{"the root", "packages/b"}},
+		"a command names a folder that has one":      {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -p packages/a")}, none: []string{"the root", "packages/b"}},
+		"another program's -p":                       {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("mkdir -p dist && standin --noEmit")}, none: []string{"the root", "packages/b"}},
+		"a list after -b":                            {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": script("standin -b packages/a/build.yml packages/b/build.yml > log.txt")}, none: []string{"the root"}},
+		"a command over two lines":                   {files: map[string]string{"packages/a/standin.yml": "a on\n", workflow: "steps:\n  - run: |\n      standin --noEmit \\\n        -p standin.build.yml\n"}},
+		"a command in a comment":                     {files: map[string]string{"packages/a/standin.yml": "a on\n", workflow: "steps:\n  # - run: standin -p standin.old.yml\n  - run: make # standin -p standin.older.yml\n"}, none: []string{"the root", "packages/b"}},
+		"a script after one that runs it":            {files: map[string]string{"packages/a/standin.yml": "a on\n", "package.json": `{"scripts":{"types":"standin -b","clean":"mkdir -p dist"}}`}, none: []string{"the root", "packages/b"}},
+		"a file of commands that is not read":        {files: map[string]string{"packages/a/standin.yml": "a on\n", "a.sh": "x"}, links: map[string]string{workflow: "../../a.sh"}},
+		"no config anywhere":                         {files: map[string]string{}, none: []string{"the root", "packages/a", "packages/b"}},
+		"none anywhere and a command names one":      {files: map[string]string{"package.json": script("standin -p standin.build.yml")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, _ := folderProject{same: true, project: true, files: c.files, links: c.links, packages: []string{"packages/a", "packages/b"}}.check(t)
+			var none []string
+			for _, n := range rowsWith(got, "no config of standin was found") {
+				if n.Tool != "" {
+					t.Errorf("the row names the tool: %+v", n)
+				}
+				none = append(none, strings.TrimPrefix(strings.TrimPrefix(n.Msg, "no config of standin was found"), " for "))
+			}
+			if !slices.Equal(none, c.none) {
+				t.Errorf("no config was found for %q, want %q; rows %+v", none, c.none, got.NotChecked)
+			}
+		})
+	}
+}
+
+// A tool that takes no file in has one config, which the project's lines are
+// built into: no package is without one.
+func TestNoPackageIsSaidWithoutTheConfigOfAToolThatExtendsNothing(t *testing.T) {
+	t.Parallel()
+	got, _, _ := folderProject{
+		same: true, project: true, ownFile: true, packages: []string{"packages/a"},
+		files: map[string]string{"project.json": "{}\n"},
+	}.check(t)
+	if rows := rowsWith(got, "no config of standin was found for"); len(rows) > 0 {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
+// noBases seeds that HEAD shares no commit with any branch a base is looked for
+// at, as a check that loads the tiers asks.
+func noBases() map[[2]string]string {
+	out := map[[2]string]string{}
+	for _, ref := range []string{"origin/HEAD", "origin/main", "origin/master", "main", "master"} {
+		out[[2]string{ref, "HEAD"}] = ""
+	}
+	return out
 }

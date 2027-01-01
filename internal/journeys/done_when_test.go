@@ -21,8 +21,9 @@ type reply struct{ asked, answer string }
 
 // answeredAt runs gragas at a terminal, types each reply once its question
 // shows, and wants the run to end 0. Each reply is a step of its own, with a
-// step's bound, and the exit has the end's.
-func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply, args ...string) {
+// step's bound, and the exit has the end's. It answers the screens its
+// questions showed on, with the spaces left out.
+func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply, args ...string) string {
 	t.Helper()
 	cmd := command(t, dir, env, args...)
 	cmd.Env = append(cmd.Env, "TERM=xterm-256color")
@@ -34,10 +35,12 @@ func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply
 	// a screen wraps a long question, so the spaces are left out of both
 	joined := func(s string) string { return strings.Join(strings.Fields(s), "") }
 	asScreen := func(screen string) string { return screen }
+	var shown strings.Builder
 	steps := make([]ptyStep, 0, len(replies))
 	for _, r := range replies {
 		steps = append(steps, ptyStep{send: r.answer + "\r", until: func(screen string) string {
 			if strings.Contains(joined(screen), joined(r.asked)) {
+				shown.WriteString(joined(screen))
 				return ""
 			}
 			return "gragas " + strings.Join(args, " ") + " asks nothing with " + strconv.Quote(r.asked)
@@ -47,6 +50,7 @@ func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply
 	if code := waitEnd(t, p, asScreen); code != 0 {
 		t.Fatalf("gragas %s ends %d at the terminal", strings.Join(args, " "), code)
 	}
+	return shown.String()
 }
 
 // TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy: the pin's skip for one

@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 
@@ -24,6 +25,8 @@ import (
 // placedCheck is one reading of a project's placed files, and what it adds to
 // the check.
 type placedCheck struct {
+	// ownNames is filled, by tool, with the name of the project's own file
+	ownNames map[string]string
 	// ports are what reads the merge base's release
 	ports port.Ports
 	// judged is what a manifest's wiring.judges is held against.
@@ -167,6 +170,7 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	if err == nil {
 		c.book = read.book().Identity
 		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
+		maps.Copy(c.ownNames, c.from.owns)
 	}
 	if err == nil {
 		pinned := l.Pin.Places

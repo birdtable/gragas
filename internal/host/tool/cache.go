@@ -9,6 +9,7 @@ package tool
 // environment sets (Reserved).
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -88,7 +89,7 @@ func (b *bound) cacheEnv(id string) (stepCache, error) {
 	if fault := pathFault(b.t.cfg.Cache); fault != "" {
 		return stepCache{}, refused("the tools cache "+hosttrust.Quote(b.t.cfg.Cache)+" "+fault, "point the cache folder at an absolute, clean folder")
 	}
-	key, err := cacheKey(b.scope.Manifest.Name, b.scope.Manifest.Version, id, string(b.scope.Root))
+	key, err := cacheKey(b.scope.Manifest.Name, b.scope.Manifest.Version, id, string(cmp.Or(b.scope.Folder, b.scope.Root)))
 	if err != nil {
 		return stepCache{}, fmt.Errorf("the key of the grant %s's cache: %w", hosttrust.Quote(id), err)
 	}

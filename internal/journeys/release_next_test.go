@@ -74,7 +74,11 @@ func ownerPackage(t *testing.T) string {
 func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	t.Helper()
 	out := testenv.TempDir(t)
-	args := []string{"release", "--releases", out, "--checkers", builtCheckers(t), "--package", ownerPackage(t)}
+	args := []string{"release", "--releases", out, "--package", ownerPackage(t)}
+	// release refuses a checker no row names, so a book with no checkers is given none
+	if _, err := os.Stat(filepath.Join(s.book, "checkers.jsonl")); err == nil {
+		args = append(args, "--checkers", builtCheckers(t))
+	}
 	if previous != "" {
 		args = append(args, "--previous", previous)
 	}

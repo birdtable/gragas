@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // inRange is the versions every grant of these rows serves.
@@ -129,6 +130,43 @@ func TestAGrantIsFoundInItsOrder(t *testing.T) {
 			t.Errorf("a pinned find ran the grant's place: %+v", tl.Ran())
 		}
 	})
+}
+
+// TestAProjectInAFolderHasItsOwnPlacesOfAGrant: a project below the top of its
+// repository names a tool under tool-paths by its own folder and holds the
+// grant's own place there, and a pinned find still takes nothing below the top.
+// Planted: both looked up at the top (the first two cases red).
+func TestAProjectInAFolderHasItsOwnPlacesOfAGrant(t *testing.T) {
+	t.Parallel()
+	root := private(t)
+	folder := root + "/svc"
+	own := program(t, folder+"/"+binDir+"/lint-a", says("1.2.3"))
+	beside := program(t, root+"/beside/lint-a", says("1.2.3"))
+	set, pin := elsewhere(t, "1.2.3"), elsewhere(t, "1.2.3")
+	machine := map[string]string{"lint-a@1.2.3": pin}
+	for name, c := range map[string]struct {
+		m      plugin.Tool
+		named  string // the settings' path for the folder, "" for none
+		pinned bool
+		want   string
+	}{
+		"the settings under the folder":                {m: foundGrant(), named: set, want: set},
+		"the grant's place under the folder":           {m: atGrant(), want: own},
+		"a pinned find takes nothing beside it at top": {m: foundGrant(), named: beside, pinned: true, want: pin},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var paths map[string]map[string]string
+			if c.named != "" {
+				paths = map[string]map[string]string{folder: {"lint-a@1.2.3": c.named}}
+			}
+			w := porttest.NewWorld(t) // answers each folder's Root
+			f, err := tool.LocateGrantIn(over(paths, machine), t.Context(), [2]model.Root{w.Seed(root, nil), w.Seed(folder, nil)}, c.m, "lint-a", c.pinned)
+			if err != nil || f.Path != c.want {
+				t.Fatalf("LocateGrantIn = %+v, %v; want %s", f, err, c.want)
+			}
+		})
+	}
 }
 
 // endsAs fails t unless err says says and matches is but not the other of

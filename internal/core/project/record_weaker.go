@@ -38,7 +38,7 @@ const (
 )
 
 // WeakerLine is one weaker line: the Tool whose plugin named it, the rule it
-// is weaker than and the file it is in, from the project's root. A line of a
+// is weaker than, "" for a setting no rule names, and the file it is in, from the project's root. A line of a
 // file is told by its Text and by Theirs, the value the plugin says, as the
 // text may be the line of the key alone. A value of a config that is code is
 // told by the Folder it holds in and by Theirs. Theirs is the value as
@@ -151,7 +151,10 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 			}
 		}
 		if row.Kind != kindTool && row.Kind != kindCommentTool && row.Kind != kindFindingTool {
-			c.str("", "rule", row.Rule)
+			// a weaker line, and a gone one, may be of no rule
+			if row.Kind == kindComment || row.Kind == kindFindings {
+				c.str("", "rule", row.Rule)
+			}
 			c.path("", "file", row.File)
 		}
 		switch row.Kind {

@@ -31,7 +31,7 @@ func (w weakerLines) laterStep() string {
 	if len(tools) == 0 {
 		return ""
 	}
-	return "Once the packages are installed and these files are written, type gragas upgrade: it runs " + strings.Join(tools, ", ") + " and records your lines that are weaker than a rule"
+	return "Once the packages are installed and these files are written and added to git, type gragas upgrade: it runs " + strings.Join(tools, ", ") + " and records your lines that are weaker than a rule"
 }
 
 // withLaterStep is notes with laterStep after them, where there is one.
@@ -57,6 +57,34 @@ func (w weakerLines) recordThere() (project.WeakerRecord, bool) {
 		}
 	}
 	return record.Renamed(project.CurrentIDs(w.got.book().Rules)), true
+}
+
+// withUnmade is notes with each line of unmadeSection after them, under its
+// title: an apply prints the notes and no plan, and ends done.
+func (w weakerLines) withUnmade(notes []string) []string {
+	for _, s := range w.unmadeSection() {
+		for _, line := range s.Shown.Lines {
+			notes = append(notes, s.Title+": "+line)
+		}
+	}
+	return notes
+}
+
+// withUnwritten is notes with why the record is not written, where sections
+// say so, under their title, for the same apply.
+func withUnwritten(notes []string, sections []model.Section) []string {
+	for _, s := range sections {
+		if s.Title != unwrittenTitle {
+			continue
+		}
+		if s.Shown != nil {
+			s = *s.Shown
+		}
+		for _, line := range s.Lines {
+			notes = append(notes, s.Title+": "+line)
+		}
+	}
+	return notes
 }
 
 // unmadeSection says of each tool the record does not name why its lines are

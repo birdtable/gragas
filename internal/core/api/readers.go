@@ -78,6 +78,8 @@ type Readers struct {
 	// Folders is the file's folders: by tool, the folder its paths are counted
 	// from in a project that lies in a folder of its repository (toolFolders).
 	Folders map[string]string
+	// Shown is the file's shown_in_folders (shownTools).
+	Shown []string
 	// Words are what the check looks for in a project's own files
 	// (LoadCIWords).
 	Words CIWords
@@ -97,10 +99,14 @@ func LoadReaders(a port.Assets) Readers {
 	if err == nil {
 		folders, err = toolFolders(data)
 	}
+	var shown []string
+	if err == nil {
+		shown, err = shownTools(data, folders)
+	}
 	if err != nil {
 		return Readers{Refused: fmt.Sprintf("%s: %v", ReadersFile, err), Words: LoadCIWords(a)}
 	}
-	return Readers{Rows: rows, Folders: folders, Words: LoadCIWords(a)}
+	return Readers{Rows: rows, Folders: folders, Shown: shown, Words: LoadCIWords(a)}
 }
 
 // readerRows is the rows of the document: each names a tool, a kind and one or

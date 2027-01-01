@@ -6,6 +6,7 @@
     "markdownlint-cli2": "project",
     "tsc": "project"
   },
+  "shown_in_folders": ["ast-grep", "golangci-lint", "markdownlint-cli2", "tsc"],
   "readers": [
     {
       "tool": "golangci-lint",

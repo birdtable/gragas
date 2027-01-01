@@ -72,6 +72,7 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	c := w.comparing()
 	var weaker, covered []project.Said
 	for _, tool := range w.from.tools() {
+		w.noteStanding(w.l.Records.Lock, tool)
 		rows, kept := w.tool(ctx, c, tool)
 		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
@@ -83,6 +84,17 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 		out = append(out, w.saidSection(laterTitle, []project.Said{func(say func(string) string) string { return say(step) }})...)
 	}
 	return out
+}
+
+// noteStanding notes for the record that a config of tool's own still stands,
+// where the lines of one go into a file of gragas's.
+func (w weakerLines) noteStanding(lock *model.LockRecord, tool string) {
+	if w.seen == nil || w.from.owns[tool] == "" || lock == nil {
+		return
+	}
+	if _, stands := w.own.ownConfig(w.from, tool, lock.Tools); stands {
+		w.seen.stands(tool)
+	}
 }
 
 // comparing is what the project's own lines are compared with.
@@ -141,6 +153,7 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 			if line.Verdict != plugin.VerdictWeaker {
 				continue
 			}
+			w.seen.weaker(tool)
 			said := weakerSaid(tool, w.l.Pin.Version, line)
 			row := weakerRow(said, line, heldText(a.files, line))
 			at := lineAsked(line, w.l.Folder)

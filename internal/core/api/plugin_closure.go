@@ -90,12 +90,14 @@ func (c closing) mirror(ctx context.Context, glob string) error {
 		return err
 	}
 	if named, ok := c.outside(glob); ok {
-		return c.copyAbove(ctx, named, entries)
+		return c.copyAbove(ctx, named, named, entries)
 	}
-	if c.own != nil && c.ownBuilt(glob) {
-		// judged by the lock, as a built file above the config is
-		c.above = c.own.judge
-		return c.copyAbove(ctx, glob, entries)
+	if c.own != nil {
+		if at, ok := c.ownBuilt(glob); ok {
+			// judged by the lock, as a built file above the config is
+			c.above = c.own.judge
+			return c.copyAbove(ctx, at, glob, entries)
+		}
 	}
 	c.lookUntracked(glob, entries)
 	if err := c.submodules(g, entries); err != nil {

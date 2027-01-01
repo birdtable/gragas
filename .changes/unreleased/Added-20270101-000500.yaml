@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` names a package's `tsconfig.json` that no command it reads runs `tsc` on, where the config at the project's top leaves the package out or may, as not checked.
+time: 2027-01-01T00:05:00Z

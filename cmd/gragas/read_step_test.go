@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"maps"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -37,7 +38,8 @@ func (folderSandbox) Works(context.Context) error   { return nil }
 // checked and the reason is named. The plugin is a stand-in: nothing is loaded.
 // Planted: the disk's tree listing model.Tracked (the first two rows red); the
 // scratch folder not opened (the same two); no submodule refused by the index's
-// mark (every submodule row red).
+// mark (every submodule row red); the plugin reading from the project's folder
+// and not from the repository's root (both rows of a project in a folder red).
 func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testing.T) {
 	t.Parallel()
 	const listed = ""
@@ -45,7 +47,8 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	// read itself met
 	const unheld = "golangci-lint rules were not checked: the release holds no preset standin.conf of golangci-lint"
 	const refused = "vendored/.golangci.yaml the read matches is in the submodule vendored"
-	const below = "the folder is not the top of its git repository"
+	// of a project in a folder the submodule is named from the repository's top
+	const below = "services/a/vendored/.golangci.yaml the read matches is in the submodule services/a/vendored,"
 	for _, c := range []struct {
 		name string
 		// project is the project's folder in the repository; conf is the
@@ -59,9 +62,10 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 		want      string // what check says of the rules, "" for checked
 	}{
 		{name: "the project is the repository", conf: ".golangci.yaml", want: listed},
-		// a check reads the config at the repository's top, and no list of the
-		// index is had from a folder below it
-		{name: "the project is a folder of one", project: "services/a", conf: "../../.golangci.yaml", want: below},
+		// a check reads the config at the repository's top, and the read lists the
+		// index from there, so a project in a folder is read as a whole
+		// repository is
+		{name: "the project is a folder of one", project: "services/a", conf: "../../.golangci.yaml", want: listed},
 		{name: "a submodule below holds a match", conf: ".golangci.yaml", submodule: "vendored",
 			extra: map[string]string{".gitmodules": "[submodule \"x\"]\n\tpath = vendored\n\turl = ../x\n"}, want: refused},
 		{name: "its path is quoted", conf: ".golangci.yaml", submodule: "vendored",
@@ -128,16 +132,92 @@ func TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased(t *testing.T) {
 	}
 }
 
+// TestAReadWithNoConfigStartsInTheProjectsFolder: a plugin that reads the
+// project's files, as conftest's does, in a project with no config of its tool.
+// A project in a folder of a repository is judged by its own policy folder, not
+// by the one at the repository's top, and no file of a folder beside it is
+// handed over. Planted: such a read starting at the repository's top (the rows
+// of a project in a folder red); the scratch folder laid out like the
+// repository where there is no config (the folder with its own policy red).
+func TestAReadWithNoConfigStartsInTheProjectsFolder(t *testing.T) {
+	t.Parallel()
+	const policy = "package main\n"
+	const unmet = "no rule deny_x is in the policy folders"
+	for _, c := range []struct {
+		name, project, glob string
+		files               map[string]string
+		held                bool // the project's own policy reaches the tool
+	}{
+		{name: "the project is the repository", glob: "policy/**/*.rego", files: map[string]string{"policy/x.rego": policy}, held: true},
+		{name: "a folder with its own policy", project: "services/a", glob: "policy/**/*.rego", files: map[string]string{"policy/x.rego": policy}, held: true},
+		{name: "the policy is at the top alone", project: "services/a", glob: "policy/**/*.rego", files: map[string]string{"../../policy/x.rego": policy}},
+		{name: "a folder beside holds one", project: "services/a", glob: "**/*.rego", files: map[string]string{"../b/policy/x.rego": policy}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir := testenv.TempDir(t)
+			reached := func() bool {
+				// at any depth the repository gives it
+				for _, at := range []string{"policy/x.rego", "services/a/policy/x.rego", "services/b/policy/x.rego"} {
+					if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(at))); err == nil {
+						return true
+					}
+				}
+				return false
+			}
+			got, rounds, _ := checkReadStep(t, readStep{
+				project: c.project, tool: "conftest", key: "deny_x", config: "conftest.toml", glob: c.glob, extra: c.files,
+				entries: func() []plugin.Entry {
+					if !reached() {
+						return []plugin.Entry{}
+					}
+					return []plugin.Entry{{Key: "deny_x", On: true}}
+				},
+				sandbox: func(port.Ports) port.Sandbox { return folderSandbox{dir: dir} },
+			})
+			if rounds < 2 || reached() != c.held || strings.Contains(got, unmet) == c.held {
+				t.Fatalf("%d plan calls, the project's own policy reached the tool: %v, want %v; check said:\n%s", rounds, reached(), c.held, got)
+			}
+		})
+	}
+}
+
+// readStep is a check with a plugin whose plan asks for one read step.
+type readStep struct {
+	// project is the project's folder in the repository; conf is the path in the
+	// project of the config it has, "" for none.
+	project, conf string
+	// submodule is the folder, in the project, the index holds a gitlink for.
+	submodule string
+	extra     map[string]string // files of the project
+	// tool is the plugin's tool, key the entry its one rule is bound to, config
+	// the name of the tool's config and glob what the read step asks for.
+	tool, key, config, glob string
+	entries                 func() []plugin.Entry
+	sandbox                 func(port.Ports) port.Sandbox
+}
+
 // checkWithAReadStep is what check says of a temporary project whose plugin's
 // plan reads its config, the plan calls it made and the ports it ran over,
 // with the sandbox sandboxOf answers for them.
 func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map[string]string, sandboxOf func(port.Ports) port.Sandbox) (string, int, port.Ports) {
 	t.Helper()
-	const tool = "golangci-lint"
+	return checkReadStep(t, readStep{
+		project: project, conf: conf, submodule: submodule, extra: extra, sandbox: sandboxOf,
+		tool: "golangci-lint", key: "errcheck", config: ".golangci.yaml", glob: "**/.golangci.yaml",
+		entries: func() []plugin.Entry { return []plugin.Entry{{Key: "errcheck", On: true}} },
+	})
+}
+
+// checkReadStep is what check says of the temporary project of c, the plan
+// calls it made and the ports it ran over.
+func checkReadStep(t *testing.T, c readStep) (string, int, port.Ports) {
+	t.Helper()
+	tool, project := c.tool, c.project
 	git := configtest.Git(t)
 	_, made, _, _ := tablesProject(t)
 	writeIn(t, made, "rules.jsonl", `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"base.general.1","statement":"Say why.","status":"active","strength":"must"}`+"\n")
-	writeIn(t, made, "bindings.jsonl", `{"entry":"errcheck","n":1,"rule_id":"base.general.1","run_point":"commit","rung":0,"severity":"error","target":"config","tool_id":"`+tool+`"}`+"\n")
+	writeIn(t, made, "bindings.jsonl", `{"entry":"`+c.key+`","n":1,"rule_id":"base.general.1","run_point":"commit","rung":0,"severity":"error","target":"config","tool_id":"`+tool+`"}`+"\n")
 	writeIn(t, made, "tools.jsonl", `{"description":"a linter","hand_written_presets":false,"tool_id":"`+tool+`"}`+"\n")
 	writeIn(t, made, "tag_matchers.jsonl", `{"matcher_kind":"declared","name":"part:base","pattern":null,"tag_id":"base"}`+"\n")
 
@@ -146,9 +226,11 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	files := map[string]string{
 		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, `"part:base"`),
 		".gragas/manifest.json": `{"format":1,"parts":["base"]}` + "\n",
-		conf:                    "version: '2'\n",
 	}
-	maps.Copy(files, extra)
+	if c.conf != "" {
+		files[c.conf] = "version: '2'\n"
+	}
+	maps.Copy(files, c.extra)
 	// the whole book: rulebook.json, the tables and the rule files
 	for _, e := range repotest.List(t, made, "") {
 		at := e.Path
@@ -163,7 +245,7 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}, {"add", "-A"}} {
 		configtest.MustGit(t, top, nil, args...)
 	}
-	if submodule != "" {
+	if submodule := c.submodule; submodule != "" {
 		// written after the add, so the index holds the gitlink alone
 		writeFiles(t, dir, map[string]string{submodule + "/.golangci.yaml": "version: '2'\n"})
 		gitlink := "160000," + strings.Repeat("1", 40) + "," + path.Join(project, submodule)
@@ -188,22 +270,22 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	stand.Facts.Tool = tool
 	// the binding is at config: a plugin that does not serve it is not planned
 	stand.Facts.Targets = []plugin.Target{plugin.TargetConfig}
-	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}, Project: new(true)}
+	stand.Facts.Config = &plugin.ToolConfig{Files: []string{c.config}, Project: new(true)}
 	stand.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	rounds := 0
 	stand.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 		rounds++
 		if rounds == 1 {
-			return plugin.PlanResponse{Steps: []plugin.Step{{Read: &plugin.Read{Glob: "**/.golangci.yaml"}}}}, nil
+			return plugin.PlanResponse{Steps: []plugin.Step{{Read: &plugin.Read{Glob: c.glob}}}}, nil
 		}
 		return plugin.PlanResponse{Final: true}, nil
 	}
 	stand.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "errcheck", On: true}}}, nil
+		return plugin.EntriesResponse{Entries: c.entries()}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: tool, Version: "1.0.0"}, stand)
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
-	w.SeedRead("**/.golangci.yaml", nil)
+	w.SeedRead(c.glob, nil)
 	// the project's lock names no plugin, so the program's own bundles would
 	// list none: the stand-in is read beside bundles of its own world
 	w.SeedBundles(string(root), nil)
@@ -211,7 +293,7 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	p.Bundles = fake.Bundles
 
 	plugins := coreapi.AuditPlugins{
-		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: sandboxOf(p),
+		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: c.sandbox(p),
 		FileJournal: p.FileJournal, Clock: p.Clock, Tree: p.Tree, Writer: p.Writer,
 		Root: root, Command: "check", Engine: "v0.0.0-test",
 		OpenHistory: func() (port.History, error) { return historyFor(cfg, nil)("check") },

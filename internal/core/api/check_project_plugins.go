@@ -16,6 +16,9 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
+	// levels are the project's lines of level, and day the one they are asked on
+	levels []model.PinLevel
+	day    string
 	// broken is that an installed plugin failed for another cause than that it
 	// is not installed
 	broken bool
@@ -41,6 +44,14 @@ type pluginTools struct {
 	// naming is namingUnopened where the rows of add say why in its place
 	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
+	// commands are the places of the files that may hold a command of the
+	// project's; with none, which configs a command runs is not asked.
+	commands []string
+	// ci reads the CI files for the line a plugin gives for one package's
+	// config: words and places alone are set.
+	ci packageLines
+	// nested are the folders that are projects of their own.
+	nested []string
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
 	bound map[string]plugin.Tool
@@ -69,6 +80,10 @@ type pluginTools struct {
 	waits  map[waitingBinding]bool
 	// pinOut is what the pin's lines of skip and take leave out.
 	pinOut []plugin.RuleLeftOut
+	// given are the values of the pin's change, and changed, by tool, the
+	// release's preset built with each of them.
+	given   givenValues
+	changed map[string]*changedSides
 }
 
 // pluginManifests are the manifests of the approved plugins of the tools bs
@@ -111,6 +126,18 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 	return out, closePresetPlugins(chosen)
 }
 
+// compared is wanted, with each value the pin's change gives a setting of the
+// tool r reads, for the config of files in g.
+func (p pluginTools) compared(ctx context.Context, r toolReader, target model.TargetType, g configGroup, without bool, files []string) (toolConfig, error) {
+	tool := r.manifest.Tool
+	want, followed, err := p.wanted(ctx, r, tool, target, g, without)
+	if err != nil {
+		return want, err
+	}
+	r.entries = p.releaseEntries // asGiven reads release files alone
+	return p.changed[tool].asGiven(ctx, r, configAt{plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), followed}, want)
+}
+
 // group judges one plugin's tool in one config group: the project's config as
 // it applies there against the release's preset, target by target.
 func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded, src audit.Source, g configGroup) (audit.Result, []saidConfig) {
@@ -140,7 +167,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 			return res, nil
 		}
 		at, without := p.holding(&res, g, src.Tool, target, at, got)
-		want, err := p.wanted(ctx, r, src.Tool, target, g, without)
+		want, err := p.compared(ctx, r, target, g, without, got.Files)
 		if err != nil {
 			res.Halt = err
 			return res, nil
@@ -157,7 +184,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		// A config with no file read still says which folder it is.
 		configs = append(configs, saidOf(plugin.Target(target), g.dir, file, judged, aside))
 		res.Judged = append(res.Judged, judged...)
-		for _, f := range findings {
+		for _, f := range slices.DeleteFunc(findings, func(f audit.Finding) bool { return p.atReport(l.Folder, g, f.Rule) }) {
 			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
 				continue
@@ -183,8 +210,9 @@ func saidOf(target plugin.Target, dir, file string, judged []audit.Judged, away 
 }
 
 // wanted is what the release's preset of tool holds at target for the folders
-// of g. without takes the preset with no place filled, where the tool has one.
-func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup, without bool) (toolConfig, error) {
+// of g, and the side g follows of each key stated apart. without takes the
+// preset with no place filled, where the tool has one.
+func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup, without bool) (toolConfig, map[string]int, error) {
 	r.entries = p.releaseEntries
 	presets, a := p.presets[tool], p.apart[tool]
 	if side, ok := p.bare[tool]; ok && without {
@@ -196,9 +224,11 @@ func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, targ
 	}
 	want, err := r.expected(ctx, plugin.Target(target), presets)
 	if err != nil || a == nil {
-		return want, err
+		return want, nil, err
 	}
-	return a.asFollowed(ctx, r, plugin.Target(target), a.followed(p.book, tool, target, g.bindings), want)
+	followed := a.followed(p.book, tool, target, g.bindings)
+	want, err = a.asFollowed(ctx, r, plugin.Target(target), followed, want)
+	return want, followed, err
 }
 
 // uncomparedRow is the row of why, with the flags of the side that says it.

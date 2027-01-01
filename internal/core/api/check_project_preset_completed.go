@@ -32,12 +32,21 @@ func (f *placeFill) uncompared(m plugin.Tool, presets map[string][]byte, unliste
 	}
 }
 
-// completedPreset is the release's preset files as pl builds them of entries,
-// as a release does: one package at the root, and no file of the project's.
+// completedPreset is the release's preset files as pl builds them of entries.
 func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, book model.Book, pl port.Plugin, entries []link.Entry) (map[string][]byte, error) {
+	req, err := completedRequest(tree, held, book, pl, entries)
+	if err != nil {
+		return nil, err
+	}
+	return builtPreset(ctx, pl, req)
+}
+
+// completedRequest asks pl for the release's preset of entries as a release
+// does: one package at the root, and no file of the project's.
+func completedRequest(tree port.Tree, held release.Fetched, book model.Book, pl port.Plugin, entries []link.Entry) (plugin.BuildRequest, error) {
 	m := pl.Manifest()
 	if !slices.Contains(m.Provides, plugin.OpBuild) {
-		return nil, errors.New("its plugin builds nothing")
+		return plugin.BuildRequest{}, errors.New("its plugin builds nothing")
 	}
 	var inputs []plugin.File
 	var err error
@@ -45,17 +54,19 @@ func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, 
 		inputs, err = listedInputs(tree, held, m, "the preset of "+m.Tool+" cannot be completed")
 	}
 	if err != nil {
-		return nil, err
+		return plugin.BuildRequest{}, err
 	}
 	req, _, err := releaseBuild(book, m.Tool, m, inputs, entries)
-	if err != nil {
-		return nil, err
-	}
+	return req, err
+}
+
+// builtPreset is the preset files pl builds for req.
+func builtPreset(ctx context.Context, pl port.Plugin, req plugin.BuildRequest) (map[string][]byte, error) {
 	got, err := pl.Build(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("the build failed: %w", err)
 	}
-	if err := judgeBuild(m, req.Packages, got); err != nil {
+	if err := judgeBuild(pl.Manifest(), req.Packages, got); err != nil {
 		return nil, err
 	}
 	out := map[string][]byte{}

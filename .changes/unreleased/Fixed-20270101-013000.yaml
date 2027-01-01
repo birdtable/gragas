@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  A rule the pin has at `report` is no finding of a project's own linter config, and a config that lacks one doesn't make `check` end 1. A fix for a placed file names the project's own file beside it, `init` names the step for a config a tool would otherwise not read, and a value a plugin sends quoted is printed with one pair of quotes.
+time: 2027-01-01T01:30:00Z

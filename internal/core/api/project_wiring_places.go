@@ -77,31 +77,93 @@ func (w wired) in(how model.WiringHow, file, at string) model.WiringPlace {
 
 // hook is the place of a hook line of tier: the file of the hook manager the
 // project has, among those a check reads, or else git's own hook. key names the
-// line in a config that keeps its commands by name.
+// line in a config that keeps its commands by name. Below the repository's root,
+// where the project's folder has no manager, both are looked for at that root
+// and named from the project's folder, as every place is.
 func (w wired) hook(tier, key string, places []string) model.WiringPlace {
+	if place, found := w.managed(tier, key, places); found {
+		return place
+	}
+	if w.above == nil {
+		return w.gitHook(tier)
+	}
+	// a folder wiredAt could not place: how far up the root lies is not known
+	if w.below == "" {
+		return model.WiringPlace{How: model.WiringAsLine, Unknown: "where this folder lies in its repository is not known"}
+	}
+	top := wired{repo: w.above}
+	place, found := top.managed(tier, key, places)
+	if !found {
+		place = top.gitHook(tier)
+	}
+	if place.File != "" {
+		place.File = strings.Repeat("../", strings.Count(w.below, "/")+1) + place.File
+	}
+	return place
+}
+
+// gitHook is the place of a line in git's own hook of tier, in the folder w holds.
+func (w wired) gitHook(tier string) model.WiringPlace {
+	if w.gitIsAFile() {
+		return model.WiringPlace{How: model.WiringAsLine, Unknown: "this is a git worktree or submodule, where .git is a file"}
+	}
+	return w.script(path.Join(gitHooks, tier))
+}
+
+// inGitsHooks says whether file is in git's own hook folder, of this folder or
+// of the repository's root above it.
+func inGitsHooks(file string) bool {
+	dir := path.Dir(file)
+	return path.Base(dir) == "hooks" && path.Base(path.Dir(dir)) == ".git"
+}
+
+// fromTheTop is text, a hook line that works in the project's folder, and a note
+// for it, as they go into a file outside that folder's own hooks: git runs a
+// hook from the repository's top. A shell that writes no cd gets the note alone.
+func (w wired) fromTheTop(line LineMaker, text string, place model.WiringPlace) (string, string, error) {
+	if !w.runsAbove(place) {
+		return text, "", nil
+	}
+	cd, err := line([]string{"cd", w.below})
+	if errors.Is(err, model.ErrOtherProgram) || errors.Is(err, model.ErrInWords) {
+		return text, "run it in the folder " + w.below, nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	// a subshell, so that a line kept after this one still runs at the top
+	return "(" + cd + " && " + text + ")", "", nil
+}
+
+// runsAbove says whether the line of place is run from above the project's
+// folder: its file is there, or is one the person has to find.
+func (w wired) runsAbove(place model.WiringPlace) bool {
+	return w.below != "" && (place.File == "" || strings.HasPrefix(place.File, "../"))
+}
+
+// managed is the place of a hook line of tier in the hook manager w's folder
+// has, false where it has none.
+func (w wired) managed(tier, key string, places []string) (model.WiringPlace, bool) {
 	for _, place := range places {
-		if path.Dir(place) == gitHooks || !w.holds(place) {
+		if inGitsHooks(place) || !w.holds(place) {
 			continue
 		}
 		switch base := path.Base(place); {
 		case base == ".pre-commit-config.yaml":
-			return model.WiringPlace{How: model.WiringAsEntry, Unknown: "a hook of " + place + " is more than one line"}
+			return model.WiringPlace{How: model.WiringAsEntry, Unknown: "a hook of " + place + " is more than one line"}, true
 		case strings.HasSuffix(base, "lefthook.yml"), strings.HasSuffix(base, "lefthook.yaml"):
-			return w.in(model.WiringAsValue, place, ordered.PointerOf(tier, "commands", key, "run"))
+			return w.in(model.WiringAsValue, place, ordered.PointerOf(tier, "commands", key, "run")), true
 		default:
-			return w.script(place)
+			return w.script(place), true
 		}
 	}
 	// a hook folder of the project's own, which holds no hook of this tier yet
 	for _, place := range places {
 		if dir := path.Dir(place); (dir == ".husky" || dir == ".githooks" || dir == "hooks") && w.holds(dir) {
-			return w.script(place)
+			return w.script(place), true
 		}
 	}
-	if w.gitIsAFile() {
-		return model.WiringPlace{How: model.WiringAsLine, Unknown: "this is a git worktree or submodule, where .git is a file"}
-	}
-	return w.script(path.Join(gitHooks, tier))
+	return model.WiringPlace{}, false
 }
 
 // script is the place of a line of a hook script. One that is not there yet has to be made executable.

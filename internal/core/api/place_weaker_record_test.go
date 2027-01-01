@@ -427,7 +427,7 @@ func TestAPlanThatRunsNoToolNamesTheUpgradeThatRecordsIt(t *testing.T) {
 				t.Errorf("compared %d times, the record %q", asked, have)
 			}
 			if !slices.ContainsFunc(got.plan.Sections, func(s model.Section) bool {
-				return s.Title == "After the packages are installed" && strings.Contains(strings.Join(s.Lines, "\n"), "type gragas upgrade: it runs standin")
+				return s.Title == "After the packages are installed" && strings.Contains(strings.Join(s.Lines, "\n"), "and these files are written and added to git, type gragas upgrade: it runs standin")
 			}) {
 				t.Errorf("the step is not named: %+v", got.plan.Sections)
 			}

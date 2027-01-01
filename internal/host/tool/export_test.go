@@ -212,7 +212,17 @@ func LocateGrant(t *Tool, ctx context.Context, root model.Root, m plugin.Tool, i
 	if err != nil {
 		return model.Found{}, err
 	}
-	return t.locateGrant(ctx, root, g, pinned, func(context.Context, model.Found) error { return nil })
+	return t.locateGrant(ctx, root, "", g, pinned, func(context.Context, model.Found) error { return nil })
+}
+
+// LocateGrantIn is LocateGrant for a project in a folder: at is the top of its
+// repository and then the project's folder.
+func LocateGrantIn(t *Tool, ctx context.Context, at [2]model.Root, m plugin.Tool, id string, pinned bool) (model.Found, error) {
+	g, err := grantOf(m, id)
+	if err != nil {
+		return model.Found{}, err
+	}
+	return t.locateGrant(ctx, at[0], at[1], g, pinned, func(context.Context, model.Found) error { return nil })
 }
 
 // RunFix is the fix of a version run of the program at path with argv that

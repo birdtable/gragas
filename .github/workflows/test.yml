@@ -91,7 +91,7 @@ jobs:
       test-timeout: 20m
       # The unit jobs on Linux are cut by the time each package's tests took, not by their count, so they end close together.
       # gate/ci-prepare.sh gives the times of gate/test-times.json where no cache holds newer ones.
-      split: '{"linux": {"by": "time", "parts": 18}}'
+      split: '{"linux": {"by": "time", "parts": 20}}'
       prepare: gate/ci-prepare.sh
       # The release binaries of tools.lock (task) in .tools/bin, from the nightly's cache; gate/ci-prepare.sh builds task only where it is not there.
       tools-bin: .tools/bin
@@ -112,6 +112,14 @@ jobs:
          {"task": "ci-os-calls", "timeout": 10, "paths": ["**"]},
          {"task": "ci-secrets-self-check", "timeout": 8, "paths": ["**"]},
          {"task": "ci-plugin-limits", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-1", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-2", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-3", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-4", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-5", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-6", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-7", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-8", "timeout": 8, "paths": ["**"]},
          {"task": "ci-generated", "timeout": 8, "paths": ["**"]},
          {"task": "ci-cross-tools-1", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-cross-tools-2", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},

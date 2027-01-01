@@ -83,6 +83,9 @@ func servedManifest(p servedPlugin, module []byte) string {
 	if strings.Contains(wiring, `"judges"`) {
 		needs = append(needs, `"judges"`)
 	}
+	if strings.Contains(wiring, `"run_line_config"`) {
+		needs = append(needs, `"run-line-config"`)
+	}
 	return `{"contract": 4, "needs": [` + strings.Join(needs, ", ") + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "` + tool + `", "path": "bin/` + tool + `", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["` + presetFile + `"], "inputs": [], "mark": true` + own + `}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 }

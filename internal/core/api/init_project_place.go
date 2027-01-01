@@ -143,7 +143,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), cannotChange(files, o.say), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
 	targets, pl = weaker.withRecord(untold, targets, pl)
-	notes := weaker.withLaterStep(saidNotes(placed, files.said, o.say))
+	notes := weaker.withLaterStep(weaker.withUnmade(saidNotes(placed, files.said, o.say)))
+	notes = withUnwritten(notes, pl.Sections)
+	notes = append(notes, o.ownConfigSteps(files, placed.Tools, seen)...)
 	notes = append(notes, rowsSaid(initNested(nested), o.say)...)
 	return targets, pl, notes, nil
 }
