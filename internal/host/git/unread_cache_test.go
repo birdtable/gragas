@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -85,6 +88,36 @@ func TestAFetchedReleaseThatCannotBeReadIsNotCalledUnfetched(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestARefWrittenWhileItIsAskedForIsNotAReadThatFailed: another run's fetch
+// writes the tag's ref after git answered that there is none. That read is
+// port.ErrNotFetched, and does not say the cache could not be read.
+// Planted failure: the ref looked for only after git answered.
+func TestARefWrittenWhileItIsAskedForIsNotAReadThatFailed(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"a": "a"})
+	root, err := w.adapter(t).Fetch(t.Context(), w.src, "v1")
+	if err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	ref := filepath.Join(filepath.Dir(string(root))+".git", "refs", "tags", "v9")
+	for _, read := range []string{"Fetched", "TagInfo"} {
+		g := w.adapterUsing(t, git.StandIn(t, filestest.Private(t),
+			git.Rule{Has: []string{" rev-parse ", "refs/tags/v9"}, Answer: git.Answer{Mark: ref, Code: 1}},
+			git.Always(git.Answer{Run: configtest.Git(t)})))
+		if read == "Fetched" {
+			_, err = g.Fetched(t.Context(), w.src, "v9")
+		} else {
+			_, err = g.TagInfo(t.Context(), w.src, "v9")
+		}
+		if !errors.Is(err, port.ErrNotFetched) || errors.Is(err, port.ErrCacheUnread) {
+			t.Errorf("%s = %v; want port.ErrNotFetched", read, err)
+		}
+		if err := os.Remove(ref); err != nil {
+			t.Fatalf("the stand-in wrote no ref: %v", err)
+		}
 	}
 }
 

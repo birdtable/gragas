@@ -263,10 +263,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	}
 	// a run that reads the cache another run filled has the git's band
 	// read by gitrun, before the first verb that reads objects
-	commit, err := g.cacheResolve(ctx, repo, ref)
-	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
-		return "", g.noCachedTag(from, t.text, repo)
-	}
+	commit, err := g.cachedCommit(ctx, from, t.text, repo, ref)
 	if err != nil {
 		return "", err
 	}
@@ -279,25 +276,45 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	return model.Root(folder), nil
 }
 
-// noCachedTag is what a read of the cache answers for a tag git resolved to
-// nothing in repo: port.ErrNotFetched when repo holds no ref of it, and else
+// cachedCommit is cacheResolve of the tag's ref, with a tag git resolved to
+// nothing told apart: port.ErrNotFetched when repo held no ref of it, and else
 // port.ErrCacheUnread, since git says nothing too of a ref it cannot read and
-// of one whose commit is gone.
-func (g *Git) noCachedTag(from, tag, repo string) error {
-	name := "refs/tags/" + tag
-	_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(name)))
-	if errors.Is(err, fs.ErrNotExist) {
-		var packed []byte
-		packed, err = fs.ReadFile(os.DirFS(repo), "packed-refs")
-		if errors.Is(err, fs.ErrNotExist) || err == nil && !bytes.Contains(packed, []byte(" "+name+"\n")) {
-			return fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
-		}
+// of one whose commit is gone. The ref is looked for before git is asked, so
+// one another run writes meanwhile is not taken for one git failed to read.
+func (g *Git) cachedCommit(ctx context.Context, from, tag, repo string, ref value) (value, error) {
+	held, lookErr := refHeld(repo, "refs/tags/"+tag)
+	commit, err := g.cacheResolve(ctx, repo, ref)
+	if m, ok := errors.AsType[*Missing](err); !ok || m == nil {
+		return commit, err
 	}
-	if err == nil {
-		err = errors.New("the tag is there and git read no commit from it")
+	if lookErr == nil && !held {
+		return value{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
+	}
+	if lookErr == nil {
+		lookErr = errors.New("the tag is there and git read no commit from it")
 	}
 	what := fmt.Sprintf("the releases cache could not be read at the tag %s of %s; remove %s and run gragas fetch --apply", tag, clip(g.cfg.Say, []byte(from)), clip(g.cfg.Say, []byte(repo)))
-	return marked{g.failed(what, err), port.ErrCacheUnread}
+	return value{}, marked{g.failed(what, lookErr), port.ErrCacheUnread}
+}
+
+// refHeld says whether repo holds the ref name, loose or packed. An error is
+// a look that could not tell.
+func refHeld(repo, name string) (bool, error) {
+	_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(name)))
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("the ref %s: %w", name, err)
+	}
+	packed, err := fs.ReadFile(os.DirFS(repo), "packed-refs")
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("the packed refs: %w", err)
+	}
+	return bytes.Contains(packed, []byte(" "+name+"\n")), nil
 }
 
 // tagInfo answers the commit and the message of the tag of from, as the
@@ -334,10 +351,7 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	if err != nil {
 		return model.TagInfo{}, err
 	}
-	commit, err := g.cacheResolve(ctx, repo, ref)
-	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
-		return model.TagInfo{}, g.noCachedTag(from, t.text, repo)
-	}
+	commit, err := g.cachedCommit(ctx, from, t.text, repo, ref)
 	if err != nil {
 		return model.TagInfo{}, err
 	}
