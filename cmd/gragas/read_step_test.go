@@ -37,7 +37,8 @@ func (folderSandbox) Works(context.Context) error   { return nil }
 // checked and the reason is named. The plugin is a stand-in: nothing is loaded.
 // Planted: the disk's tree listing model.Tracked (the first two rows red); the
 // scratch folder not opened (the same two); no submodule refused by the index's
-// mark (every submodule row red).
+// mark (every submodule row red); the plugin reading from the project's folder
+// and not from the repository's root (both rows of a project in a folder red).
 func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testing.T) {
 	t.Parallel()
 	const listed = ""
@@ -45,7 +46,8 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	// read itself met
 	const unheld = "golangci-lint rules were not checked: the release holds no preset standin.conf of golangci-lint"
 	const refused = "vendored/.golangci.yaml the read matches is in the submodule vendored"
-	const below = "the folder is not the top of its git repository"
+	// of a project in a folder the submodule is named from the repository's top
+	const below = "services/a/vendored/.golangci.yaml the read matches is in the submodule services/a/vendored,"
 	for _, c := range []struct {
 		name string
 		// project is the project's folder in the repository; conf is the
@@ -59,9 +61,10 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 		want      string // what check says of the rules, "" for checked
 	}{
 		{name: "the project is the repository", conf: ".golangci.yaml", want: listed},
-		// a check reads the config at the repository's top, and no list of the
-		// index is had from a folder below it
-		{name: "the project is a folder of one", project: "services/a", conf: "../../.golangci.yaml", want: below},
+		// a check reads the config at the repository's top, and the read lists the
+		// index from there, so a project in a folder is read as a whole
+		// repository is
+		{name: "the project is a folder of one", project: "services/a", conf: "../../.golangci.yaml", want: listed},
 		{name: "a submodule below holds a match", conf: ".golangci.yaml", submodule: "vendored",
 			extra: map[string]string{".gitmodules": "[submodule \"x\"]\n\tpath = vendored\n\turl = ../x\n"}, want: refused},
 		{name: "its path is quoted", conf: ".golangci.yaml", submodule: "vendored",
