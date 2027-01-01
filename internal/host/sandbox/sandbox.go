@@ -33,6 +33,7 @@
 package sandbox
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -82,6 +83,9 @@ type Config struct {
 	// go-proc's block. false answers every sandboxed Prepare
 	// port.ErrUnavailable, naming the setting.
 	Block bool
+	// SettingsFile is config.Config's: the file the refusal of a sandboxed
+	// Prepare names while Block is false, "" where there is none.
+	SettingsFile string
 	// StartCheck runs gragas's own binary with exit.ProbeWord twice, with
 	// no block and behind it through the held child, dir, a scratch folder
 	// Prepare made, granted read-write, and answers nil only when the
@@ -402,6 +406,19 @@ func (s *Sandbox) same(base string, root *os.Root) error {
 	return nil
 }
 
+// settingOffError is a sandboxed Prepare refused for the setting, file the
+// settings file or "". It matches port.ErrUnavailable and prints none of its
+// words: the platform may well serve it.
+type settingOffError struct{ file string }
+
+func (e settingOffError) Error() string {
+	return "the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in " +
+		cmp.Or(e.file, "the settings file") +
+		", a JSON object that also holds \"version\": 1; gragas may then run code from the project's configs, with no network of its own"
+}
+
+func (settingOffError) Unwrap() error { return port.ErrUnavailable }
+
 // check refuses p before anything is made: a level this build cannot
 // reach, a limit below 0, a file path that leaves the folder, and a linked
 // folder that is not a folder of its own.
@@ -410,7 +427,7 @@ func (s *Sandbox) check(p model.Prepare) error {
 	case model.Isolated:
 	case model.Sandboxed:
 		if !s.cfg.Block {
-			return fmt.Errorf("the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in the settings file: %w", port.ErrUnavailable)
+			return settingOffError{s.cfg.SettingsFile}
 		}
 		if s.cfg.StartCheck == nil {
 			return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)
