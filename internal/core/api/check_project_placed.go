@@ -72,13 +72,13 @@ type placedCheck struct {
 	stricter map[builtEntry]bool
 	// weakerSeen takes each weaker line, for the locked rules.
 	weakerSeen map[ownWeaker]bool
-	// recorded is filled with the entries of a built file that the project's
-	// recorded weaker lines alone make weaker.
+	// recorded is filled with the entries of a file, a built one or one of the
+	// project's own, that the project's recorded weaker lines excuse.
 	recorded map[builtEntry]bool
 	// weak are the weaker lines the comparisons named.
 	weak []weakerFound
 	// gaps are the rules of a tool a comparison found missing, and with no
-	// rule the tools it left a file of unread or unseen.
+	// rule the tools with a file unread or a folder not compared.
 	gaps map[builtEntry]bool
 	// unseen are the tools with a file that was not seen whole
 	unseen map[string]bool

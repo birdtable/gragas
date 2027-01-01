@@ -16,17 +16,24 @@ import (
 // ownConfigName is the config of the project's own that extends the placed file.
 const ownConfigName = "standin.yml"
 
-// offRecord is a record of the line "a <value>" of go.errors.9 in file.
+// offRecord is a record of the value of go.errors.9 in file, which is code.
 func offRecord(file, value string) string {
-	return `{"file":"` + file + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"a ` + value + `","theirs":"\"` + value + `\"","tool":"standin"}` + "\n"
+	return `{"file":"` + file + `","folder":"","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"` + value + `\"","tool":"standin"}` + "\n"
 }
 
-// offNamed is the weaker line a comparison names of "a off" at line of the
-// project's config.
-func offNamed(line int, theirs canon.Value) plugin.CompareLine {
+// offNamed is the weaker value a comparison names of go.errors.9 in the
+// project's config, which is code and so has no line.
+func offNamed(theirs canon.Value) plugin.CompareLine {
 	yes := true
-	return plugin.CompareLine{File: ownConfigName, Line: line, EndLine: line, Rule: "go.errors.9",
+	return plugin.CompareLine{File: ownConfigName, Rule: "go.errors.9",
 		Verdict: plugin.VerdictWeaker, Looser: &yes, Theirs: theirs, Folders: []string{}}
+}
+
+// numbered is "a off" at the first line of the project's config, with its record.
+func numbered(folders ...string) (plugin.CompareLine, string) {
+	line := offNamed(canon.String("off"))
+	line.Line, line.EndLine, line.Folders = 1, 1, folders
+	return line, `{"file":"` + ownConfigName + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 }
 
 // ownOffCase is a project whose config switches go.errors.9 off, with what
@@ -56,7 +63,7 @@ func (c ownOffCase) listed(t *testing.T, failOn []model.GateKind) (listed bool, 
 	}
 	lines := c.lines
 	if lines == nil {
-		lines = []plugin.CompareLine{offNamed(1, canon.String("off"))}
+		lines = []plugin.CompareLine{offNamed(canon.String("off"))}
 	}
 	answer := c.got
 	answer.Lines = lines
@@ -125,10 +132,10 @@ func TestARecordedOffInTheProjectsOwnConfigFailsNothing(t *testing.T) {
 	object := canon.Object{"severity": canon.String("off"), "options": canon.Object{}}
 	ofObject := strings.Replace(offRecord(ownConfigName, "off"), `"theirs":"\"off\""`, `"theirs":"{\"options\":{},\"severity\":\"off\"}"`, 1)
 	for name, c := range map[string]ownOffCase{
-		"nothing unseen":                   {},
-		"beside an unseen part":            {unseen: true},
-		"a value that is a setting":        {lines: []plugin.CompareLine{offNamed(1, object)}, record: ofObject},
-		"two lines of the rule, both held": {config: "a off\na off\n", record: offRecord(ownConfigName, "off") + offRecord(ownConfigName, "off"), lines: []plugin.CompareLine{offNamed(1, canon.String("off")), offNamed(2, canon.String("off"))}},
+		"nothing unseen":                      {},
+		"beside an unseen part":               {unseen: true},
+		"a value that is a setting":           {lines: []plugin.CompareLine{offNamed(object)}, record: ofObject},
+		"two settings of the rule, both held": {record: offRecord(ownConfigName, "off") + offRecord(ownConfigName, "off"), lines: []plugin.CompareLine{offNamed(canon.String("off")), offNamed(canon.String("off"))}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -153,19 +160,25 @@ func TestARecordedOffInTheProjectsOwnConfigFailsNothing(t *testing.T) {
 func TestARecordedOffExcusesNothingElse(t *testing.T) {
 	t.Parallel()
 	off, login := canon.String("off"), canon.String("https://me:s3cret@example.test/x")
-	valueRow := `{"file":"` + ownConfigName + `","folder":"","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"off\"","tool":"standin"}` + "\n"
-	inFolders := offNamed(0, off)
+	inFolders := offNamed(off)
 	inFolders.Folders = []string{"", "web"}
+	limited := canon.Object{"files": canon.Array{canon.String("old/**")}, "severity": canon.String("off")}
+	ofLimited := strings.Replace(offRecord(ownConfigName, "off"), `"theirs":"\"off\""`, `"theirs":"{\"files\":[\"old/**\"],\"severity\":\"off\"}"`, 1)
+	line, lineRow := numbered()
+	moved, _ := numbered("", "web")
 	for name, c := range map[string]ownOffCase{
-		"recorded warn, found off":        {record: offRecord(ownConfigName, "warn"), lines: []plugin.CompareLine{offNamed(1, off)}, unseen: true},
-		"a value of warn on that line":    {record: strings.Replace(offRecord(ownConfigName, "off"), `\"off\"`, `\"warn\"`, 1), lines: []plugin.CompareLine{offNamed(1, canon.String("warn"))}},
+		"recorded warn, found off":        {record: offRecord(ownConfigName, "warn"), lines: []plugin.CompareLine{offNamed(off)}, unseen: true},
+		"a value of warn on that line":    {record: strings.Replace(offRecord(ownConfigName, "off"), `\"off\"`, `\"warn\"`, 1), lines: []plugin.CompareLine{offNamed(canon.String("warn"))}},
 		"recorded off, not off in effect": {config: "a off\na on false\n"},
-		"off in a second folder too":      {record: valueRow, lines: []plugin.CompareLine{inFolders}},
-		"two lines, one recorded":         {config: "a off\na off\n", lines: []plugin.CompareLine{offNamed(1, off), offNamed(2, off)}},
+		"off in a second folder too":      {lines: []plugin.CompareLine{inFolders}},
+		"off for some files only":         {record: ofLimited, lines: []plugin.CompareLine{offNamed(limited)}},
+		"a line with a number":            {record: lineRow, lines: []plugin.CompareLine{line}},
+		"a numbered line in two folders":  {record: lineRow, lines: []plugin.CompareLine{moved}},
+		"two settings, one recorded":      {lines: []plugin.CompareLine{offNamed(off), offNamed(off)}},
 		"a rule bound to two keys":        {config: "a off\nb on true\n", twoKey: true},
 		"recorded for a package's config": {record: offRecord("web/"+ownConfigName, "off")},
-		"a line with no value":            {lines: []plugin.CompareLine{offNamed(1, nil)}, unseen: true},
-		"a value with a login":            {lines: []plugin.CompareLine{offNamed(1, login)}, unseen: true},
+		"a line with no value":            {lines: []plugin.CompareLine{offNamed(nil)}, unseen: true},
+		"a value with a login":            {lines: []plugin.CompareLine{offNamed(login)}, unseen: true},
 		"a file unread":                   {got: plugin.CompareResponse{Unread: []plugin.Unread{{File: ownConfigName, Why: "no reader"}}}},
 		"a folder not compared":           {linked: true},
 		"a rule missing, unseen":          {got: plugin.CompareResponse{Missing: []plugin.Missing{{Rule: "go.errors.9"}}}, unseen: true},
@@ -184,9 +197,9 @@ func TestARecordedOffExcusesNothingElse(t *testing.T) {
 	}
 	t.Run("a later off of another rule, unseen", func(t *testing.T) {
 		t.Parallel()
-		later := offNamed(2, off)
+		later := offNamed(off)
 		later.Rule = "go.errors.10"
-		listed, failing, _ := ownOffCase{config: "a off\nz off\n", lines: []plugin.CompareLine{offNamed(1, off), later}, unseen: true}.listed(t, nil)
+		listed, failing, _ := ownOffCase{config: "a off\nz off\n", lines: []plugin.CompareLine{offNamed(off), later}, unseen: true}.listed(t, nil)
 		if !listed || !slices.ContainsFunc(failing, func(s string) bool { return strings.Contains(s, "go.errors.10 is weaker") }) {
 			t.Errorf("listed %v, failing %q; want the recorded one listed and the later one failing", listed, failing)
 		}

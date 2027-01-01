@@ -134,7 +134,7 @@ func (c *placedCheck) gap(tool string) {
 
 // weighRecord holds the weaker lines of this check against the record: each
 // finding is marked as a recorded line or a new one, and c.recorded takes the
-// entries of a built file whose every weaker line is recorded.
+// entries of a file that takeRecorded finds recorded.
 func (c *placedCheck) weighRecord(ctx context.Context) {
 	file := path.Join(c.l.Folder, weakerRecordPath)
 	record, there, read := c.weakerRecord(file)
@@ -207,7 +207,8 @@ func recordedAmong(record []project.WeakerLine, found []weakerFound) []bool {
 // left no file unread and no such rule missing that they don't explain. The
 // file is a placed one as built, or one of the project's own that compare was
 // handed. Of the latter, and of a placed one beside a part nobody saw, only a
-// rule that is recorded as off and found off is taken (offAsRecorded).
+// rule that a value records as off and that is found off is taken
+// (offAsRecorded).
 func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	all := map[builtEntry]bool{}
 	take := func(e builtEntry, ok bool) {
@@ -242,8 +243,8 @@ func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	}
 }
 
-// offAsRecorded says whether the entry of rule is off, and off is what lines
-// record of it. A finding carries no value, so this holds only of a rule bound
+// offAsRecorded says whether the entry of rule is off, and off is what lines,
+// all values of a config that is code, record of it. A finding carries no value, so this holds only of a rule bound
 // to one key, which a weaker line need not name, with every placed file of the
 // tool as built.
 func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine) bool {
@@ -257,7 +258,8 @@ func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine)
 			return false
 		}
 	}
-	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return !saysOff(l.Theirs) }) {
+	// a line with a number is held by its text, not by the folders it holds in
+	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return l.Text != "" || !saysOff(l.Theirs) }) {
 		return false
 	}
 	found := false
@@ -273,14 +275,20 @@ func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine)
 	return found
 }
 
-// saysOff says whether text, the canonical form of a value, turns a rule off:
-// the word itself, or a setting whose severity it is.
+// saysOff says whether text, the canonical form of a value, turns a rule off
+// altogether: the word itself, or a setting whose severity it is and that holds
+// nothing but a severity, a value and options. Any other member may limit it.
 func saysOff(text string) bool {
 	v, err := canon.Decode([]byte(text))
 	if err != nil {
 		return false
 	}
 	if o, ok := v.(canon.Object); ok {
+		for k := range o {
+			if k != "severity" && k != "value" && k != "options" {
+				return false
+			}
+		}
 		v = o["severity"]
 	}
 	return v == canon.String("off")

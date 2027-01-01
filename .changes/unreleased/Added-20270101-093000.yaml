@@ -1,3 +1,3 @@
 kind: Added
-body: "A rule that a config of your own turns off, and that is recorded as off, no longer fails the check, also beside a part of the config that a plugin cannot see."
+body: "A rule that a config of your own that is code turns off, and that is recorded as off, no longer fails the check, also beside a part of the config that a plugin cannot see, where the linter has one entry for the rule, the files gragas placed are unchanged and every config was read."
 time: 2027-01-01T09:30:00Z
