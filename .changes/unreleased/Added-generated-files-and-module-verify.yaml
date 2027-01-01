@@ -1,0 +1,3 @@
+kind: Added
+body: "The full tier asks for go mod verify where there is a go.mod, and a recorded run can show a list of generated files, each against its generator. A project that follows the supply rules and has no go mod verify step now has a finding until the step is in."
+time: 2027-01-01T14:30:00Z

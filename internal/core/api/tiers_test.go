@@ -108,6 +108,7 @@ func TestTheBadTaskfileListsEachFindingByNameAndLine(t *testing.T) {
 		"Taskfile.yml:10: go.cycle.2 (task pre-push lint linux/amd64): the task pre-push has no lint member for linux/amd64",
 		"Taskfile.yml:10: go.cycle.2 (task pre-push lint darwin/arm64): the task pre-push has no lint member for darwin/arm64",
 		"Taskfile.yml:19: gates.command.8 (task full &): a member of full runs a command in the background with &: gragas check & sleep 1",
+		"Taskfile.yml:16: supply.intake.12 (task full verify): the task full has no verify member",
 		"Taskfile.yml:16: gates.command.1 (task full empty): the task full runs tests through gotestsum but no member reads its count line (EMPTY or DONE 0 tests or tests count) and exits 1, so a package with no tests is green",
 		"Taskfile.yml:2: gates.command.1 (task release): no task release",
 		"Taskfile.yml:2: gates.command.1 (task land landing): no task landing: the land job, which runs pre-push then full on the merged tree before main",
@@ -419,6 +420,7 @@ tasks:
   vuln:
     cmds:
       - {cmd: govulncheck ./..., timeout: 5m}
+      - {cmd: go mod verify, timeout: 5m}
 `
 
 // TestATierWhoseMembersAreDepsIsGreen: deps: is a pool, and each task it names is read.
