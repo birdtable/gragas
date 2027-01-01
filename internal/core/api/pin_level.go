@@ -2,7 +2,8 @@ package coreapi
 
 // How loud the pin's lines of level have the rules of a project's build (spec
 // S39): report and warn are handed to build as level, error as the severity of
-// the entry, and compare is handed the entries as that decides them.
+// the entry, and compare is handed the entries as that decides them. A line that
+// names a trial rule at error lifts its trial as well.
 
 import (
 	"path"
@@ -18,10 +19,11 @@ import (
 // it, the rows build is handed for report and warn, their folders from the
 // repository's root, and what neither can say, from the project's. folder is
 // the project's, and a package's folder counts from the repository's root.
-func levelled(book model.Book, folder string, levels []model.PinLevel, day string,
+func levelled(book model.Book, folder string, written []model.PinLevel, waits []model.LockWait, day string,
 	packages []plugin.BuildPackage,
 ) (out []plugin.BuildPackage, rows []plugin.RuleLevel, unsaid []project.Levelled) {
 	rows = []plugin.RuleLevel{}
+	levels := project.WaitingLevels(written, waits, day)
 	if len(levels) == 0 && !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Level != "" }) {
 		return packages, rows, nil
 	}
@@ -59,7 +61,74 @@ func levelled(book model.Book, folder string, levels []model.PinLevel, day strin
 			})
 		})
 	}
-	return out, rows, unsaid
+	lifts := func(rule, place string) bool {
+		return rules[rule].Status == model.Trial && project.LiftsTrial(written, levels, rules[rule], day, place)
+	}
+	for i := range out {
+		liftTrials(out[i].Entries, func(rule string) bool { return lifts(rule, at[i]) })
+	}
+	return out, rows, unliftedBelow(written, book.Rules, at, out, lifts, unsaid)
+}
+
+// liftTrials takes the trial mark off each entry at error that has a rule lifts
+// says so of. An entry is marked only where all its rules are on trial, so one
+// rule lifted lifts it.
+func liftTrials(entries []plugin.BuildEntry, lifts func(rule string) bool) {
+	for i, e := range entries {
+		if e.Trial && e.Severity != nil && slices.ContainsFunc(e.Rules, lifts) {
+			entries[i].Trial = false
+		}
+	}
+}
+
+// unliftedBelow is unsaid with each folder inside a package where a line lifts
+// a rule's trial and the package's entry keeps it: a mark, like a severity, is
+// of a whole package's entry. A line for all at error hides such a folder from
+// the rows, so the lines are asked for it.
+func unliftedBelow(written []model.PinLevel, rules []model.Rule, at []string, packages []plugin.BuildPackage,
+	lifts func(rule, place string) bool, unsaid []project.Levelled,
+) []project.Levelled {
+	var places []string
+	for _, k := range written {
+		places = append(places, k.In...)
+	}
+	slices.Sort(places)
+	places = slices.Compact(places)
+	for _, r := range rules {
+		var below []string
+		for _, p := range places {
+			if !slices.Contains(at, p) && lifts(string(r.ID), p) && onTrialIn(packages, packageHolding(p, at), string(r.ID)) && !alreadyUnsaid(unsaid, r.ID, p) {
+				below = append(below, p)
+			}
+		}
+		if len(below) > 0 {
+			unsaid = append(unsaid, project.Levelled{Rule: r.ID, Is: model.LoudError, In: below})
+		}
+	}
+	return unsaid
+}
+
+func onTrialIn(packages []plugin.BuildPackage, holder int, rule string) bool {
+	return holder >= 0 && slices.ContainsFunc(packages[holder].Entries, func(e plugin.BuildEntry) bool {
+		return e.Trial && slices.Contains(e.Rules, rule)
+	})
+}
+
+func alreadyUnsaid(unsaid []project.Levelled, rule model.RuleID, place string) bool {
+	return slices.ContainsFunc(unsaid, func(u project.Levelled) bool {
+		return u.Rule == rule && u.Is == model.LoudError && slices.Contains(u.In, place)
+	})
+}
+
+// packageHolding is the package of at that holds place, the narrowest, -1 for none.
+func packageHolding(place string, at []string) int {
+	holder := -1
+	for i, dir := range at {
+		if (dir == "" || strings.HasPrefix(place, dir+"/")) && (holder < 0 || len(dir) > len(at[holder])) {
+			holder = i
+		}
+	}
+	return holder
 }
 
 // belowPackages is the places of row, a row of error, that are folders inside a
@@ -71,12 +140,7 @@ func belowPackages(row project.Levelled, at []string, packages []plugin.BuildPac
 		if slices.Contains(at, p) {
 			continue
 		}
-		holder := -1
-		for i, dir := range at {
-			if (dir == "" || strings.HasPrefix(p, dir+"/")) && (holder < 0 || len(dir) > len(at[holder])) {
-				holder = i
-			}
-		}
+		holder := packageHolding(p, at)
 		if holder >= 0 && slices.ContainsFunc(packages[holder].Entries, func(e plugin.BuildEntry) bool {
 			return slices.Contains(e.Rules, string(row.Rule)) && e.Severity != nil && *e.Severity != plugin.SeverityError
 		}) {

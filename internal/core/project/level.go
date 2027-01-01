@@ -117,6 +117,24 @@ func holding(levels []model.PinLevel, r model.Rule, day, at string, waiting bool
 	return best, found
 }
 
+// LiftsTrial says whether the pin's lines lift the trial of r on day at at:
+// the rule is at error there, by levels, and one of the pin's own lines, written,
+// that names the rule itself has it at error. A line for all, a rulebook, a
+// subject or the new rules leaves a trial rule at its warning, so that no
+// project turns red on a rule it never named.
+func LiftsTrial(written, levels []model.PinLevel, r model.Rule, day, at string) bool {
+	if k, ok := LevelAt(levels, r, day, at); !ok || k.Is != model.LoudError {
+		return false
+	}
+	named := slices.DeleteFunc(slices.Clone(written), func(k model.PinLevel) bool {
+		return !strings.HasPrefix(k.For, model.LevelForRule)
+	})
+	// its rulebook's level is no line of the project
+	r.Level = ""
+	k, ok := LevelAt(named, r, day, at)
+	return ok && k.Is == model.LoudError
+}
+
 // Levelled is how loud one rule is in places of the project.
 type Levelled struct {
 	Rule model.RuleID

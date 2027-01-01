@@ -198,7 +198,7 @@ func (o ownSettings) underPin(tool string, in projectBooked, entries []link.Entr
 	if req.Packages, req.Shown, err = heldPackages(in, tool, entries); err != nil {
 		return nil, err
 	}
-	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, project.WaitingLevels(in.levels, in.waits, in.day), in.day, req.Packages)
+	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, in.levels, in.waits, in.day, req.Packages)
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
 	req.Packages = in.parted.apply(req.Packages)
 	return unsaid, o.changeBuild(tool, in, req, to)

@@ -186,7 +186,7 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		return req, "", err
 	}
 	packages, err = c.comparedChanged(tool, packages, err)
-	packages, levels, _ := levelled(c.read.book(), c.l.Folder, project.WaitingLevels(c.l.Levels(), waits, day), day, packages)
+	packages, levels, _ := levelled(c.read.book(), c.l.Folder, c.l.Levels(), waits, day, packages)
 	parted := partedBy(c.read.book(), c.l.Folder, project.TakeOf(c.l.Pin, c.read.book().Rules), c.l.Pin.Skips, day)
 	req.Packages = parted.apply(withoutLeftOut(asDecided(packages, levels), leftOut))
 	if err == nil {
