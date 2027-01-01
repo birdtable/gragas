@@ -406,6 +406,11 @@ type tierRun struct {
 	// unseen is set when an include's tasks could not be read, and varCall when a task is called by a
 	// name that holds a variable.
 	unseen, varCall bool
+	// stack are the tasks being read, ring and missing what the walk found of
+	// them, and dotenv that one of them reads variables from a file.
+	stack         []string
+	ring, missing string
+	dotenv        bool
 	// fileNoexec is set when the file's own set: is noexec.
 	fileNoexec bool
 	// scopes are the Taskfile and the files it includes, by namespace ("" is the Taskfile).
@@ -462,6 +467,8 @@ type command struct {
 	// env are the variables the file and the tasks set for the command, each
 	// NAME=value.
 	env []string
+	// away says the command runs in a folder that is not the root.
+	away string
 }
 
 // setNames are the shell options a set: value names, from a string or a list.

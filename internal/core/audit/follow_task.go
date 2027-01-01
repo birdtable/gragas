@@ -34,19 +34,26 @@ func TaskTargets(in TierInput) func(name string) (Target, string) {
 	t.loadScopes()
 	t.forceVars()
 	root := envOf(doc)
+	_, dotenv := doc.Get("dotenv")
 	return func(name string) (Target, string) {
 		if _, task, _ := t.taskOf("", name); task == nil {
 			return Target{}, c.File + " has no task " + name
 		}
-		t.varCall = false
+		t.varCall, t.dotenv, t.missing, t.ring, t.stack = false, dotenv, "", "", nil
 		out := Target{File: c.File}
 		for _, cmd := range t.call("", name, 0, map[string]bool{}) {
 			out.Runs = append(out.Runs, TargetRun{
 				Text: taskExe.ReplaceAllString(cmd.text, "task"), Forgiven: cmd.skip != "",
-				Pipefail: cmd.pipefail, Vars: slices.Concat(root, cmd.env),
+				Pipefail: cmd.pipefail, Vars: slices.Concat(root, cmd.env), Away: cmd.away,
 			})
 		}
 		switch {
+		case t.ring != "":
+			return out, t.ring
+		case t.missing != "":
+			return out, c.File + " has no task " + t.missing
+		case t.dotenv:
+			return out, c.File + " sets variables from dotenv files, which are not read"
 		case t.varCall:
 			return out, "a task is called by a name that holds a variable, which is not expanded"
 		case t.unseen:

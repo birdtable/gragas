@@ -24,6 +24,12 @@ const (
 // held before, each key bound by a rule of level.
 func gatesSaid(t *testing.T, before, files map[string]string, must bool) coreapi.RepoFindings {
 	t.Helper()
+	return gatesBeside(t, before, files, nil, must)
+}
+
+// gatesBeside is gatesSaid with files in the folder that git does not track.
+func gatesBeside(t *testing.T, before, files, untracked map[string]string, must bool) coreapi.RepoFindings {
+	t.Helper()
 	repo := porttest.Repo{Index: files,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: before, Links: map[string]string{}}}}
@@ -32,6 +38,9 @@ func gatesSaid(t *testing.T, before, files map[string]string, must bool) coreapi
 	w.SeedRepo(root, repo)
 	work := fstest.MapFS{}
 	for p, s := range files {
+		work[p] = &fstest.MapFile{Data: []byte(s)}
+	}
+	for p, s := range untracked {
 		work[p] = &fstest.MapFile{Data: []byte(s)}
 	}
 	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Src: work, Today: "2026-06-01",
@@ -93,5 +102,14 @@ func TestTheGateKeysEndARunByWhatKeepsThemFromBeingJudged(t *testing.T) {
 		if red != c.red || halting != c.halting || counted != c.counted {
 			t.Errorf("%s: %d findings, %d rows that end the run, %d counted; want %d, %d, %d", name, red, halting, counted, c.red, c.halting, c.counted)
 		}
+	}
+}
+
+func TestTheGatesReadTrackedFilesAlone(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{prePush: "#!/bin/sh\nset -eu\n./build/gate.sh\n", "a.ts": "export {}\n"}
+	untracked := map[string]string{"build/gate.sh": "#!/bin/sh\nnpx vitest run\n"}
+	if red, halting, _ := counts(gatesBeside(t, files, files, untracked, true)); red != 0 || halting != 2 {
+		t.Errorf("%d findings, %d rows that end the run", red, halting)
 	}
 }

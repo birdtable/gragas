@@ -3,7 +3,9 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -38,9 +40,38 @@ type gatesReach struct {
 	out     audit.Followed
 }
 
+// trackedFS is a tree with the tracked files alone, and their folders.
+type trackedFS struct {
+	fs.FS
+	held map[string]bool
+}
+
+func trackedOnly(repo fs.FS, tracked []string) fs.FS {
+	held := map[string]bool{".": true}
+	for _, p := range tracked {
+		for ; p != "." && !held[p]; p = path.Dir(p) {
+			held[p] = true
+		}
+	}
+	return trackedFS{repo, held}
+}
+
+func (t trackedFS) Open(name string) (fs.File, error) {
+	if !t.held[name] {
+		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrNotExist}
+	}
+	f, err := t.FS.Open(name)
+	if err != nil {
+		return nil, fmt.Errorf("the tracked tree: %w", err)
+	}
+	return f, nil
+}
+
 // followGates follows the gates among the tracked files of repo. A step that
 // was not read for its language stands after every other that was not.
 func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
+	// what git does not track is not there in CI, nor at the merge base
+	repo = trackedOnly(repo, tracked)
 	f := gatesReach{linters: a.ScriptLinters, tracked: tracked, read: func(file string) (string, error) { return readCapped(repo, file) }}
 	texts, lost := audit.GateTexts(tracked, f.read)
 	target := func(string, string) (audit.Target, string) { return audit.Target{}, "the task runner was not read" }
@@ -48,7 +79,7 @@ func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
 		target = a.targets(repo)
 	}
 	f.texts = texts
-	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target})
+	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target, GoCheckers: a.GoCheckers})
 	f.out.Lost = append(lost, f.out.Lost...)
 	slices.SortStableFunc(f.out.Lost, func(x, y audit.GateLost) int {
 		switch {
@@ -71,17 +102,17 @@ func (f gatesReach) check(rules audit.RepoRules) ([]audit.Finding, []audit.NotCh
 // otherCauses is why each key is not judged where the steps in another language
 // are left aside: none for a key those steps alone keep from being judged.
 func (f gatesReach) otherCauses(rules audit.RepoRules) map[string]string {
-	i := slices.IndexFunc(f.out.Lost, func(l audit.GateLost) bool { return l.Foreign })
-	foreign := i >= 0
-	if foreign {
-		f.out.Lost = f.out.Lost[:i]
+	all := f.out.Lost
+	isForeign := func(l audit.GateLost) bool { return l.Foreign }
+	if i := slices.IndexFunc(all, isForeign); i >= 0 {
+		f.out.Lost = all[:i]
 	}
 	_, rows := f.check(rules)
 	out := map[string]string{}
 	for _, n := range rows {
 		// a test run in another language is not seen, so none seen is no
 		// cause of its own beside it
-		if !foreign || n.Why != audit.NoTestRun {
+		if n.Why != audit.NoTestRun || !slices.ContainsFunc(audit.LostFor(keyOf(n), all), isForeign) {
 			out[keyOf(n)] = n.Why
 		}
 	}

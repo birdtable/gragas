@@ -1,0 +1,262 @@
+package audit_test
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+)
+
+func named(f audit.Followed, why string) bool {
+	return slices.ContainsFunc(lost(f), func(s string) bool { return strings.Contains(s, why) })
+}
+
+func TestTheFollowingOfOneRunHasABound(t *testing.T) {
+	t.Parallel()
+	files, targets := map[string]string{}, map[string]audit.Target{}
+	for i := range 31 {
+		files[fmt.Sprintf("s%d.sh", i)] = fmt.Sprintf("sh s%d.sh\nsh s%d.sh\n", i+1, i+1)
+		next := fmt.Sprint("t", i+1)
+		targets[fmt.Sprint("make t", i)] = audit.Target{File: "Makefile", Calls: []string{next, next}}
+	}
+	files["s31.sh"] = "true\n"
+	targets["make t31"] = audit.Target{File: "Makefile"}
+	for _, hook := range []string{"sh s0.sh", "make t0"} {
+		if got := followed(hook, files, targets); !named(got, "more than gragas follows") {
+			t.Errorf("%q: lost %d, steps %d", hook, len(got.Lost), len(got.Steps))
+		}
+	}
+}
+
+func TestWhatRunsInAnotherFolderIsNamed(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"package.json": `{"scripts":{"test":"vitest run"}}`, "t.sh": "#!/bin/sh\ntrue\n"}
+	for _, hook := range []string{
+		"cd web\nnpm test", "pushd web\nmake check", "cd web && npm test", "cd web || exit 1\nnpm test",
+		"if true; then cd web; fi\nnpm test", "cd web\n./t.sh", "cd web\ntask push", "cd web\nsh t.sh", "cd\nnpm test",
+	} {
+		if got := followed(hook, files, nil); !named(got, "in another folder") {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+	for _, hook := range []string{
+		"cd \"$(git rev-parse --show-toplevel)\"\nnpm test", "cd .\nnpm test", "(cd web && ls)\nnpm test",
+		"cd web\ngo test ./...", "sh -c 'cd web'\nnpm test",
+	} {
+		if got := followed(hook, files, nil); len(got.Lost) != 0 {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+	const job = "jobs:\n  t:\n    steps:\n      - run: npm test\n"
+	for name, config := range map[string][2]string{
+		"root of a job":        {"lefthook.yml", "pre-push:\n  jobs:\n    - root: web/\n      run: npm test\n"},
+		"root of a group":      {"lefthook.yml", "pre-push:\n  jobs:\n    - root: web/\n      group:\n        jobs:\n          - run: npm test\n"},
+		"defaults of the file": {".github/workflows/c.yml", "defaults:\n  run:\n    working-directory: web\n" + job},
+		"defaults of a job":    {".github/workflows/c.yml", "jobs:\n  t:\n    defaults:\n      run:\n        working-directory: web\n    steps:\n      - run: npm test\n"},
+		"a default shell":      {".github/workflows/c.yml", "defaults:\n  run:\n    shell: pwsh\n" + job},
+	} {
+		_, open := judged(map[string]string{config[0]: config[1], "package.json": files["package.json"]})
+		if len(open) != 3 {
+			t.Errorf("%s: not judged %q", name, open)
+		}
+	}
+	for name, repo := range map[string]fstest.MapFS{
+		"a task": {"Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  push:\n    dir: web\n    cmds: [npm test]\n")}},
+		"an include": {
+			"Taskfile.yml":     {Data: []byte("version: '3'\nincludes:\n  web:\n    taskfile: web/Taskfile.yml\n    dir: web\ntasks:\n  push:\n    cmds: [task: 'web:unit']\n")},
+			"web/Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  unit:\n    cmds: [npm test]\n")},
+		},
+	} {
+		if got := followGates("task push", repo, nil); !named(got, "in another folder") {
+			t.Errorf("%s: steps %q, lost %q", name, said(got), lost(got))
+		}
+	}
+}
+
+func TestASourcedFileCarriesWhatItSets(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"env.sh": "export UPDATE_GOLDEN=1\n", "off.sh": "set +e\n", "web.sh": "cd web\n"}
+	got := followed(". ./env.sh\ngo test ./...", files, nil)
+	if want := []string{"UPDATE_GOLDEN=1"}; len(got.Steps) != 1 || !slices.Equal(got.Steps[0].Vars, want) {
+		t.Errorf("env: steps %q", said(got))
+	}
+	if got := said(followed("source ./off.sh\na\nb", files, nil)); !slices.Equal(got, []string{"~a", "b"}) {
+		t.Errorf("off: steps %q", got)
+	}
+	if got := followed(". ./web.sh\nnpm test", files, nil); !named(got, "in another folder") {
+		t.Errorf("web: lost %q", lost(got))
+	}
+	husky := followed(". \"$(dirname -- \"$0\")/_/husky.sh\"\na", nil, nil)
+	if len(husky.Lost) != 0 || !slices.Contains(said(husky), "a") {
+		t.Errorf("husky: steps %q, lost %q", said(husky), lost(husky))
+	}
+}
+
+func TestAGroupsVariablesAndATaskfilesDotenvAreSeen(t *testing.T) {
+	t.Parallel()
+	red, _ := judged(map[string]string{"lefthook.yml": "pre-push:\n  jobs:\n    - env:\n        UPDATE_GOLDEN: 1\n      group:\n        jobs:\n          - run: go test -count=1 ./...\n"})
+	if !slices.Contains(red, audit.KeyGolden) {
+		t.Errorf("group env: found %q", red)
+	}
+	for name, tasks := range map[string]string{
+		"of the file": "version: '3'\ndotenv: ['.env']\ntasks:\n  push:\n    cmds: [go test ./...]\n",
+		"of a task":   "version: '3'\ntasks:\n  push:\n    deps: [unit]\n  unit:\n    dotenv: ['.env']\n    cmds: [go test ./...]\n",
+	} {
+		if got := followGates("task push", fstest.MapFS{"Taskfile.yml": {Data: []byte(tasks)}}, nil); !named(got, "dotenv") {
+			t.Errorf("%s: lost %q", name, lost(got))
+		}
+	}
+}
+
+func TestARingAndAMissingTaskOfATaskfileAreNamed(t *testing.T) {
+	t.Parallel()
+	const head = "version: '3'\ntasks:\n"
+	for why, tasks := range map[string]string{
+		"call each other": head + "  push:\n    cmds: [task: b]\n  b:\n    cmds: [task: push]\n",
+		"no task nothing": head + "  push:\n    deps: [nothing]\n",
+	} {
+		if got := followGates("task push", fstest.MapFS{"Taskfile.yml": {Data: []byte(tasks)}}, nil); !named(got, why) {
+			t.Errorf("%s: lost %q", why, lost(got))
+		}
+	}
+	twice := head + "  push:\n    deps: [a, b]\n  a:\n    deps: [c]\n  b:\n    deps: [c]\n  c:\n    cmds: [go test ./...]\n"
+	if got := followGates("task push", fstest.MapFS{"Taskfile.yml": {Data: []byte(twice)}}, nil); len(got.Lost) != 0 {
+		t.Errorf("twice: lost %q", lost(got))
+	}
+}
+
+func TestAVariableAmongATestRunsFlagsIsNamed(t *testing.T) {
+	t.Parallel()
+	for _, hook := range []string{"go test -count=1 $FLAGS ./...", "go test -count=1 \"$PKG\"", "GOFLAGS=$X go test ./...", "vitest run $ARGS"} {
+		if got := followed(hook, nil, nil); !named(got, "flags hold a variable") {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+	for _, hook := range []string{"go test -count=1 -coverprofile=$OUT ./...", "go build $FLAGS ./..."} {
+		if got := followed(hook, nil, nil); len(got.Lost) != 0 {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+}
+
+func TestAProgramThatRunsAnythingIsNamed(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"tools/gate.mjs": "#!/usr/bin/env node\n", "tools/gate.py": "print(1)\n", "tools/gate": "#!/usr/bin/env python3\n", "tools/blob": "x\n"}
+	foreign := func(f audit.Followed) bool { return len(f.Lost) == 1 && f.Lost[0].Foreign }
+	for _, hook := range []string{
+		"node tools/gate", "node .", "python3 -m gate", "perl x.pl", "php x.php", "npx tsx x.ts", "zsh x.sh", "node -e 'x()'", "cat x | python3",
+		"./tools/gate.mjs", "./tools/gate.py", "./tools/gate",
+	} {
+		if got := followed(hook, files, nil); !foreign(got) {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+	for _, hook := range []string{"eval \"$CMD\"", "go run ./tools/gate", "go tool x", "just check", "./tools/blob"} {
+		if got := followed(hook, files, nil); len(got.Lost) != 1 || got.Lost[0].Foreign {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+	for _, hook := range []string{"node --version", "go tool golangci-lint run", "go tool cover -func=c.out", "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.1.0 run", "go -C tools vet ./..."} {
+		if got := followed(hook, files, nil); len(got.Lost) != 0 || len(got.Steps) != 1 {
+			t.Errorf("%q: lost %q", hook, lost(got))
+		}
+	}
+}
+
+func TestTheOptionsOfAShellAndAWrapperAreRead(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"t.sh": "a\nb\n"}
+	for _, c := range []struct {
+		hook string
+		want []string
+	}{
+		{"bash --noprofile t.sh", []string{"~a", "b"}},
+		{"bash --norc -e t.sh", []string{"a", "b"}},
+		{"bash -euo pipefail t.sh", []string{"a", "b"}},
+		{"timeout -s KILL 5 go test -count=1 ./p", []string{"go test -count=1 ./p"}},
+		{"timeout --signal=KILL -k 2 5 go list", []string{"go list"}},
+		{"nice -n 5 go list", []string{"go list"}},
+		{"env -u X go list", []string{"go list"}},
+		{"env -i go list", []string{"go list"}},
+		{"sudo -u me go list", []string{"go list"}},
+	} {
+		got := followed(c.hook, files, nil)
+		if !slices.Equal(said(got), c.want) || len(got.Lost) != 0 {
+			t.Errorf("%q: steps %q, lost %q, want %q", c.hook, said(got), lost(got), c.want)
+		}
+	}
+	if got := followed("env -C web npm test", files, nil); !named(got, "env is given -C") {
+		t.Errorf("env -C: lost %q", lost(got))
+	}
+}
+
+func TestOnlyWhatStopsTheShellIsHeld(t *testing.T) {
+	t.Parallel()
+	for hook, want := range map[string][]string{
+		"a && b &\nc":                     {"~a", "~b", "c"},
+		"{ a; } &\nb":                     {"~a", "b"},
+		"! { a; }\nb":                     {"~a", "b"},
+		"set +e\na || exit 1\nb":          {"a", "~exit 1", "b"},
+		"set +e\na || { e; exit 1; }\nb":  {"a", "~e", "~exit 1", "b"},
+		"set +e\na || false\nb":           {"~a", "~false", "b"},
+		"set +e\na || { e; exit; }\nb":    {"~a", "~e", "~exit", "b"},
+		"set +e\n{ a || exit 1; } &\nb":   {"~a", "~exit 1", "b"},
+		"set +e\n! a || exit 1\nb":        {"~a", "~exit 1", "b"},
+		"set +e\na || { exit 1; } \nc\nd": {"a", "~exit 1", "~c", "d"},
+	} {
+		if got := said(followed(hook, nil, nil)); !slices.Equal(got, want) {
+			t.Errorf("%q: steps %q, want %q", hook, got, want)
+		}
+	}
+}
+
+func TestTheTestRulesHoldWhatAShellHandsOn(t *testing.T) {
+	t.Parallel()
+	for hook, want := range map[string]string{
+		"GOFLAGS=-count=1\ngo test ./...":                                            audit.KeyCached,
+		"export GOFLAGS=-count=1\ngo test ./...":                                     "",
+		"GOFLAGS=-count=1\nexport GOFLAGS\ngo test ./...":                            "",
+		"set -a\nGOFLAGS=-count=1\ngo test ./...":                                    "",
+		"go test -count=1 -run '^$' -bench=. ./...\ngo test -count=1 -run TestX ./p": audit.KeySelected,
+		"go test -count=1 ./... -args -update":                                       audit.KeyGolden,
+	} {
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		if strings.Join(red, " ") != want {
+			t.Errorf("%q: found %q, want %q", hook, red, want)
+		}
+	}
+	// a step lost before a commit is not one of the push
+	red, open := judged(map[string]string{"hooks/pre-commit": "#!/bin/sh\npython3 x.py\n", "hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\n"})
+	if len(red) != 0 || !slices.Equal(open, []string{"gragas " + audit.KeyGolden}) {
+		t.Errorf("pre-commit: found %q, not judged %q", red, open)
+	}
+}
+
+func TestAStepLostOutsideThePushHookHidesNothingItLacks(t *testing.T) {
+	t.Parallel()
+	reusable := "jobs:\n  t:\n    uses: o/r/.github/workflows/w.yml@v1\n"
+	noHook := map[string]string{"tools/leak.sh": sh, ".github/workflows/c.yml": reusable}
+	if red, open := ownScripts(noHook); red != 1 || open {
+		t.Errorf("no push hook: %d findings, open %v", red, open)
+	}
+	python := "jobs:\n  t:\n    steps:\n      - run: python3 x.py\n"
+	noLint := pushed("node --check tools/count.mjs\nnode --test", ".github/workflows/c.yml", python)
+	if red, open := ownScripts(noLint); red != 1 || open {
+		t.Errorf("no lint: %d findings, open %v", red, open)
+	}
+	for name, hook := range map[string]string{
+		"|| true after make": "make check || true",
+		"a push hook's own":  "shellcheck tools/leak.sh\nnode --check tools/count.mjs\npython3 x.py",
+	} {
+		files := pushed(hook, "Makefile", "check:\nshellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test")
+		if red, open := ownScripts(files); red != 0 || !open {
+			t.Errorf("%s: %d findings, open %v", name, red, open)
+		}
+	}
+	if red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nGOFLAGS=-run=X make test\n"}); len(red) != 0 {
+		t.Errorf("GOFLAGS before make with no Makefile: found %q", red)
+	}
+}

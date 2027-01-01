@@ -17,7 +17,7 @@ func makeTarget(read MakeRead, name string) (Target, string) {
 			forgiven = forgiven || line[0] == '-'
 			line = line[1:]
 		}
-		out.Runs = append(out.Runs, TargetRun{Text: shellText(line), Forgiven: forgiven, Loose: true})
+		out.Runs = append(out.Runs, TargetRun{Text: shellText(line), Forgiven: forgiven || why != "", Loose: true})
 	}
 	return out, why
 }

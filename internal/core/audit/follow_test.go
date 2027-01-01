@@ -13,7 +13,8 @@ import (
 // targets a Makefile or Taskfile is said to hold.
 func followed(hook string, files map[string]string, targets map[string]audit.Target) audit.Followed {
 	return audit.Follow(audit.FollowInput{
-		Gates: []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
+		GoCheckers: []string{"golangci-lint"},
+		Gates:      []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
 		Read: func(name string) (string, error) {
 			if text, ok := files[name]; ok {
 				return text, nil

@@ -26,6 +26,8 @@ type GateText struct {
 	Hook string
 	// Vars are the variables set for the text, each NAME=value.
 	Vars []string
+	// Away says the text runs in a folder that is not the root, and by what.
+	Away string
 }
 
 // Target is a task or a make target: the targets it calls, then its commands.
@@ -43,6 +45,8 @@ type TargetRun struct {
 	// Pipefail that a pipeline fails when any command of it does.
 	Loose, Pipefail bool
 	Vars            []string
+	// Away says the command runs in a folder that is not the root, and by what.
+	Away string
 }
 
 // FollowInput is what the follower reads.
@@ -51,6 +55,8 @@ type FollowInput struct {
 	Read  func(name string) (string, error)
 	// Target is the target name of tool, task or make, and why it is not read.
 	Target func(tool, name string) (Target, string)
+	// GoCheckers is Words' list of the programs go may start unfollowed.
+	GoCheckers []string
 }
 
 // GateStep is one command a gate reaches.
@@ -75,6 +81,10 @@ type GateLost struct {
 	Why   string
 	// Foreign says the step is a script in a language gragas does not read.
 	Foreign bool
+	// Hook is the git hook that reaches it, "" for a workflow. AnyHook says the
+	// part not read may belong to any hook.
+	Hook    string
+	AnyHook bool
 }
 
 // Followed is what the gates reach.
@@ -89,25 +99,69 @@ type Followed struct {
 // followDepth ends a chain of calls that never repeats a name.
 const followDepth = 32
 
+// followWork ends a run whose calls multiply: each call costs callCost, and
+// each text read its length.
+const (
+	followWork = 4 << 20
+	callCost   = 256
+)
+
 type follower struct {
 	in  FollowInput
 	out Followed
 	// at is the step in hand: its gate, line and the calls down to it.
 	at GateStep
+	// spent is the work done, and over says its bound is passed and said.
+	spent int
+	over  bool
+	read  map[string]readFile
+	made  map[string]madeTarget
+}
+
+type readFile struct {
+	text string
+	err  error
+}
+
+type madeTarget struct {
+	t   Target
+	why string
+}
+
+// spend counts work, and says whether there is any left.
+func (f *follower) spend(cost int) bool {
+	f.spent += cost
+	if f.spent <= followWork {
+		return true
+	}
+	if !f.over {
+		f.over = true
+		f.lose("the calls are more than gragas follows")
+	}
+	return false
+}
+
+func (f *follower) file(name string) (string, error) {
+	r, ok := f.read[name]
+	if !ok {
+		r.text, r.err = f.in.Read(name)
+		f.read[name] = r
+	}
+	return r.text, r.err
 }
 
 // Follow follows each of the gates.
 func Follow(in FollowInput) Followed {
-	f := &follower{in: in}
+	f := &follower{in: in, read: map[string]readFile{}, made: map[string]madeTarget{}}
 	for _, g := range in.Gates {
 		f.at = GateStep{File: g.File, Hook: g.Hook, Line: g.Line, Chain: []string{g.File}}
-		f.shell(g.File, g.Text, shellState{errexit: g.Errexit, counts: !g.Forgiven, last: true, vars: g.Vars})
+		f.shell(g.File, g.Text, shellState{errexit: g.Errexit, counts: !g.Forgiven, last: true, vars: g.Vars, away: g.Away})
 	}
 	return f.out
 }
 
 func (f *follower) lose(why string) {
-	f.out.Lost = append(f.out.Lost, GateLost{File: f.at.File, Line: f.at.Line, Chain: slices.Clone(f.at.Chain), Why: why})
+	f.out.Lost = append(f.out.Lost, GateLost{File: f.at.File, Line: f.at.Line, Chain: slices.Clone(f.at.Chain), Why: why, Hook: f.at.Hook})
 }
 
 // into runs read with call added to the chain, unless the chain holds it.
@@ -128,6 +182,9 @@ func (f *follower) into(call string, read func()) {
 		f.lose("the calls go deeper than gragas follows")
 		return
 	}
+	if !f.spend(callCost) {
+		return
+	}
 	f.at.Chain = append(f.at.Chain, call)
 	defer func() { f.at.Chain = f.at.Chain[:len(f.at.Chain)-1] }()
 	read()
@@ -146,8 +203,6 @@ func (f *follower) call(words []string, s shellState) bool {
 		return f.packageScript(name, words[1:], s)
 	case slices.Contains([]string{"sh", "bash", "dash", "ksh"}, name):
 		f.handed(words[1:], s)
-	case words[0] == "." || words[0] == "source":
-		f.handed(words[1:], s)
 	case name == "xargs":
 		f.lose("xargs runs what it is given, which is not followed")
 	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/"):
@@ -164,7 +219,20 @@ func quiet(flag string) bool {
 	return slices.Contains([]string{"-s", "--silent", "--quiet", "--no-print-directory", "--output-sync", "-v", "--verbose"}, flag)
 }
 
+// elsewhere names what is looked up in the project from another folder, and
+// says whether it is.
+func (f *follower) elsewhere(what string, s shellState) bool {
+	if s.away == "" {
+		return false
+	}
+	f.lose(what + " is run " + s.away + ", in another folder, which is not followed")
+	return true
+}
+
 func (f *follower) targets(tool string, args []string, s shellState) {
+	if f.elsewhere(tool, s) {
+		return
+	}
 	var names []string
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -194,7 +262,13 @@ func (f *follower) targets(tool string, args []string, s shellState) {
 func (f *follower) target(tool, name string, s shellState) {
 	f.into(tool+" "+name, func() {
 		// what is read of a target is followed, whatever else of it is not
-		t, why := f.in.Target(tool, name)
+		key := tool + " " + name
+		made, ok := f.made[key]
+		if !ok {
+			made.t, made.why = f.in.Target(tool, name)
+			f.made[key] = made
+		}
+		t, why := made.t, made.why
 		if why != "" {
 			f.lose(why)
 		}
@@ -203,7 +277,7 @@ func (f *follower) target(tool, name string, s shellState) {
 		}
 		// a failed command ends a target, so each one counts
 		for _, run := range t.Runs {
-			inner := shellState{errexit: !run.Loose, pipefail: run.Pipefail, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars)}
+			inner := shellState{errexit: !run.Loose, pipefail: run.Pipefail, last: true, counts: s.counts && !run.Forgiven, vars: slices.Concat(s.vars, run.Vars), away: run.Away}
 			f.shell(t.File, run.Text, inner)
 		}
 	})
@@ -212,55 +286,112 @@ func (f *follower) target(tool, name string, s shellState) {
 // handed follows what a shell is given: a script by its path, or after -c its
 // text.
 func (f *follower) handed(args []string, s shellState) {
-	errexit := false
-	for i, a := range args {
+	inner := shellState{counts: s.counts, last: true, vars: s.vars, away: s.away}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		switch {
+		case a == "--rcfile" || a == "--init-file":
+			i++
+		case strings.HasPrefix(a, "--"):
 		case strings.HasPrefix(a, "-") && strings.Contains(a, "c") && i+1 < len(args):
-			f.shell("sh -c", args[i+1], shellState{errexit: errexit, counts: s.counts, last: true, vars: s.vars})
+			f.shell("sh -c", args[i+1], inner)
 			return
-		case strings.HasPrefix(a, "-"):
-			errexit = errexit || strings.Contains(a, "e")
+		case strings.HasPrefix(a, "-") || strings.HasPrefix(a, "+"):
+			if strings.HasSuffix(a, "o") && i+1 < len(args) {
+				inner.set([]string{a, args[i+1]})
+				i++
+				continue
+			}
+			inner.set([]string{a})
 		default:
-			s.errexit = errexit
-			f.script(a, false, s)
+			f.script(a, false, inner)
 			return
 		}
 	}
 	f.lose("a shell reads its commands from elsewhere")
 }
 
+// open reads a script of the project for s, and says whether it did.
+func (f *follower) open(file string, s shellState) (p, text string, ok bool) {
+	if strings.Contains(file, unknownWord) {
+		f.lose("the script's path holds a variable")
+		return "", "", false
+	}
+	if f.elsewhere(file, s) {
+		return "", "", false
+	}
+	p = path.Join(file)
+	if p == ".." || strings.HasPrefix(p, "../") || strings.HasPrefix(p, "/") {
+		f.lose(file + " is outside the project")
+		return "", "", false
+	}
+	text, err := f.file(p)
+	if err != nil {
+		f.lose(p + " is not a file of the project")
+		return "", "", false
+	}
+	return p, text, true
+}
+
+// reached notes that the script p is reached.
+func (f *follower) reached(p string, counts bool) {
+	called := f.at
+	called.Words, called.Counts = []string{p}, counts
+	f.out.Scripts = append(f.out.Scripts, called)
+}
+
 // script follows a shell script of the project. itself says it is started by
 // its path, so its first line names the shell and its options.
 func (f *follower) script(file string, itself bool, s shellState) {
-	if strings.Contains(file, unknownWord) {
-		f.lose("the script's path holds a variable")
-		return
-	}
-	p := path.Join(file)
-	if p == ".." || strings.HasPrefix(p, "../") || strings.HasPrefix(p, "/") {
-		f.lose(file + " is outside the project")
-		return
-	}
-	text, err := f.in.Read(p)
-	if err != nil {
-		f.lose(p + " is not a file of the project")
+	p, text, ok := f.open(file, s)
+	if !ok {
 		return
 	}
 	head, _, _ := strings.Cut(text, "\n")
 	line := shebang.FindString(head)
 	if itself && (line == "" || !isShell(p, head)) {
 		f.lose(p + " is not a shell script")
+		f.out.Lost[len(f.out.Lost)-1].Foreign = otherLanguage(p, head)
 		return
 	}
 	errexit := s.errexit && !itself
 	if fields := strings.Fields(line); itself && len(fields) > 1 {
 		errexit = slices.ContainsFunc(fields[1:], func(w string) bool { return strings.HasPrefix(w, "-") && strings.Contains(w, "e") })
 	}
-	called := f.at
-	called.Words, called.Counts = []string{p}, s.counts
-	f.out.Scripts = append(f.out.Scripts, called)
+	f.reached(p, s.counts)
 	f.into(p, func() {
-		f.shell(p, text, shellState{errexit: errexit, counts: s.counts, last: true, vars: s.vars})
+		f.shell(p, text, shellState{errexit: errexit, pipefail: s.pipefail, counts: s.counts, last: true, vars: s.vars})
+	})
+}
+
+// otherLanguage says a file's first line or ending names a language that is not
+// a shell's.
+func otherLanguage(p, head string) bool {
+	return strings.HasPrefix(head, "#!") && !isShell(p, head) ||
+		slices.Contains([]string{".js", ".mjs", ".cjs", ".ts", ".py", ".rb", ".pl", ".php"}, path.Ext(p))
+}
+
+// sourced follows a file read into the shell at hand: what it sets is kept in s.
+func (f *follower) sourced(args []string, s *shellState, counts bool) {
+	if len(args) == 0 {
+		f.lose("a shell reads its commands from elsewhere")
+		return
+	}
+	// husky 8 starts its hooks with a file of its own
+	if strings.HasSuffix(args[0], "/_/husky.sh") {
+		return
+	}
+	p, text, ok := f.open(args[0], *s)
+	if !ok {
+		return
+	}
+	f.reached(p, counts)
+	f.into(p, func() {
+		inner := *s
+		inner.counts = counts
+		end := f.shell(p, text, inner)
+		end.counts, end.last = s.counts, s.last
+		*s = end
 	})
 }
 
@@ -280,6 +411,9 @@ func (f *follower) packageScript(manager string, args []string, s shellState) bo
 	}
 	if name == "t" {
 		name = "test"
+	}
+	if f.elsewhere(manager+" "+name, s) {
+		return true
 	}
 	scripts, why := f.scripts()
 	if why != "" {
@@ -322,7 +456,7 @@ func (f *follower) ran(manager, name string, handed bool, scripts map[string]str
 }
 
 func (f *follower) scripts() (map[string]string, string) {
-	text, err := f.in.Read("package.json")
+	text, err := f.file("package.json")
 	if err != nil {
 		return nil, "there is no package.json to read"
 	}

@@ -92,14 +92,16 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 	}
 	push := slices.IndexFunc(gates, func(g GateText) bool { return g.Hook == "pre-push" })
 	if push < 0 {
+		lost := LostFor(KeyOwnScripts, f.Lost)
 		switch manager := hookManager(tracked, read); {
-		case len(f.Lost) > 0:
-			return unjudged(lostWhy(f.Lost))
+		case len(lost) > 0:
+			return unjudged(lostWhy(lost))
 		case manager != "":
 			return unjudged(manager + " sets the hooks and no hook file is tracked")
 		}
 		return []Finding{found(rules, KeyOwnScripts, "", 0, "there are scripts and no push hook lints or tests them")}, nil
 	}
+	lost := LostFor(KeyOwnScripts, f.Lost)
 	counted, swallowed := reachedKinds(f, linters, len(scripts.js) > 0)
 	var missing []string
 	for _, want := range []struct {
@@ -108,7 +110,7 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 	}{{shellLint, len(scripts.shell) > 0}, {jsLint, len(scripts.js) > 0}, {aTest, true}} {
 		switch {
 		case !want.needed || counted[want.kind]:
-		case swallowed[want.kind]:
+		case swallowed[want.kind] && len(lost) == 0:
 			return unjudged(want.kind + " runs, and its failing stops nothing: write it on a line of its own, with nothing after it that goes on past its failure")
 		default:
 			missing = append(missing, want.kind)
@@ -117,8 +119,8 @@ func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(strin
 	switch {
 	case len(missing) == 0:
 		return nil, nil
-	case len(f.Lost) > 0:
-		return unjudged(lostWhy(f.Lost))
+	case len(lost) > 0:
+		return unjudged(lostWhy(lost))
 	}
 	for _, m := range missing {
 		out = append(out, found(rules, KeyOwnScripts, gates[push].File, 1, "the push hook reaches no "+strings.TrimPrefix(m, "a ")+", and the project has scripts of its own"))

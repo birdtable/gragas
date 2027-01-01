@@ -49,6 +49,11 @@ func runnerOf(s GateStep, words []string) (testRun, bool) {
 	switch head {
 	case "go":
 		sub := afterChdir(args)
+		// gotestsum started by go itself
+		if len(sub) > 1 && (sub[0] == "run" || sub[0] == "tool") && isGotestsum(sub[1]) {
+			run.args = sub[2:]
+			return run, true
+		}
 		if len(sub) == 0 || sub[0] != "test" || slices.Contains(sub, "-c") {
 			return testRun{}, false
 		}
@@ -164,7 +169,9 @@ func updates(s GateStep) bool {
 	if !ok {
 		return false
 	}
-	value, there := flag(run.args, updateFlags(run.runner)...)
+	// an option of the test binary stands after -args as well
+	args := slices.DeleteFunc(slices.Clone(run.args), func(a string) bool { return a == "-args" || a == "--args" })
+	value, there := flag(args, updateFlags(run.runner)...)
 	return there && value != "false" && value != "none"
 }
 
@@ -202,6 +209,17 @@ func counted(v string) bool {
 	return err == nil && n > 0
 }
 
+// hidesFlags says a test run holds a variable where a flag may stand.
+func hidesFlags(s GateStep) bool {
+	run, ok := testRunOf(s)
+	if !ok {
+		return false
+	}
+	flags, _ := variableOf(s, "GOFLAGS")
+	return run.runner == "go" && strings.Contains(flags, unknownWord) ||
+		slices.ContainsFunc(run.args, func(a string) bool { return strings.HasPrefix(a, unknownWord) })
+}
+
 // selects is the flag by which a run leaves tests out, "" for a whole run.
 func (r testRun) selects() string {
 	names := []string{"--changed", "--onlyChanged", "--only-changed", "--changedSince", "--findRelatedTests"}
@@ -235,7 +253,7 @@ func (r testRun) selects() string {
 // with nothing left out.
 func (r testRun) wholeFor(o testRun) bool {
 	same := o.runner == r.runner && o.step.File == r.step.File && o.step.Hook == r.step.Hook
-	return same && o.step.Counts && o.selects() == "" && (o.runner != "go" || slices.Contains(o.args, "./..."))
+	return same && o.step.Counts && !o.measures() && o.selects() == "" && (o.runner != "go" || slices.Contains(o.args, "./..."))
 }
 
 // NoTestRun is why a key is not judged where the gates run no test that is
@@ -294,13 +312,28 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 		case !rules.Has(j.key):
 		case len(j.found) > 0:
 			out = append(out, j.found...)
-		case len(f.Lost) > 0:
-			rows = append(rows, Unjudged(j.key, lostWhy(f.Lost)))
+		case len(LostFor(j.key, f.Lost)) > 0:
+			rows = append(rows, Unjudged(j.key, lostWhy(LostFor(j.key, f.Lost))))
 		case !slices.ContainsFunc(j.runs, func(r testRun) bool { return r.step.Counts }):
 			rows = append(rows, Unjudged(j.key, NoTestRun))
 		}
 	}
 	return sorted(out), rows
+}
+
+// LostFor are the steps not followed of the gates key reads: the push hook's for
+// the scripts, all but the commit hooks' for the test runs, and all for golden
+// files.
+func LostFor(key string, lost []GateLost) []GateLost {
+	return slices.DeleteFunc(slices.Clone(lost), func(l GateLost) bool {
+		switch key {
+		case KeyOwnScripts:
+			return l.Hook != "pre-push" && !l.AnyHook
+		case KeyCached, KeySelected:
+			return commitHook(l.Hook)
+		}
+		return false
+	})
 }
 
 // lostWhy is the first step not followed, and how many more there are.
