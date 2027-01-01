@@ -30,19 +30,26 @@ console.log("node=" + process.version);
 console.log("tmpdir=" + os.tmpdir());
 console.log("outside-read=" + tried(() => fs.readFileSync(outside)));
 console.log("outside-write=" + tried(() => fs.writeFileSync(outside, "x")));
+// Two second Nodes: one with an empty environment, and one that keeps the
+// OpenSSL config name the block's own environment gives the first.
+const kept = {};
+if (process.env.OPENSSL_CONF !== undefined) kept.OPENSSL_CONF = process.env.OPENSSL_CONF;
+console.log("openssl-conf=" + process.env.OPENSSL_CONF);
 const second = () => {
-  try {
-    const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "work-")));
-    fs.writeFileSync(path.join(work, "one.js"),
-      'require("node:fs").writeSync(3, "permission=" + typeof process.permission); process.exit(7);');
-    const r = spawnSync(process.execPath, ["--permission", "--allow-fs-read=" + work, path.join(work, "one.js")], {
-      cwd: work, env: {}, stdio: ["ignore", "pipe", "pipe", "pipe"], timeout: 10000, maxBuffer: 1 << 20, encoding: "utf8",
-    });
-    console.log("second-status=" + r.status + " signal=" + r.signal + " error=" + (r.error ? r.error.code : "none"));
-    console.log("second-answer=" + (r.output ? r.output[3] : "none"));
-    console.log("second-stderr=" + String(r.stderr).slice(0, 1500));
-  } catch (e) {
-    console.log("second-threw=" + e.code + " " + e.message);
+  for (const [name, env] of [["bare", {}], ["kept", kept]]) {
+    try {
+      const work = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "work-")));
+      fs.writeFileSync(path.join(work, "one.js"),
+        'require("node:fs").writeSync(3, "permission=" + typeof process.permission); process.exit(7);');
+      const r = spawnSync(process.execPath, ["--permission", "--allow-fs-read=" + work, path.join(work, "one.js")], {
+        cwd: work, env, stdio: ["ignore", "pipe", "pipe", "pipe"], timeout: 10000, maxBuffer: 1 << 20, encoding: "utf8",
+      });
+      console.log(name + "-status=" + r.status + " signal=" + r.signal + " error=" + (r.error ? r.error.code : "none"));
+      console.log(name + "-answer=" + (r.output ? r.output[3] : "none"));
+      console.log(name + "-stderr=" + String(r.stderr).slice(0, 1500));
+    } catch (e) {
+      console.log(name + "-threw=" + e.code + " " + e.message);
+    }
   }
   console.log("done");
 };
@@ -88,8 +95,9 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 	}
 	outside := filepath.Join(filestest.Private(t), "outside")
 	filestest.WriteFile(t, outside, []byte("x"))
-	const wanted = "second-status=7 signal=null error=none"
-	// A step's word may hold no brace, so the script is a file of the root.
+	const wanted = "kept-status=7 signal=null error=none"
+	// A step's word may hold no brace, so the script is a file: the control's
+	// in a folder of the test's own.
 	root := filepath.ToSlash(filestest.Private(t))
 	script := root + "/first.js"
 	filestest.WriteFile(t, filepath.FromSlash(script), []byte(firstNode))
@@ -129,7 +137,12 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 			t.Fatalf("Bind at the sandboxed level: %v", err)
 		}
 		addr, dialled := loopback(t)
-		res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a", Argv: []string{script, outside, addr}}})
+		// The step's script is its own file, placed in its scratch folder, as
+		// a plugin's step places one.
+		text := firstNode
+		res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a",
+			Place: []plugin.File{{Path: "first.js", Data: plugin.Bytes{Text: &text}}},
+			Argv:  []string{"{scratch}/first.js", outside, addr}}})
 		if err != nil {
 			t.Fatalf("the step: %v", err)
 		}
