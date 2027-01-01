@@ -57,6 +57,17 @@ func Standing(places map[string]Place, folder string) map[string]Place {
 	return out
 }
 
+// Unplaced is places with each told why the folder the project lies in cannot
+// be told.
+func Unplaced(places map[string]Place, why error) map[string]Place {
+	out := make(map[string]Place, len(places))
+	for id, p := range places {
+		p.Unplaced = why
+		out[id] = p
+	}
+	return out
+}
+
 // knownSuffix refuses a suffix nobody knows, |base-path on a place the line
 // does not exclude and any other on one it does, where the line at has one.
 func knownSuffix(at, suffix string, suffixed, excluded bool) error {
@@ -93,6 +104,9 @@ func (s *spot) suffix(suffix string, place Place) error {
 			out = append(out, "**/"+v)
 			continue
 		case suffixBasePath:
+			if place.Unplaced != nil {
+				return fmt.Errorf("fills %s: %w", s.at, place.Unplaced)
+			}
 			out = append(out, basePath+"/"+path.Join(place.Below, v))
 			continue
 		}

@@ -25,11 +25,8 @@ func pinRead(pin model.Pin, book model.Book, day string, units func(model.Pin) (
 // repository's root, which a folder that is let go is counted from. An import
 // path still counts from the root init was given.
 func initPlanBelow(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, project.Nested, error)) ([]model.Target, model.Plan, []string, error) {
-	above, err := o.above()
-	if err != nil {
-		return nil, model.Plan{}, nil, err
-	}
-	o.modules.folder = above
+	// a folder that cannot be told ends the plan only where a fill needs it
+	o.modules.folder, o.modules.unplaced = o.above()
 	return initPlan(ctx, o, f, got, own, units)
 }
 

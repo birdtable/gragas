@@ -30,6 +30,9 @@ type Place struct {
 	// Below is the folder the project lies in below the repository's root, for a
 	// fill that names the place with |base-path.
 	Below string
+	// Unplaced is why Below cannot be told, and then a fill that needs it is
+	// that error. Nil where Below is told.
+	Unplaced error
 	// Own is true where a set takes groups the project names beside the known
 	// ones.
 	Own bool

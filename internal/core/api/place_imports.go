@@ -29,8 +29,10 @@ func namedPlaces(values map[string]any, declared []model.Place, groups map[strin
 // of one of its folders, nil where nothing reads a manifest. The zero value is
 // no project, at the root.
 type placedIn struct {
-	folder  string
-	imports func(string) (string, error)
+	folder string
+	// unplaced is why folder cannot be told, nil where it is.
+	unplaced error
+	imports  func(string) (string, error)
 }
 
 // standingAt is the project that lies at project below the repository's root. An

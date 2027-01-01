@@ -114,3 +114,44 @@ func TestInitInAFolderLetsTheProjectsOwnFolderGo(t *testing.T) {
 		t.Errorf("%s %+v: built %q, want %q", out.Word, out.Refusal, built, want)
 	}
 }
+
+// TestInitThatCannotTellItsFolderLetsNoFolderGo: the repository around the
+// folder cannot be looked for, and a rule lets a place go from its root. Risk:
+// init writes the folder as if the project lay at the root.
+func TestInitThatCannotTellItsFolderLetsNoFolderGo(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+	w, _, f := projectInitWorldOf(t, tree, "")
+	w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", sourceTree())
+	root := w.Seed("/repo/svc", map[string]string{ownAt: ownThree, ".gragas/pin.json": handPinNaming()})
+	comparingBound(w, root)
+	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
+		book, ok := bookIn(data)
+		book.Vocabulary.Places = []model.Place{{ID: "views", Shape: "paths", Exempts: true, Line: "where the views lie", Example: `["a/**"]`}}
+		book.Rules = append(book.Rules, model.Rule{ID: "base.errors.9", Status: model.Active, Strength: model.Must,
+			Bindings: []model.Binding{{Tool: "standin", Target: "source", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{},
+				Options: map[string]any{"files": []any{nil}}, Fills: map[string]any{"/files/0": "!views|base-path"}}}})
+		return book, ok
+	})
+	servedBy(w, root, "other", "1.0.0", "other")
+	approvesShipped(w, tree)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	p := w.Ports()
+	p.Tree = blind{p.Tree}
+	ch, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "c", Applies: "c --apply", Who: "w"}, "run-1", "v0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, _ := ch.Preview(t.Context())
+	out := ch.Apply(t.Context(), "")
+	t.Logf("preview %+v; apply %s %+v", shown.Plan, out.Word, out.Refusal)
+	if out.Word != model.NotReady || out.Refusal == nil || !strings.Contains(fmt.Sprint(*out.Refusal), "where the project lies in its repository cannot be told") {
+		t.Errorf("%s %+v, want not ready for the folder that cannot be told", out.Word, out.Refusal)
+	}
+	for _, file := range []string{weakerFile, ".gragas/lock.json", ".gragas/state.json"} {
+		if have, there := w.File(root, file); there {
+			t.Errorf("init wrote %s: %q", file, have)
+		}
+	}
+}

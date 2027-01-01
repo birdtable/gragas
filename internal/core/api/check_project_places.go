@@ -49,6 +49,9 @@ type placeFill struct {
 // folder named from the repository's root said below the project's.
 func (f *placeFill) reads(in placedIn) {
 	f.in, f.places = in, link.Standing(link.Importing(f.places, in.imports), in.folder)
+	if in.unplaced != nil {
+		f.places = link.Unplaced(f.places, in.unplaced)
+	}
 }
 
 // newPlaceFill holds what the pin names to the places of the book's release.
