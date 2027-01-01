@@ -74,9 +74,7 @@ func namesIn(f *ast.FuncDecl) []string {
 
 // TestEveryDeclaredKeyIsGivenByACheck: each key check computes is named by a
 // function of a check: one of this package, or one of the audit that a function
-// of this package reaches. The lists of keys are no check. replace is the one
-// exception: its check is written and nothing calls it; take it out of the
-// list here when something does.
+// of this package reaches. The lists of keys are no check.
 // Risk: a check is taken out, its key stays declared, and a rule that binds it
 // is held by nothing without a word.
 func TestEveryDeclaredKeyIsGivenByACheck(t *testing.T) {
@@ -111,8 +109,8 @@ func TestEveryDeclaredKeyIsGivenByACheck(t *testing.T) {
 		}
 	}
 	slices.Sort(none)
-	if want := []string{audit.KeyReplace}; !slices.Equal(none, want) {
-		t.Errorf("the keys no check gives are %q, want %q", none, want)
+	if len(none) != 0 {
+		t.Errorf("no check gives the keys %q", none)
 	}
 	for _, key := range audit.ComputedKeys() {
 		if !slices.Contains(slices.Collect(maps.Values(keys)), key) {

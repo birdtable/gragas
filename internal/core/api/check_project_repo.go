@@ -94,8 +94,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 }
 
 // unjudgedKeys is a row for each key of the program that a rule of the pinned
-// parts binds and none of the three checks judges, replace among them. The
-// installed and placed keys are not of these where the project has a lock of a
+// parts binds and none of the three checks judges. The installed and placed
+// keys are not of these where the project has a lock of a
 // release (released), since check then judges the files they name outside the
 // repository checks; with no such lock nobody judges them, so each has its row.
 // The row names the key and the rule, so the run says the rule was not checked
