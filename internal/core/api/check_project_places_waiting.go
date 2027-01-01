@@ -5,10 +5,8 @@ package coreapi
 // about, and whether something shows that the project has what the place holds.
 
 import (
-	"maps"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -74,71 +72,6 @@ func aboutFiles(paths []string, folder string, lock *model.LockRecord, configs [
 // ofTheProject is whether the file is in folder, "" and "." being the whole tree.
 func ofTheProject(folder, file string) bool {
 	return folder == "" || folder == "." || strings.HasPrefix(file, folder+"/")
-}
-
-// emptyPlaces is a line for each place the pin names that takes in no file
-// while files match those a must rule that fills from it is about: naming a
-// place ahead looks like that, and so does a wrong pattern.
-func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, folder string, by waitingLook) []model.NotChecked {
-	named, err := newPlaceFill(book, pinned)
-	if err != nil || len(pinned) == 0 || !by.known {
-		return nil
-	}
-	none, err := newPlaceFill(book, nil)
-	if err != nil {
-		return nil
-	}
-	var out []model.NotChecked
-	said := map[string]bool{}
-	for _, id := range ids {
-		files := filesOfRule(book, id)
-		if len(files) == 0 {
-			continue
-		}
-		for _, label := range byGroup(allWaits(book, id, none.places), named.places) {
-			set, _, _ := strings.Cut(label, ".")
-			values := heldBy(set, named.places[set])[label]
-			if said[label] || len(values) == 0 || named.places[set].Exempts {
-				continue
-			}
-			match := unreached(by.look().paths, folder, values, files)
-			if match == 0 {
-				continue
-			}
-			said[label] = true
-			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and files that match what " + string(id) + " is about (" + strings.Join(files, ", ") + "): " + strconv.Itoa(match)})
-		}
-	}
-	return out
-}
-
-// byGroup is labels with a set that is waited for whole as each group the pin
-// names of it.
-func byGroup(labels []string, named map[string]link.Place) []string {
-	var out []string
-	for _, label := range labels {
-		if !named[label].Sets {
-			out = append(out, label)
-			continue
-		}
-		out = append(out, slices.Sorted(maps.Keys(heldBy(label, named[label])))...)
-	}
-	return out
-}
-
-// unreached counts the files of paths that match the patterns files of a rule,
-// 0 where the place of the patterns values takes in any of paths.
-func unreached(paths []string, folder string, values, files []string) int {
-	match := 0
-	for _, f := range paths {
-		if takes(values, strings.TrimPrefix(f, folder+"/")) {
-			return 0
-		}
-		if takes(files, f) {
-			match++
-		}
-	}
-	return match
 }
 
 // allWaits are the places the rule's bindings wait for where none is named.

@@ -163,7 +163,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	presets, err := bundlePresets(ctx, p, ask, book, chain)
+	presets, err := bundlePresets(ctx, p, ask, book, chain, rep.Checkers)
 	if err != nil {
 		return model.Bundle{}, err
 	}

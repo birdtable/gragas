@@ -46,6 +46,9 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	if err != nil {
 		return s.proveFailed(c, err)
 	}
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	got, err := coreapi.Prove(ctx, world, ask)
 	if err != nil {
 		return s.proveFailed(c, err)

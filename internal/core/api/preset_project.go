@@ -127,6 +127,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		// a release file changed since its list was held, whichever read finds it
 		return projectPlaces{}, whereReleaseChanged(err, unfit)
 	}
+	own.noteEndings(in, &out.files)
 	out.l.Packages = in.packages
 	// the project's lines are read with its own rules among the release's
 	owned := got

@@ -19,7 +19,6 @@ const (
 	KeyLink      = "link"
 	KeyFold      = "fold"
 	KeyNames     = "names"
-	KeyReplace   = "replace"
 	KeyDebt      = "debt"
 	KeyDirective = "directive"
 	KeyNodeMajor = "node-major"
@@ -63,7 +62,7 @@ func Computed(key string) bool {
 // ComputedKeys are the keys Computed says yes to, in the order they are
 // declared. A rule binds one by a check row with tool gragas.
 func ComputedKeys() []string {
-	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyCached, KeySelected, KeyGolden, KeyOwnScripts, KeyLayout, KeyInstalled, KeyPlaced, KeyBaselines}
+	return []string{KeyLink, KeyFold, KeyNames, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyCached, KeySelected, KeyGolden, KeyOwnScripts, KeyLayout, KeyInstalled, KeyPlaced, KeyBaselines}
 }
 
 // RepoRules are the rule ids the checks report under, by the key of the gragas

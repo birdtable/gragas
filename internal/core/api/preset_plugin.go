@@ -73,7 +73,8 @@ func closePresetPlugins(by map[string]port.Plugin) error {
 // that chain, the book's own as its check derives it, does not withhold: a
 // tool no plugin serves has none, and presetFiles refuses a book that binds
 // one. The files are in the order of the tool and path, and the notes are those
-// of the entries the plugins were not given (link.Shippable).
+// of the entries the plugins were not given (link.Shippable). A rulebook's own
+// run passes served through toldOwn.
 func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) (link.Generated, error) {
 	files, notes, err := pluginPresetFiles(ctx, p, root, book, chain, served)
 	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused {
@@ -98,12 +99,17 @@ func targetsOf(served map[string]port.Plugin) func(tool string) ([]model.TargetT
 		if !ok {
 			return nil, false
 		}
-		var ts []model.TargetType
-		for _, t := range pl.Manifest().Targets {
-			ts = append(ts, model.TargetType(t))
-		}
-		return ts, true
+		return targetTypes(pl.Manifest()), true
 	}
+}
+
+// targetTypes are the targets m names, as a book's bindings name them.
+func targetTypes(m plugin.Tool) []model.TargetType {
+	var ts []model.TargetType
+	for _, t := range m.Targets {
+		ts = append(ts, model.TargetType(t))
+	}
+	return ts
 }
 
 // shippableBy is link.Shippable over the book and its chain for the tools of

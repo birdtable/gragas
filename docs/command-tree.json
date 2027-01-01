@@ -122,6 +122,12 @@
           "usage": "Compare and write nothing; end with findings where the comparison fails"
         },
         {
+          "name": "findings-owner",
+          "type": "string",
+          "default": "",
+          "usage": "Who owns the old findings of a rule with no way out yet"
+        },
+        {
           "name": "moved",
           "type": "bool",
           "default": "false",
@@ -134,10 +140,22 @@
           "usage": "Take in the findings of rules counted for the first time"
         },
         {
+          "name": "ticket",
+          "type": "string",
+          "default": "",
+          "usage": "Their ticket: owner/repo#N or an https link"
+        },
+        {
           "name": "tool",
           "type": "string",
           "default": "",
           "usage": "The tool that wrote the report, where more than one plugin reads reports"
+        },
+        {
+          "name": "zero-by",
+          "type": "string",
+          "default": "",
+          "usage": "When it is to be zero: a day, YYYY-MM-DD; baseline also takes a stage"
         }
       ],
       "exits": [
@@ -2350,7 +2368,7 @@
           "name": "zero-by",
           "type": "string",
           "default": "",
-          "usage": "The zero-by date, YYYY-MM-DD"
+          "usage": "When it is to be zero: a day, YYYY-MM-DD; baseline also takes a stage"
         }
       ],
       "exits": [

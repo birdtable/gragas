@@ -45,7 +45,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -56,7 +56,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern35)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern36)
 		if err != nil {
 			return err
 		}
@@ -67,7 +67,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member source")
 		}
-		s1, err := text(m, pointer(p, "source"), 1, 4096, pattern14)
+		s1, err := text(m, pointer(p, "source"), 1, 4096, pattern15)
 		if err != nil {
 			return err
 		}
@@ -78,7 +78,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member digest")
 		}
-		s1, err := text(m, pointer(p, "digest"), 0, 71, pattern40)
+		s1, err := text(m, pointer(p, "digest"), 0, 71, pattern41)
 		if err != nil {
 			return err
 		}

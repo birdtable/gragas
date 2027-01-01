@@ -94,8 +94,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 }
 
 // unjudgedKeys is a row for each key of the program that a rule of the pinned
-// parts binds and none of the three checks judges, replace among them. The
-// installed and placed keys are not of these where the project has a lock of a
+// parts binds and none of the three checks judges. The installed and placed
+// keys are not of these where the project has a lock of a
 // release (released), since check then judges the files they name outside the
 // repository checks; with no such lock nobody judges them, so each has its row.
 // The row names the key and the rule, so the run says the rule was not checked
@@ -104,8 +104,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 func unjudgedKeys(rules map[string]string, released bool, must []string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
-		// the baseline checks say under this key what they could not judge
-		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
+		// the record's check says under the baselines key what it could not judge
+		if k == audit.KeyBaselines || released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
 			continue
 		}
 		if !slices.Contains(repoKeys(), k) {
@@ -145,6 +145,20 @@ func repoRules(b model.Book, parts []string) map[string]string {
 		}
 	}
 	return RepoRulesOf(out)
+}
+
+// boundKey is the rule that binds a key of the program, none where no rule of
+// the parts does, and whether a must rule does.
+type boundKey struct {
+	rule        string
+	must, trial bool
+}
+
+// keyOf is how the rules of the parts bind key.
+func keyOf(b model.Book, parts []string, key string) boundKey {
+	out := boundKey{rule: repoRules(b, parts)[key], must: slices.Contains(mustKeys(b, parts), key)}
+	out.trial = slices.ContainsFunc(b.Rules, func(r model.Rule) bool { return string(r.ID) == out.rule && r.Status == model.Trial })
+	return out
 }
 
 // mustKeys is the keys of the program a must rule of the parts binds at rung 0.
@@ -260,32 +274,4 @@ func shippedRows(rulebook releaseAt, rows []Reader) ([]ShippedFile, error) {
 		}
 	}
 	return out, nil
-}
-
-// repoAsk is the project check's ask and the release the repository checks
-// read its shipped files from.
-type repoAsk struct {
-	ProjectAsk
-	rulebook releaseAt
-	// tasksRead and race are what the tier contract's read said of -race.
-	tasksRead bool
-	race      audit.RaceRead
-	// targets answers what a task or a make target runs
-	targets func(fs.FS) func(tool, name string) (audit.Target, string)
-	// apart are the projects of their own below this one.
-	apart []string
-	// lines is given the tools' ignore comments, for suppressionChecks
-	lines *ignoreLines
-	bare  map[string]bareBuild
-	// cleared answers a rule that an exemption or a skip leaves out of the
-	// whole project
-	cleared func(rule string) (string, bool)
-}
-
-// listed is the names list the book's load read, nil for none.
-func (r BookReport) listed() NameList {
-	if r.names == nil {
-		return nil
-	}
-	return r.names
 }

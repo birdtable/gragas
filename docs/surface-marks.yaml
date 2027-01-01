@@ -1384,3 +1384,7 @@ changes:
     reason: "port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal"
   - step: "8e9715da0b63a862c9a1ad494825e5a6c4286408e4ef8577a1eb6e537cd90c5a"
     reason: "The sandbox setting netblock holds every program of a tool: port.Sandbox gains Floor, model.Prepare gains Claim, model gains WithoutBlock, MayBeTheBlock and SettingOff, and port gains ErrMayBeTheBlock. Internal."
+  - step: "3b8397d2ab0eda1cbcbd6127a5a9db6ce6cf6fa3c7a249159de0fc4c61d73d80"
+    reason: "model gains CauseEmptyPlace, listed by GateCauses: a named place that takes in no tracked file ends check not ready for a must rule in force. A new value of cause in check --json, with a Next line of its own. Internal."
+  - step: "db2f99b63263e2bedeb5a56b7716ff91f48325ac969fe06fdc34b57e9970b0e2"
+    reason: "model.CountReport gains Owner, Ticket and ZeroBy, which gragas baseline writes beside a rule it counts. Internal."

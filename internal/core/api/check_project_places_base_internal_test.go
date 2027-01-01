@@ -18,6 +18,7 @@ func TestAPlaceIsWeakerByTheFilesItTakesIn(t *testing.T) {
 	paths := model.Place{ID: "views", Shape: "paths"}
 	exempts := model.Place{ID: "generated", Shape: "paths", Exempts: true}
 	words := model.Place{ID: "names", Shape: "words"}
+	holed := model.Place{ID: "golden-files", Shape: "paths", Example: `["cmd/{command}/testdata/{kind}.golden"]`}
 	files := []string{"gen/a", "new/x", "src/a/x", "src/b/y"}
 	for name, c := range map[string]struct {
 		place         model.Place
@@ -36,6 +37,8 @@ func TestAPlaceIsWeakerByTheFilesItTakesIn(t *testing.T) {
 		"an exemption dropped":     {exempts, []string{"gen/**"}, nil, ""},
 		"a word lost":              {words, []string{"a", "b"}, []string{"a"}, "no longer takes in b"},
 		"a word added":             {words, []string{"a"}, []string{"a", "b"}, ""},
+		"a hole no tool fills":     {paths, []string{"src/**"}, []string{"src/{x}/**"}, "no longer takes in src/a/x and 1 more"},
+		"a hole a checker fills":   {holed, []string{"src/**"}, []string{"src/{x}/**"}, ""},
 	} {
 		if got := weaker(c.place, c.before, c.after, files); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
@@ -48,7 +51,7 @@ func TestAPlaceIsWeakerByTheFilesItTakesIn(t *testing.T) {
 // holds.
 func TestEachPatternIsSaidWithItsFiles(t *testing.T) {
 	t.Parallel()
-	got := withCounts([]string{"src/**", "gen", "none/**"}, []string{"gen/a", "src/a/x", "src/b/y"})
+	got := withCounts(model.Place{}, []string{"src/**", "gen", "none/**"}, []string{"gen/a", "src/a/x", "src/b/y"})
 	want := []string{"src/** (2 files)", "gen (1 file)", "none/** (0 files)"}
 	if !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)
@@ -110,6 +113,9 @@ func TestAnExemptingPatternThatTakesInNothingIsSaid(t *testing.T) {
 	}
 	if got := ahead(d, "generated", nil, []string{"later/**"}, files); len(got) != 1 {
 		t.Errorf("a new pattern that takes in nothing: %+v", got)
+	}
+	if got := ahead(d, "generated", nil, []string{"{gen,later}/**"}, files); len(got) != 1 || strings.Contains(got[0].Msg, "no tracked file") || !strings.Contains(got[0].Msg, "does not read the sign {") {
+		t.Errorf("a pattern with a sign that is not read: %+v", got)
 	}
 }
 

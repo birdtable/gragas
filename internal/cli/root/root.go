@@ -55,7 +55,8 @@ type Process struct {
 	World port.Ports
 	// Compile asks the plugin host of World for its compiler, and is an error
 	// once the host has picked its engine. A project's check, preset, upgrade
-	// and init call it, before a plugin opens; nil is a host with no engine.
+	// and init and a rulebook's prove call it, before a plugin opens; nil is a
+	// host with no engine.
 	Compile func() error
 	// ReadStore is the Store of the commands that only read the rulebook
 	// (validate, explain, coverage, tools, query), which may load a speed copy. A

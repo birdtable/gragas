@@ -116,6 +116,36 @@ func (r reportRead) next() ([]byte, error) {
 	return recordBytes(r.file, record)
 }
 
+// waysOut sets the record's exits to those its counts are to have, filled from
+// asked, and refuses a rule newly counted that gets none.
+func (r *reportRead) waysOut(asked model.CountReport, mask func(string) string) error {
+	say := shownBy(mask)
+	way := project.Exit{Tool: r.tool, Owner: asked.Owner, Ticket: asked.Ticket, ZeroBy: asked.ZeroBy}
+	given := asked.Owner != "" || asked.Ticket != "" || asked.ZeroBy != ""
+	if given {
+		// a rule is named by each line and by none of the flags
+		way.Rule = "any"
+		if fault := project.ExitFault(way, r.record.Stages); fault != "" {
+			return &ledgerStop{field: true, msg: "nothing is written: " + say(fault), wayOn: toType(WayOutCommand)}
+		}
+		way.Tool, way.Rule = "", ""
+	} else {
+		way = project.Exit{}
+	}
+	exits, lacking := project.CountedExits(r.record.Exits, r.have, r.counted.Next, r.tool, way)
+	if len(lacking) > 0 {
+		return &ledgerStop{field: true, msg: "nothing is written: " + count(len(lacking), "rule") + " newly counted with no owner, ticket and end: " + say(strings.Join(lacking[:min(len(lacking), 10)], ", ")),
+			wayOn: toType(WayOutCommand)}
+	}
+	for _, e := range exits {
+		if !slices.Contains(r.record.Exits, e) {
+			r.given++
+		}
+	}
+	r.record.Exits = exits
+	return nil
+}
+
 // recorded says whether the record holds what a report of the tool found once.
 func (r reportRead) recorded() bool { return slices.Contains(r.record.FindingTools, r.tool) }
 

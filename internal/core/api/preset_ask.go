@@ -31,6 +31,10 @@ func askBuilds(ctx context.Context, p port.Ports, root model.Root, book model.Bo
 	var a buildsAsked
 	var reqs []plugin.BuildRequest
 	for _, tool := range canon.SortedKeys(shipped) {
+		// a tool whose every entry is left to a project has no preset to build
+		if !holdsReleased(shipped[tool]) {
+			continue
+		}
 		m := served[tool].Manifest()
 		var inputs []plugin.File
 		var err error

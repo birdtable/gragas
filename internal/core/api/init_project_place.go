@@ -21,6 +21,15 @@ func pinRead(pin model.Pin, book model.Book, day string, units func(model.Pin) (
 	return changes, found, nested, err
 }
 
+// initPlanBelow is initPlan with the folder the project lies in below its
+// repository's root, which a folder that is let go is counted from. An import
+// path still counts from the root init was given.
+func initPlanBelow(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, project.Nested, error)) ([]model.Target, model.Plan, []string, error) {
+	// a folder that cannot be told ends the plan only where a fill needs it
+	o.modules.folder, o.modules.unplaced = o.above()
+	return initPlan(ctx, o, f, got, own, units)
+}
+
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
 // pin and the state file, and the lock last, which holds each placed file and
@@ -93,6 +102,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
+	o.noteEndings(in, &files)
 	placed, inputs, err := brings.placing(o, files, locked, placeWords{again: o.again, say: o.say, noFresh: true})
 	if err != nil {
 		return nil, model.Plan{}, nil, err
@@ -246,6 +256,7 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		day: o.day, waits: lock.Waits,
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
 			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
+	in.tracks, in.listed = trackedEndings(ctx, o.root, f.OpenHistory)
 	if got.entries != nil {
 		// each check is its own entry's, as at every later build
 		l := project.Loaded{Root: o.root, Pin: f.pin()}
@@ -262,35 +273,4 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		return in, built, nested, projectNotReady(err)
 	}
 	return in, built, nested, nil
-}
-
-// withRecord is targets and pl with the write of the record of weaker lines in
-// front, and why there is none where it cannot be written, untold among the
-// reasons.
-func (w weakerLines) withRecord(untold []project.Said, targets []model.Target, pl model.Plan) ([]model.Target, model.Plan) {
-	if len(untold) > 0 {
-		pl.Sections = slices.Concat(pl.Sections, w.saidSection(unwrittenTitle, untold))
-		return targets, pl
-	}
-	t, c, read, ok, unmade := w.seen.weakerRecordWrite(w.own.tree, w.own.root, "", w.own.say)
-	pl.Sections = slices.Concat(pl.Sections, unmade)
-	if ok {
-		targets = slices.Insert(targets, 0, t)
-		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
-	}
-	return targets, pl
-}
-
-// seeFromTop has seen name the recorded files from the repository's root, and
-// answers why the record cannot be written where that cannot be told.
-func (o ownSettings) seeFromTop(seen *weakerSeen) []project.Said {
-	below, err := o.above()
-	if err == nil && below != "" {
-		seen.below = below
-		seen.top, err = o.tree.Locate(string(o.root), ".git")
-	}
-	if err == nil {
-		return nil
-	}
-	return []project.Said{func(say func(string) string) string { return saidSentence(err.Error(), say) }}
 }

@@ -190,6 +190,13 @@ func unseededTable() []unseededCase {
 			}
 			return errAnswered
 		}},
+		{method: "Sandbox.Floor", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
+			// The floor is the settings', which nothing seeds: isolated until a test says a sandbox holds all.
+			if p.Sandbox.Floor() != model.Isolated {
+				return errWrongAnswer
+			}
+			return errAnswered
+		}},
 		{method: "Sandbox.Release", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
 			// An absolute folder in this system's form, slash-separated, as Prepare gives.
 			dir, err := filepath.Abs(filepath.FromSlash("/scratch/1"))

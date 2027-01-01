@@ -111,14 +111,14 @@ func (f gatesReach) otherCauses(rules audit.RepoRules) map[string]string {
 	for _, n := range rows {
 		// a test run in another language is not seen, so none seen is no
 		// cause of its own beside it
-		if n.Why != audit.NoTestRun || !slices.ContainsFunc(audit.LostFor(keyOf(n), all), isForeign) {
-			out[keyOf(n)] = n.Why
+		if n.Why != audit.NoTestRun || !slices.ContainsFunc(audit.LostFor(uncheckedKey(n), all), isForeign) {
+			out[uncheckedKey(n)] = n.Why
 		}
 	}
 	return out
 }
 
-func keyOf(n audit.NotChecked) string { return strings.TrimPrefix(n.Tool, audit.Program+" ") }
+func uncheckedKey(n audit.NotChecked) string { return strings.TrimPrefix(n.Tool, audit.Program+" ") }
 
 // gates asks the four keys of what the gates run. A key a must rule binds and
 // that cannot be judged ends the run, but where steps in another language alone
@@ -148,7 +148,7 @@ func (r *repoRun) gates(ctx context.Context, a RepoAudit, tracked []audit.Tracke
 	other := head.otherCauses(r.rules)
 	foreign := map[string]string{}
 	for _, n := range rows {
-		key := keyOf(n)
+		key := uncheckedKey(n)
 		why, halts := other[key]
 		switch {
 		case !slices.Contains(r.must, key):
@@ -207,7 +207,7 @@ func (r *repoRun) judgedAtBase(ctx context.Context, a RepoAudit) (map[string]boo
 	_, rows := followGates(a, revFS{at}, at.paths()).check(r.rules)
 	out := map[string]bool{}
 	for _, k := range gateKeys() {
-		out[k] = !slices.ContainsFunc(rows, func(n audit.NotChecked) bool { return keyOf(n) == k })
+		out[k] = !slices.ContainsFunc(rows, func(n audit.NotChecked) bool { return uncheckedKey(n) == k })
 	}
 	return out, "", nil
 }

@@ -209,7 +209,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	return withFolder(ctx, p, rep, plan, folderAsk{ask: ask, taken: taken, proven: aged.atBase, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog})
+	return withFolder(ctx, p, rep, plan, folderAsk{ask: ask, taken: taken, proven: aged.atBase, judged: code, dir: rep.Dir, listed: rep.Checkers, maps: got.Maps, before: before.changelog})
 }
 
 // withFolder is plan with the files of the folder f says, the names held to

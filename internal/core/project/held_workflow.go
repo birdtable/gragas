@@ -73,22 +73,15 @@ func (ws Words) jobTexts(h model.HeldCheck, data []byte, folder string) ([]heldT
 	}
 	var out []heldText
 	skipped, named := "", false
-	moved, steps := ws.movesGoPath(top, job), ordered.Maps(job.List("steps"))
-	write := ws.firstWrite(steps, moved)
-	for i, step := range steps {
-		text, ok := step.Val("run").(string)
-		if !ok {
-			continue
-		}
-		why := first(onCondition(step), carried(step, "its step has ", "continue-on-error"))
-		why = first(why, first(elsewhere(top, job, step, folder), stepShell(top, job, step)))
-		why = first(why, write.stops(i))
-		if why = first(why, shellEnv(step)); why == "" && strings.Contains(text, "${{") {
+	steps, write := ws.jobSteps(top, job, folder)
+	for _, step := range steps {
+		why := step.why
+		if why == "" && step.filled {
 			why = "its step's text holds a ${{ }}, which the CI fills in before a shell reads it, with whatever stands there: hand the value over in env"
 		}
-		switch holds := strings.Contains(text, h.Command); {
+		switch holds := strings.Contains(step.text, h.Command); {
 		case why == "":
-			out = append(out, heldText{text: text, ends: true, goPath: ws.goPath(!moved)})
+			out = append(out, step.heldText)
 			named = named || holds
 		case holds:
 			skipped = first(skipped, why)
@@ -102,6 +95,33 @@ func (ws Words) jobTexts(h model.HeldCheck, data []byte, folder string) ([]heldT
 		return nil, fault(skipped)
 	}
 	return out, nil
+}
+
+// jobStep is a step of a job that runs a text: why its failing may not count,
+// "" where nothing says so, and whether the CI fills a part of the text in.
+type jobStep struct {
+	heldText
+	why    string
+	filled bool
+}
+
+// jobSteps are the steps of job that run a text, and the step that writes what
+// a later one reads.
+func (ws Words) jobSteps(top, job *ordered.Map, folder string) ([]jobStep, wrote) {
+	var out []jobStep
+	moved, steps := ws.movesGoPath(top, job), ordered.Maps(job.List("steps"))
+	write := ws.firstWrite(steps, moved)
+	for i, step := range steps {
+		text, ok := step.Val("run").(string)
+		if !ok {
+			continue
+		}
+		why := first(onCondition(step), carried(step, "its step has ", "continue-on-error"))
+		why = first(why, first(elsewhere(top, job, step, folder), stepShell(top, job, step)))
+		why = first(why, first(write.stops(i), shellEnv(step)))
+		out = append(out, jobStep{heldText{text: text, ends: true, goPath: ws.goPath(!moved)}, why, strings.Contains(text, "${{")})
+	}
+	return out, write
 }
 
 // writtenError is the fault of a job whose command stands in a step, and only

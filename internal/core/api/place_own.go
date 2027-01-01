@@ -48,12 +48,18 @@ type toPlace struct {
 	// ruled are, by tool built and package folder, the rules its build was
 	// asked for there.
 	ruled map[string]map[string][]string
+	// reads is, by tool built, what its plugin says its tool reads, nil where it
+	// says nothing.
+	reads map[string]*plugin.FileEndings
 	// unused are the tools the release has a file for and no part of the pin
 	// uses, so that none is placed.
 	unused map[string]bool
 	// off are the tools built to no file, nothing of theirs being on, so that
 	// none is placed.
 	off map[string]bool
+	// unshipped are, by tool, the files the release places and lists none of,
+	// its preset holding nothing of the tool: the project's build writes them.
+	unshipped map[string][]string
 	// owns is, by tool, the name of the project's own file that the release's
 	// plugin builds into what it places.
 	owns map[string]string
@@ -148,7 +154,7 @@ type ownSettings struct {
 	// none.
 	noLines bool
 	// modules reads the project's module, for a place filled as imports.
-	modules func(string) (string, error)
+	modules placedIn
 	// bare builds with nothing the project's own file says.
 	bare bool
 	// ways is where init learns which tools' lines its builds say, nil for
@@ -182,7 +188,7 @@ type ownSettings struct {
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
 	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line, day: dateOf(a.Today),
-		modules: moduleImports(a.Plugins.Dependencies, tree, root, folder)}
+		modules: standingAt(a.Plugins.Dependencies, tree, root, folder)}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

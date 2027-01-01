@@ -43,7 +43,7 @@ func TestBuildIsHandedTheLevelsFromTheRepositoryRoot(t *testing.T) {
 		{For: "rule:go.a.1", Is: model.LoudReport, In: []string{"b"}},
 		{For: "rule:go.b.1", Is: model.LoudWarn},
 	}
-	got, rows, unsaid := levelled(book, "svc", levels, "2027-01-01", levelPackages(plugin.SeverityError))
+	got, rows, unsaid := levelled(book, "svc", levelLines{written: levels, day: "2027-01-01"}, keptOut{}, levelPackages(plugin.SeverityError))
 	want := []plugin.RuleLevel{
 		{Rule: "go.a.1", Level: plugin.LevelWordReport, Folders: []string{"svc/b"}},
 		{Rule: "go.b.1", Level: plugin.LevelWordWarn, Folders: []string{}},
@@ -63,7 +63,7 @@ func TestAnEntryAtErrorIsRaisedInItsPackageAlone(t *testing.T) {
 	book := model.Book{Rules: []model.Rule{{ID: "go.a.1"}, {ID: "go.b.1"}}}
 	levels := []model.PinLevel{{For: "rule:go.a.1", Is: model.LoudError, In: []string{"a"}}}
 	packages := levelPackages(plugin.SeverityWarning)
-	got, rows, unsaid := levelled(book, "svc", levels, "2027-01-01", packages)
+	got, rows, unsaid := levelled(book, "svc", levelLines{written: levels, day: "2027-01-01"}, keptOut{}, packages)
 	want := []string{"svc/a one error", "svc/a both error", "svc/b one warning"}
 	if !slices.Equal(severities(got), want) || len(rows) != 0 || unsaid != nil {
 		t.Errorf("entries %q, rows %+v, unsaid %+v, want %q", severities(got), rows, unsaid, want)
@@ -73,7 +73,7 @@ func TestAnEntryAtErrorIsRaisedInItsPackageAlone(t *testing.T) {
 	}
 	// a folder inside a package has no entry of its own to raise
 	levels[0].In = []string{"a/x"}
-	_, _, unsaid = levelled(book, "svc", levels, "2027-01-01", packages)
+	_, _, unsaid = levelled(book, "svc", levelLines{written: levels, day: "2027-01-01"}, keptOut{}, packages)
 	if want := []project.Levelled{{Rule: "go.a.1", Is: model.LoudError, In: []string{"a/x"}}}; !reflect.DeepEqual(unsaid, want) {
 		t.Errorf("unsaid %+v, want %+v", unsaid, want)
 	}
@@ -92,5 +92,19 @@ func TestCompareIsHandedTheEntriesAsDecided(t *testing.T) {
 	want := "svc/a one warning, svc/a both error"
 	if strings.Join(severities(got), ", ") != want {
 		t.Errorf("compare is handed %q, want %s", severities(got), want)
+	}
+}
+
+// TestARuleWarnedBesideOneLeftOutIsComparedAsAWarning: an entry whose every
+// rule still in force is at warn is handed to compare as a warning. Risk: the
+// file that was built is called weaker at every check, for the severity of a
+// rule the project keeps out.
+func TestARuleWarnedBesideOneLeftOutIsComparedAsAWarning(t *testing.T) {
+	t.Parallel()
+	severity := plugin.SeverityError
+	packages := []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{Key: "two", Severity: &severity, Rules: []string{"go.t.1", "go.t.2"}}}}}
+	got := asCompared(packages, []plugin.RuleLevel{{Rule: "go.t.2", Level: plugin.LevelWordWarn}}, []plugin.RuleLeftOut{{Rule: "go.t.1"}})
+	if *got[0].Entries[0].Severity != plugin.SeverityWarning {
+		t.Errorf("compare is handed %q, want a warning", severities(got))
 	}
 }

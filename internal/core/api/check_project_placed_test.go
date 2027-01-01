@@ -62,6 +62,7 @@ type placedProject struct {
 	top       map[string]string            // files of the repository's root, where folder is set
 	members   string                       // members put in the pin, each with its comma
 	skips     string                       // the lines of the pin's skip
+	pinTop    string                       // members of the pin itself, each with its comma
 	same      string                       // the pairs of the pin's same
 	levels    string                       // the lines of the pin's level
 	changes   string                       // the lines of the pin's change
@@ -130,7 +131,7 @@ func (c placedProject) withLines(pin string) string {
 			pin = strings.Replace(pin, `"tags":`, `"`+m.name+`":[`+m.lines+`],"tags":`, 1)
 		}
 	}
-	return pin
+	return strings.Replace(pin, "{", "{"+c.pinTop, 1)
 }
 
 // check runs gragas check in the project.

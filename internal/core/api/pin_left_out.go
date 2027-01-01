@@ -77,13 +77,7 @@ func (o ownSettings) withKept(book model.Book, left []plugin.RuleLeftOut) []plug
 func withoutLeftOut(packages []plugin.BuildPackage, left []plugin.RuleLeftOut) []plugin.BuildPackage {
 	out := slices.Clone(packages)
 	for i, pkg := range out {
-		gone := func(rule string) bool {
-			return slices.ContainsFunc(left, func(l plugin.RuleLeftOut) bool {
-				return l.Rule == rule && (len(l.Folders) == 0 || slices.ContainsFunc(l.Folders, func(f string) bool {
-					return pkg.Folder == f || strings.HasPrefix(pkg.Folder, f+"/")
-				}))
-			})
-		}
+		gone := func(rule string) bool { return leftOutOf(left, pkg.Folder, rule) }
 		entries := []plugin.BuildEntry{}
 		for _, e := range pkg.Entries {
 			rules := slices.DeleteFunc(slices.Clone(e.Rules), gone)
@@ -96,4 +90,11 @@ func withoutLeftOut(packages []plugin.BuildPackage, left []plugin.RuleLeftOut) [
 		out[i].Entries = entries
 	}
 	return out
+}
+
+// leftOutOf says whether left leaves rule out of the whole of folder.
+func leftOutOf(left []plugin.RuleLeftOut, folder, rule string) bool {
+	return slices.ContainsFunc(left, func(l plugin.RuleLeftOut) bool {
+		return l.Rule == rule && covers(l.Folders, folder)
+	})
 }

@@ -85,6 +85,7 @@ func unwaived(tool string, bound []boundEntry, wanted, runs []plugin.Entry, exem
 // sentences, since what they are kept in quotes nothing of the project.
 const (
 	whyUncompared = "it could not be compared"
+	whyNoEnding   = "its linter can't read the files it names"
 	whyNotJudged  = "a setting of it was not judged"
 	whyWaived     = "waived until "
 	whyOff        = "its tool entry is off"

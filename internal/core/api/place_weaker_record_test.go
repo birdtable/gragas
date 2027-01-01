@@ -31,6 +31,10 @@ const (
 const foundRows = `{"format":1,"kind":"findings-tool","tool":"standin"}` + "\n" +
 	`{"count":3,"file":"a.js","format":1,"kind":"findings","rule":"base.errors.9","tool":"standin"}` + "\n"
 
+// exitRows are an exit and the stages as the record holds them, after its counts.
+const exitRows = `{"format":2,"kind":"findings-exit","owner":"ana","rule":"base.errors.9","ticket":"owner/repo#1","tool":"lint","zero_by":"v1"}` + "\n" +
+	`{"format":2,"kind":"stages","names":["build","v1"],"now":"build"}` + "\n"
+
 // TestInitAndUpgradeWriteTheRecordOfWeakerLines: init and upgrade write a
 // tool the record does not name once, with each weaker line no skip covers,
 // its name alone where there is none; of a tool it names the lines only go;
@@ -86,6 +90,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 			"a tool named with no line":      {own: ownThree, record: new(standinRow), want: new(standinRow)},
 			"only another tool named":        {own: ownThree, record: new(otherTool), want: new(otherTool + recordedOff)},
 			"old findings stay":              {own: ownThree, record: new(otherTool + foundRows), want: new(otherTool + recordedOff + foundRows)},
+			"exits of old findings stay":     {own: ownThree, record: new(otherTool + foundRows + exitRows), want: new(otherTool + recordedOff + foundRows + exitRows)},
 			"a line gone, a new one unadded": {own: ownThree, record: new(recordedGone), want: new(standinRow + keptGone)},
 			"a line gone, one stays":         {own: ownThree, record: new(recordedOff + strings.TrimPrefix(recordedGone, standinRow)), want: new(recordedOff + keptGone)},
 			"failed, the record stays":       {own: ownThree, record: new(recordedGone), install: failing, want: new(recordedGone)},

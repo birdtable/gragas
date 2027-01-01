@@ -69,6 +69,9 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/projects/weakened/packages/web/.gragas/manifest.json
 ---------------------------------------------------------------- out/fixture/refused/baseline-comment-no-rule.jsonl
 ---------------------------------------------------------------- out/fixture/refused/baseline-findings-no-rule.jsonl
+---------------------------------------------------------------- out/fixture/refused/baseline-weaker-everywhere-false.jsonl
+---------------------------------------------------------------- out/fixture/refused/baseline-weaker-no-folder.jsonl
+---------------------------------------------------------------- out/fixture/refused/baseline-weaker-two-places.jsonl
 ---------------------------------------------------------------- out/fixture/refused/decisions-no-title.yaml
 ---------------------------------------------------------------- out/fixture/refused/history-no-who.jsonl
 ---------------------------------------------------------------- out/fixture/refused/identity-no-version.yaml
@@ -106,6 +109,12 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 before-intent
 after-intent
 after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
 between-files
 between-files
 between-files

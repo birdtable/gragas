@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -129,6 +130,32 @@ func unplaced(book model.Book, shipped map[string][]link.Entry, notes []string) 
 		}
 	}
 	return byWords(notes), nil
+}
+
+// holdsReleased says whether a release's preset holds any of entries.
+func holdsReleased(entries []link.Entry) bool {
+	return slices.ContainsFunc(entries, link.Entry.Released)
+}
+
+// presetless says whether a release ships the tool of m no preset: book, the
+// release's own, binds it, and no entry is left for the preset, each left to a
+// project by a place it names or by rules apart of which none stands.
+func presetless(book model.Book, m plugin.Tool) (bool, error) {
+	// joined as the release's build joins them, by what the plugin says
+	book = link.Told(book, func(_, key string) []string {
+		for _, a := range m.MembersAdd {
+			if a.Key == key {
+				return a.Options
+			}
+		}
+		return nil
+	})
+	shipped, notes := link.Shippable(book, link.ChainOf(book, nil), func(tool string) bool { return tool == m.Tool },
+		func(string) ([]model.TargetType, bool) { return targetTypes(m), true })
+	if _, err := unplaced(book, shipped, notes); err != nil {
+		return false, err
+	}
+	return len(boundTo(book, m.Tool, m.Targets)) > 0 && !holdsReleased(shipped[m.Tool]), nil
 }
 
 // unfilled refuses e where a binding behind it leaves a place for a project to

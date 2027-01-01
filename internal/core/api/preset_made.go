@@ -100,7 +100,7 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 		return presetsMade{}, err
 	}
 	in.rep.Book = book
-	gen, err := generatePresets(ctx, p, root, in.rep.Book, chain, served)
+	gen, err := generatePresets(ctx, p, root, in.rep.Book, chain, toldOwn(served, in.rep.Book, in.rep.Checkers))
 	if err != nil {
 		return presetsMade{}, err
 	}

@@ -194,7 +194,8 @@ func releaseBuild(book model.Book, tool string, m plugin.Tool, inputs []plugin.F
 	if err != nil {
 		return plugin.BuildRequest{}, nil, err
 	}
-	req.Packages = []plugin.BuildPackage{{Tags: []string{}, Entries: built}}
+	// a release has no project to look at: a rule that names an ending is enough
+	req.Packages = namedEndings(m, book.Rules, func(string) bool { return true }, []plugin.BuildPackage{{Tags: []string{}, Entries: built}})
 	asked := make([]link.Entry, len(filed))
 	for i, f := range filed {
 		asked[i] = f.Entry

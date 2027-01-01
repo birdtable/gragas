@@ -100,7 +100,8 @@ func counting(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Chan
 	t.Helper()
 	ask.Files.Baselines = recordFile
 	return coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-1"},
-		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask}, model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "golangci-lint"})
+		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask}, model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "golangci-lint",
+			Owner: "ana", Ticket: "acme/app#1", ZeroBy: "2027-06-30"})
 }
 
 // TestAReleaseRefusedInThePlanIsToldFromAFault: each plan command reads its

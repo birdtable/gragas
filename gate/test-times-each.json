@@ -1432,6 +1432,7 @@
         "TestRealPluginsATypeScriptProjectKeepsItsOwnLinters": 0.01,
         "TestRealPluginsATypeScriptProjectKeepsItsOwnSettings": 0.01,
         "TestRealPluginsAreApproved": 0.01,
+        "TestRealPluginsDepguardLetsTheExcludedFolderGoAndNoOther": 0.01,
         "TestRealPluginsInAFolderSayWhatTheyPrint": 0.01,
         "TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead": 0.01,
         "TestRealPluginsInMoreFoldersSayWhatTheyPrint": 0.01,

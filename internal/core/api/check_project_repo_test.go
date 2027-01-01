@@ -171,15 +171,15 @@ func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 }
 
 // TestCheckProjectSaysAKeyNoCheckJudgesNotChecked: a rule of the pinned parts
-// that binds a key of the program none of the three checks judges, replace
-// here, is one row that names the key and the rule, and the ending is as it
+// that binds a key of the program none of the three checks judges, installed
+// here in a project with no lock of a release, is one row that names the key and the rule, and the ending is as it
 // is: with the names bound beside it, and with nothing else bound, where
 // still no file is read through the history. A part the pin does not name gives no row.
 // Planted failure: the rule is passed in silence.
 func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{"Taskfile.yml": "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n", "a.go": "package p\n"}
-	const row = "gragas replace rules were not checked: go.errors.7 binds the replace key, which no check below a pin judges"
+	const row = "gragas installed rules were not checked: go.errors.7 binds the installed key, and the project has no lock of a release"
 	for _, c := range []struct {
 		name  string
 		rules []model.Rule
@@ -187,10 +187,11 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 		opens bool
 		want  int
 	}{
-		{"beside a bound check, one row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.7", "active", "gragas", "replace")), "go", true, 1},
-		{"bound alone, one row and no file read", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "replace")), "go", false, 1},
-		{"a proposed rule, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "proposed", "gragas", "replace")), "go", false, 0},
-		{"a part the pin does not name, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "replace")), "ts", false, 0},
+		{"beside a bound check, one row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.7", "active", "gragas", "installed")), "go", true, 1},
+		{"bound alone, one row and no file read", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "installed")), "go", false, 1},
+		{"the baselines key, which the record's check judges", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "baselines")), "go", false, 0},
+		{"a proposed rule, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "proposed", "gragas", "installed")), "go", false, 0},
+		{"a part the pin does not name, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "installed")), "ts", false, 0},
 	} {
 		w, l := projectOf(t, c.rules, files, c.part)
 		a := tracked(t, w, l, files)
@@ -201,9 +202,12 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 		if err != nil {
 			t.Fatal(c.name, err)
 		}
-		rows := rowSaying(got, "replace")
+		rows := rowSaying(got, "installed")
 		if len(rows) != c.want || (c.want == 1 && (rows[0].Msg != row || rows[0].Tool != "")) {
-			t.Errorf("%s: the rows about replace are %+v; want %d, saying %q with no check behind it", c.name, rows, c.want, row)
+			t.Errorf("%s: the rows about installed are %+v; want %d, saying %q with no check behind it", c.name, rows, c.want, row)
+		}
+		if rows := rowSaying(got, "baselines key"); len(rows) != 0 {
+			t.Errorf("%s: the rows about baselines are %+v; want none", c.name, rows)
 		}
 		if len(got.Findings) != 0 || got.Word() != model.Done {
 			t.Errorf("%s: findings %+v, ended %q; want none and done", c.name, got.Findings, got.Word())

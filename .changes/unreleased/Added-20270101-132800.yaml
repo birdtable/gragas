@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A linter's plugin may say which file endings its tool reads. The build then names each rule that no linter holds in some files the project tracks, and says where it isn't known; `gragas check` says by ending where such a rule is held and where not.
+time: 2027-01-01T13:28:00Z

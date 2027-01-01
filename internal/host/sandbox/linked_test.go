@@ -68,40 +68,54 @@ func TestACacheFolderThroughALinkGivesTheScratchFolderByItsRealPath(t *testing.T
 // folder named plainly and through a link, with the base alone gone and with
 // the cache folder's real folder gone too, while a folder of another place is
 // refused still. The run's lock is dropped before the clearing: a held file
-// cannot be removed on every system.
+// cannot be removed on every system. Held is the run whose folder the adapter
+// still holds, with the cache folder named in another case: once that folder
+// is gone whole, nothing says how it was spelled.
 // Risk: a run that ends in an error for a folder that is no longer there, or
 // a folder this adapter never made taken as released.
 // Planted: Release comparing with the setting's own path once the base is gone
-// (both linked rows red), and not comparing at all (the folder of another
-// place red in every row).
+// (both linked rows red), not comparing at all (the folder of another place
+// red in every row), and asking the system the name of a folder the adapter
+// answered (the held row with the cache folder gone red, where names are one
+// in either case).
 func TestReleaseOnceTheScratchFoldersAreGoneHasNothingToDo(t *testing.T) {
 	t.Parallel()
-	for _, linked := range []bool{false, true} {
+	for _, how := range []string{"plain", "linked", "held"} {
 		for _, whole := range []bool{false, true} {
-			t.Run(fmt.Sprintf("linked %v, the cache folder gone %v", linked, whole), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s, the cache folder gone %v", how, whole), func(t *testing.T) {
 				t.Parallel()
 				real := filepath.Join(cache(t), "real")
 				if err := os.Mkdir(real, 0o700); err != nil {
 					t.Fatal(err)
 				}
 				dir := real
-				if linked {
+				switch how {
+				case "linked":
 					dir = filepath.Join(filestest.Private(t), "link")
 					testenv.Link(t, real, dir)
+				case "held":
+					// where case tells two names apart, the plain name is the one there is
+					upper := filepath.Join(filepath.Dir(real), "REAL")
+					if _, err := os.Stat(upper); err == nil {
+						dir = upper
+					}
 				}
 				s := sandbox.New(sandbox.Config{Dir: dir})
 				sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := sandbox.Abandon(s, sc); err != nil {
-					t.Fatal(err)
+				if how != "held" {
+					if err := sandbox.Abandon(s, sc); err != nil {
+						t.Fatal(err)
+					}
 				}
 				gone := filepath.Join(real, sandbox.Folder)
 				if whole {
 					gone = real
 				}
-				if err := os.RemoveAll(gone); err != nil {
+				// a system that holds the file of an open lock clears nothing under a run
+				if err := os.RemoveAll(gone); err != nil && how != "held" {
 					t.Fatal(err)
 				}
 				if err := s.Release(sc); err != nil {
