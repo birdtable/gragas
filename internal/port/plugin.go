@@ -169,6 +169,12 @@ type StepRunner interface {
 	// plan request carries as tool_version. For a manifest that starts no
 	// program it is the installed package's version, and no path. It never fails.
 	Tool() model.Found
+	// LeftOut says which folders of the PATH the runs of this read were given
+	// without because each is not trusted, cannot be judged or has a form no
+	// PATH keeps, and why: text to put after what a report says of a run that
+	// failed, and with nothing else. A folder that lies in the project is none
+	// of these. "" for none, and until a run step's program was started.
+	LeftOut() string
 	// Granted answers nil for a read, and for a run whose program is one of
 	// the manifest's grants; one that is not matches ErrGrant. It looks at
 	// nothing on disk, so every step of a plan is judged before any runs.

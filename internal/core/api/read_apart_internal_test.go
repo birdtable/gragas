@@ -103,3 +103,5 @@ func TestReadsBehindTheBlockGoApart(t *testing.T) {
 		})
 	}
 }
+
+func (*folders) Floor() model.Level { return model.Isolated }

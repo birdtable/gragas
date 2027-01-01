@@ -8,8 +8,8 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 )
 
-// offAsRecorded says whether the entry of rule is off, and off is what lines,
-// all values of a config that is code, record of it. A finding carries no value, so this holds only of a rule bound
+// offAsRecorded says whether the entry of rule is off, and off is what lines
+// record of it, each in its folder. A finding carries no value, so this holds only of a rule bound
 // to one key, which a weaker line need not name, with every placed file of the
 // tool as built.
 func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine) bool {
@@ -23,8 +23,7 @@ func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine)
 			return false
 		}
 	}
-	// a line with a number is held by its text, not by the folders it holds in
-	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return l.Text != "" || !saysOff(l.Theirs) }) {
+	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return !saysOff(l.Theirs) }) {
 		return false
 	}
 	found := false

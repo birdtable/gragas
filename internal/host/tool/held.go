@@ -62,6 +62,7 @@ type wrapper struct {
 	dir    string
 	code   *os.File
 	remove func() error
+	tool   *Tool // nil in a test of the answer alone
 }
 
 // noOpenSSLConf is the file below a held run's Home that OpenSSL is told its
@@ -91,7 +92,7 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	self := filepath.FromSlash(t.cfg.Self)
 	if self == "" || !filepath.IsAbs(self) || filepath.Clean(self) != self {
 		return nil, refused(l.asksFor()+", which starts it through gragas's own binary, and this build was given no absolute path to it ("+hosttrust.Quote(t.cfg.Self)+")",
-			"run gragas from its installed binary"+l.orIsolated())
+			"run gragas from its installed binary"+l.orIsolated(t.cfg.Block))
 	}
 	grants := slices.Concat(l.hold.rw, l.hold.ro)
 	above := grants
@@ -127,7 +128,7 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 	}
 	h := exit.Held{Code: filepath.Join(dir, codeName), Temp: dir, TempNames: names, ReadWrite: l.hold.rw, ReadOnly: l.hold.ro, Path: cmd.Path, Args: cmd.Args}
 	cmd.Path, cmd.Args = self, h.Argv()
-	return &wrapper{dir: dir, code: code, remove: remove}, nil
+	return &wrapper{dir: dir, code: code, remove: remove, tool: t}, nil
 }
 
 // freshFolder is hosttrust.FreshFolder, which makes the folder in the
@@ -243,6 +244,9 @@ func (w *wrapper) silent() bool {
 	return n == 0 && errors.Is(err, io.EOF)
 }
 
+// blocked is whether the setting netblock holds this run.
+func (w *wrapper) blocked() bool { return w.tool != nil && w.tool.cfg.Block }
+
 // verdict is the held run's answer once proc.Run returned res: nil when the
 // tool ran, and the error that is the step's otherwise. A block this
 // machine could not set is the sandbox missing (noBlock), with the child's
@@ -253,9 +257,12 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 	case HeldArmed:
 		return nil
 	case HeldNoBlock:
-		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(say, res.Stderr), Fix: blockFix}}
+		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(say, res.Stderr), Fix: fixOfNoBlock(w.blocked() && l.shape != shapeClaim)}}
 	}
 	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
+	if w.blocked() {
+		fix = "a tool that needs a folder the step is not granted is not run behind the block. Or: " + model.WithoutBlock
+	}
 	if l.shape == shapeVersion {
 		fix = "install " + l.name + " so that it says its version with no file outside its own folder and its packages"
 	}
@@ -272,16 +279,20 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names its interpreter, with no option"
 	case l.runs == "":
 		why = "; " + hosttrust.Quote(l.path) + " is a script, and the plugin's grant names no interpreter for " + l.name + ", so the block may start no script in its place: name " + l.name + "'s own program, not a script"
-		fix = "name " + l.name + "'s own program, not a script, where the settings or the tools file name " + l.name + l.orIsolated()
+		fix = "name " + l.name + "'s own program, not a script, where the settings or the tools file name " + l.name + l.orIsolated(w.blocked())
 	default:
 		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names, with no option, the interpreter the plugin's grant names: name the package's own script, the file its package.json names under bin, not a shim"
-		fix = "name the package's own script where the settings or the tools file name " + l.name + l.orIsolated()
+		fix = "name the package's own script where the settings or the tools file name " + l.name + l.orIsolated(w.blocked())
 	}
 	started := l.name + " was not started behind the block"
 	if l.shape == shapeVersion {
 		started = l.name + " was not started when it was asked its version behind the block"
 	}
-	return refused(started+" (the held child answered "+said+"): "+childLine(say, res.Stderr)+why, fix)
+	may := ""
+	if w.blocked() && l.shape != shapeClaim {
+		may = "; " + model.MayBeTheBlock
+	}
+	return refused(started+" (the held child answered "+said+"): "+childLine(say, res.Stderr)+why+may, fix)
 }
 
 // asksFor is how a refusal of l's held run begins: why the block is set, for a
@@ -316,8 +327,13 @@ func (l launch) heldRun() string {
 
 // orIsolated is the end of a fix that a step has and others have not:
 // the setting has the block set for every version run, whatever the level of
-// its step.
-func (l launch) orIsolated() string {
+// its step. blocked is that setting (Config.Block), and then the way out is the
+// setting's, for every shape but a claim's, which has none.
+func (l launch) orIsolated(blocked bool) string {
+	if blocked && l.shape != shapeClaim {
+		// no level is below the block with the setting netblock
+		return ". Or: " + model.WithoutBlock
+	}
 	if l.shape == shapeVersion || l.shape == shapeClaim {
 		return ""
 	}
@@ -391,13 +407,22 @@ func (t *Tool) blockWorks(ctx context.Context, name, shape string) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		return &noBlock{StepNotReady{Says: launch{name: name, shape: shape}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: blockFix}}
+		return &noBlock{StepNotReady{Says: launch{name: name, shape: shape}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: fixOfNoBlock(t.cfg.Block && shape != shapeClaim)}}
 	}
 	return nil
 }
 
 // blockFix is the fix line of a block this machine does not give.
 const blockFix = "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"
+
+// fixOfNoBlock is blockFix, and where blocked says so the way out of the
+// setting netblock.
+func fixOfNoBlock(blocked bool) string {
+	if blocked {
+		return blockFix + ". Or: " + model.WithoutBlock
+	}
+	return blockFix
+}
 
 // versionHolding is the folders the block of the run that asks f its version is
 // set with:
@@ -459,8 +484,13 @@ func (t *Tool) programFolders(l launch, f model.Found) ([]string, error) {
 			}
 		}
 		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(t.cfg.AccountHome)); err != nil {
-			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
-				"install the program in a folder of its own, apart from the project and the home"+l.orIsolated())
+			// said in the words too, since a report may keep them without the fix
+			way := ""
+			if t.cfg.Block && l.shape != shapeClaim {
+				way = "; " + model.WithoutBlock
+			}
+			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error()+way,
+				"install the program in a folder of its own, apart from the project and the home"+l.orIsolated(t.cfg.Block))
 		}
 		dirs = append(dirs, dir)
 	}

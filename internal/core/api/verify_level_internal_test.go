@@ -36,7 +36,7 @@ func TestVerifyHoldsAJobThatReachesProjectCodeToTheSandbox(t *testing.T) {
 	}
 	for _, r := range rows {
 		jobs := []proof.Job{{Tool: r.tool, Level: model.Isolated, Resolve: r.resolve, Config: []model.File{{Path: r.config}}}}
-		got := verifyLevels(porttesting.NewWorld(t).Ports().FileNames, jobs, func(string) plugin.Tool {
+		got := verifyLevels(porttesting.NewWorld(t).Ports().FileNames, model.Isolated, jobs, func(string) plugin.Tool {
 			return plugin.Tool{CodeConfigs: r.listed, ConfigLoadsCode: r.loads}
 		})
 		if got[0].Level != r.want {
@@ -44,6 +44,26 @@ func TestVerifyHoldsAJobThatReachesProjectCodeToTheSandbox(t *testing.T) {
 		}
 		if jobs[0].Level != model.Isolated {
 			t.Errorf("%s: the job given was changed", r.name)
+		}
+	}
+}
+
+// TestWithTheBlockSetEveryJobOfVerifyIsHeld: a job whose data config loads no
+// code is held to the sandboxed level where the settings hold every program;
+// gragas's own job starts none and keeps its level.
+func TestWithTheBlockSetEveryJobOfVerifyIsHeld(t *testing.T) {
+	t.Parallel()
+	no := false
+	for tool, want := range map[string]model.Level{"lint": model.Sandboxed, proof.Program: model.Isolated} {
+		w := porttesting.NewWorld(t)
+		w.SandboxHoldsAll()
+		p := w.Ports()
+		jobs := []proof.Job{{Tool: tool, Level: model.Isolated, Config: []model.File{{Path: "lint.json"}}}}
+		got := verifyLevels(p.FileNames, p.Sandbox.Floor(), jobs, func(string) plugin.Tool {
+			return plugin.Tool{CodeConfigs: []string{}, ConfigLoadsCode: &no}
+		})
+		if got[0].Level != want {
+			t.Errorf("%s: the job runs at %q, want %q", tool, got[0].Level, want)
 		}
 	}
 }

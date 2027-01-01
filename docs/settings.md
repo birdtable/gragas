@@ -135,35 +135,28 @@ your private list are hidden in this document; where one stood, the word or the 
 `<name>`. In a document that is a list, each entry says so. It does not say whether this one document was changed. With no list, or an empty one,
 there is no such member.
 
-A `--json` document of a run that started a tool without the network block, while the sandbox netblock is
-set, holds `"ran_without_block"`: the names of those tools, in order, as `["lint-a", "lint-b"]`. In a
-document that is a list, each entry holds it. With no such tool, or with the setting at none, there is
-no such member.
-
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
 set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are
-kept, and the sandbox netblock blocks the network of a sandboxed run. `mirrors` and
+kept, and the sandbox netblock blocks the network of every tool run. `mirrors` and
 `programs.credential` are read and checked, and no command uses them yet.
 
-With the sandbox netblock, these run behind the block, and are not run where this system can't set it
-([The sandboxed level](checks.md#the-sandboxed-level)): each run that asks a tool its version, so a tool
-that can't be asked there is not run at any level; a plugin's read that needs the block
-([Which reads need the block](#which-reads-need-the-block)) or that reads the project's own files; a
-`gragas plugin record` whose config needs it by the same rule, or with a fixture whose name the plugin
-lists as a config file its tool runs as code; an example with such a name, at any level; a job of
-`gragas verify` that has a folder linked into it, whose config needs the block by the rule of a read,
-or has such a name, or whose tool's plugin doesn't list those names; and
-`gragas prove --level sandboxed`. Every other run of a tool has no block, also with the setting on: any
-other read or recording, every other job of `gragas verify`, and `gragas prove` with no `--level` or
-with `--level isolated`. A tool that
-runs without the block has your account's own rights, and the run says which did, once, above its last
-line: `Ran without the network block, with your account's own rights: lint-a, lint-b.` The line goes by
-what ran, so a tool whose run was refused is not in it, and one ended at its deadline is. A check that
-takes a plugin's answers from the cache still runs the tool where the plugin's plan asks for it, and
-names it. The line says nothing about the tools that ran behind the block. On macOS the block
-is not whole yet, so don't count on it there for a tool you don't trust. On any system, don't count on
-it on an account where a tool you don't trust has run without it: that tool could change what the
-account owns, this settings file too.
+With `sandbox: netblock`, every program of a tool runs behind the block
+([The sandboxed level](checks.md#the-sandboxed-level)): each run that asks a tool its version, each
+read and recording of a plugin, each job of `gragas verify` that runs a tool, and `gragas prove`,
+whatever level it is given and whatever the config is called. A result says the level its tool ran
+at, which is sandboxed. A tool that can't be held there is not run, with the reason, and nothing
+runs it without the block instead: where this system can't set the block, every plugin's read ends
+as "sandbox missing". No second value of the setting, list of exceptions or key of a plugin's
+manifest lets one tool out.
+
+Some tools can't answer for their findings behind the block, so their runs end as not run or not
+ready: `golangci-lint`, which starts `go` from outside its own folder, `osv-scanner`, which asks
+over the network, and `go`. For the first two, `sandbox` set to `none` runs them. `go` has no way:
+its config counts as code, which is never run without the block. Nor does `gragas prove` run a
+rulebook's own checker code with `netblock`: its bindings end as not run. On macOS the block is not whole
+yet, so don't count on it there for a tool you don't trust. On any system, don't count on it on an
+account where a tool you don't trust has run without it: that tool could change what the account
+owns, this settings file too.
 
 An `https://` source is fetched with no login, so it works for a public repository. A rulebook in
 a private repository is fetched in one of two ways:
@@ -288,6 +281,9 @@ Three things stop a node tool behind the block, and the refusal names each:
   package's `bin` folder.
 
 ### Which reads need the block
+
+With `sandbox: netblock` every read runs behind the block. The reads below need it whatever the
+setting says, so with `none` they are not run.
 
 A plugin's read of a tool's config runs behind the block of `sandbox` when one of these holds, and
 needs no block when none does:

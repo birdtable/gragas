@@ -129,3 +129,5 @@ func (notMyFolder) Take(_ context.Context, root model.Root, _ model.Lock) (model
 type notMineError struct{ error }
 
 func (notMineError) Is(target error) bool { return target == port.ErrNotOwner }
+
+func (sweeps) Floor() model.Level { return model.Isolated }

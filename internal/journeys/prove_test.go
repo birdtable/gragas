@@ -243,8 +243,8 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 // --apply --level sandboxed, through the real ports (the host's sandbox
 // adapter, not a stand-in), runs nothing, writes the cell not run, sandbox
 // missing, says the sandbox's own line and ends findings (1) on the fix. The
-// sandbox's line is held by the platform's refusal it wraps
-// (port.ErrUnavailable), not by its reason, which is the sandbox's to word. The book's tested set names the
+// sandbox's line is held by the setting it names as off, not by the rest of its
+// words, which are the sandbox's. The book's tested set names the
 // standin's version: with none, the version is found by running the tool,
 // which at sandboxed needs the very sandbox that is missing, and a cell is
 // never written without its version. The runners of every system run it,
@@ -256,7 +256,7 @@ func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.
 	dir, env := proveProject(t, "BAD\n")
 	put(t, dir, map[string]string{"rulebook.json": withTested(t, read(t, dir, "rulebook.json"), "standin 1.4.2")})
 	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
-		"not run, sandbox missing", "this platform cannot serve that", "prove it again on a machine that gives the sandbox")
+		"not run, sandbox missing", "the sandbox setting is not netblock", "prove it again on a machine that gives the sandbox")
 	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {
 		t.Errorf("proof/grid.json holds no cell not run for the sandbox, or a pass:\n%s", grid)
 	}

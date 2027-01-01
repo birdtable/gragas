@@ -74,9 +74,6 @@ func (s *session) end(e ending, lead ...model.Block) int {
 		// after the lead, whose first line names the folders of a tried run
 		lead = append(slices.Clip(lead), model.Note{Text: "The lines this run prints are typed in " + s.elsewhere + ", not in the working folder."})
 	}
-	if line := s.unblockedLine(); line != "" {
-		lead = append(slices.Clip(lead), model.Note{Text: line})
-	}
 	screen, err := model.NewScreen(append(append([]model.Block{gap()}, lead...), closing)...)
 	if err != nil {
 		return s.die("the run could not draw its ending: %v. %s", err, e.what)
@@ -87,34 +84,6 @@ func (s *session) end(e ending, lead ...model.Block) int {
 		}
 	}
 	return codeOf(e.word)
-}
-
-// ranUnblocked is the tools that ran without the network block so far, none
-// where the settings turn no block on.
-func (s *session) ranUnblocked() []string {
-	if s.unblocked == nil {
-		return nil
-	}
-	return s.unblocked()
-}
-
-// someUnblocked is said for the tools' names where the names list cannot be
-// read, and so no name can be shown.
-const someUnblocked = "some tools ran without the network block, with your account's own rights"
-
-// unblockedLine says which tools ran without the network block and what that
-// means, each listed name hidden, and that some did where the names list cannot
-// be read; "" where none did.
-func (s *session) unblockedLine() string {
-	tools := s.ranUnblocked()
-	if len(tools) == 0 {
-		return ""
-	}
-	mask, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
-	if err != nil {
-		return "The names file can't be read, so no tool is named: " + someUnblocked + "."
-	}
-	return mask("Ran without the network block, with your account's own rights: " + strings.Join(tools, ", ") + ".")
 }
 
 // say writes a line a person reads, apart from a screen; under --json it is

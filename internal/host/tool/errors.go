@@ -100,6 +100,35 @@ func homeRefusal(err error) error {
 	return &unhoused{says: says, err: err}
 }
 
+// leftOutToo is the error of a run that failed, with the folders its PATH was
+// given without said after it. What err is stays found in it.
+type leftOutToo struct {
+	err  error
+	said string
+}
+
+func (e *leftOutToo) Error() string { return e.err.Error() + e.said }
+
+func (e *leftOutToo) Unwrap() error { return e.err }
+
+// withLeftOut is err saying leftOut too, and err itself for none.
+func withLeftOut(err error, leftOut []string) error {
+	if len(leftOut) == 0 {
+		return err
+	}
+	return &leftOutToo{err: err, said: leftOutSaid(leftOut)}
+}
+
+// leftOutSaid is the text StepRunner.LeftOut answers for leftOut, "" for none.
+// A folder's name comes from the environment, so no control or format character
+// of it is printed as it is: a name with a line break writes no line.
+func leftOutSaid(leftOut []string) string {
+	if len(leftOut) == 0 {
+		return ""
+	}
+	return "; " + model.Shown(strings.Join(leftOut, "; "))
+}
+
 // StepNotReady is a step whose program, at a version its grant serves, or
 // the level it asks for, is missing on this machine: not a failure and not a refusal, and nothing
 // was started. It matches port.ErrStepNotReady, and never port.ErrRefused;

@@ -102,9 +102,15 @@ func steps(t *testing.T, reached model.Level, floor plugin.Level, n *notes, body
 	// step at the sandboxed level runs as an armed held run.
 	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathFolder(), Lang: "C",
 		VersionWait: versionWait, Self: self(t)})
-	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: floor, Note: n.note,
+	return scopeAt(t, root, reached, floor, n), tl, prog
+}
+
+// scopeAt is the scope of stepManifest over the project at root, with a
+// scratch folder that reached reached.
+func scopeAt(t *testing.T, root string, reached model.Level, floor plugin.Level, n *notes) plugin.Scope {
+	t.Helper()
+	return plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: floor, Note: n.note,
 		Scratch: model.Scratch{Dir: private(t), Level: reached, Seconds: 60}}
-	return s, tl, prog
 }
 
 // bind is tl bound to s, or the test's end.

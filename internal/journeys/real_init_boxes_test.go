@@ -596,12 +596,12 @@ func TestRealPluginsAGoProjectKeepsItsOwnSettings(t *testing.T) {
 			ends(t, "preset as recorded", run(t, a.dir, a.env, "preset", "--apply"), 0, "done")
 			commitAll(t, a.dir, a.env)
 			a.env["GRAGAS_BASE_REF"] = "main"
-			byHand := `{"file":"` + ownGolangci + `","format":1,"kind":"weaker","rule":"","text":"added by hand","theirs":"\"x\"","tool":"golangci-lint"}` + "\n"
-			at := strings.Index(record, `{"file":`)
-			if at < 0 {
+			byHand := `{"file":"` + ownGolangci + `","folder":"","format":1,"kind":"weaker","rule":"","text":"added by hand","theirs":"\"x\"","tool":"golangci-lint"}` + "\n"
+			first := regexp.MustCompile(`(?m)^\{("everywhere":true,)?"file":`).FindStringIndex(record)
+			if first == nil {
 				t.Fatalf("the record holds no line: %s", record)
 			}
-			put(t, a.dir, map[string]string{".gragas/baseline.jsonl": record[:at] + byHand + record[at:]})
+			put(t, a.dir, map[string]string{".gragas/baseline.jsonl": record[:first[0]] + byHand + record[first[0]:]})
 			a.check(t, "a line of no rule added by hand", 1, `that\s+it\s+had\s+not\s+at\s+the\s+merge\s+base`)
 		})
 	}

@@ -50,6 +50,9 @@ type Side struct {
 	ToolVersion string
 	Ran         bool
 	Why         string
+	// Blocked says the setting netblock held the side's run, so a tool that
+	// did not run may have been stopped by the block.
+	Blocked bool
 	// SaysRead is whether the plugin says which fixtures its tool read (the
 	// feature files-read), and Read is what it said: such a side is counted
 	// only when Read holds every fixture sent (unread).
@@ -57,6 +60,9 @@ type Side struct {
 	Read     []string
 	Findings []plugin.Finding
 	Steps    []plugin.Result
+	// LeftOut is the step runner's (port.StepRunner): it is said of a side
+	// that is not counted, and of no other.
+	LeftOut string
 }
 
 // Case is one binding to prove with the pair that proves it.
@@ -174,6 +180,10 @@ type Request struct {
 	// (ErrOutput), once a job: the batch's cases are then not run, tool
 	// failed, and the run goes on. With none, that error ends the run.
 	Failed func(j Job, err error)
+	// Limited, when not nil, is told of a job a side of which a limit ended,
+	// where the run names the block as what may be why (port.ErrMayBeTheBlock),
+	// once a text. The cell, limit hit, holds no words, and the run goes on.
+	Limited func(j Job, err error)
 	// Named, when set, hears of a case that a further bad example failed. The
 	// error names that file, which a cell cannot.
 	Named func(j Job, err error)
@@ -414,7 +424,7 @@ type verdict struct {
 // nothing run, and so does a tool found at fault itself (alone), tool failed.
 func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo []placed) ([]verdict, error) {
 	out := make([]verdict, len(todo))
-	req.Failed = onceEach(req.Failed)
+	req.Failed, req.Limited = onceEach(req.Failed), onceEach(req.Limited)
 	var all model.Reason // why every later case is not run, once it is known
 	for _, idx := range batchesOf(todo) {
 		// The groups are made of every case, so a group that runs is the
@@ -724,6 +734,7 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	var limit interface{ NotRun() (string, bool) }
 	if errors.As(err, &limit) {
 		if _, ok := limit.NotRun(); ok {
+			req.limited(j, err)
 			return nil, model.ReasonLimitHit, nil
 		}
 	}
@@ -737,13 +748,21 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	// said, and takes up the room its own words need.
 	side.Why = strings.ReplaceAll(side.Why, sc.Dir+"/", "")
 	if err := held(req.Say, side); err != nil {
-		return nil, "", err
+		return nil, "", leftOutSaid(err, side.LeftOut)
 	}
 	if err := unread(side, paths); err != nil {
-		return nil, "", err
+		return nil, "", leftOutSaid(err, side.LeftOut)
 	}
 	got, err := within(req.Say, sc, side.Findings)
 	return got, "", err
+}
+
+// limited tells Limited of err, which ended a side of j at a limit, where it
+// names the block.
+func (r Request) limited(j Job, err error) {
+	if r.Limited != nil && errors.Is(err, port.ErrMayBeTheBlock) {
+		r.Limited(j, err)
+	}
 }
 
 // sandboxGone is a sandboxed run that found no sandbox on the machine: the
@@ -776,6 +795,16 @@ func uncounted(format string, args ...any) error {
 	return uncountedError{compared: why, said: why}
 }
 
+// leftOutSaid is err with leftOut said after it, in the said text alone: which
+// folders a machine leaves out changes no run, as with the names list.
+func leftOutSaid(err error, leftOut string) error {
+	if u, ok := errors.AsType[uncountedError](err); ok {
+		u.said += leftOut
+		return u
+	}
+	return err
+}
+
 // held says whether the side can be counted, or refuses the batch (ErrOutput).
 // It holds only what is free of format (gates.plants.1): which of the tool's
 // codes mean it ran, and which of its findings are its own failure, are the
@@ -786,14 +815,18 @@ func uncounted(format string, args ...any) error {
 // finding that names a file counts as read: within leaves the others out, so a
 // crash the plugin reads as one pathless finding would otherwise count as clean.
 func held(say Say, s Side) error {
+	may := ""
+	if s.Blocked {
+		may = "; " + model.MayBeTheBlock
+	}
 	for _, r := range s.Steps {
 		if r.Cut != nil && *r.Cut {
-			return uncounted("step %d of round %d printed more than the cap, so the run is not counted", r.Step, r.Round)
+			return uncounted("step %d of round %d printed more than the cap, so the run is not counted%s", r.Step, r.Round, may)
 		}
 	}
 	if !s.Ran {
 		const why = "the plugin says the tool did not run over the examples: "
-		return uncountedError{compared: why + compared(s.Why), said: why + quoted(say, s.Why)}
+		return uncountedError{compared: why + compared(s.Why) + may, said: why + quoted(say, s.Why) + may}
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -803,7 +836,7 @@ func held(say Say, s Side) error {
 		}
 		ran = true
 		if r.Exit != nil && *r.Exit != 0 && !read {
-			return uncounted("the tool exited %d and the plugin read no finding that names a file, so it did not say clean", *r.Exit)
+			return uncounted("the tool exited %d and the plugin read no finding that names a file, so it did not say clean%s", *r.Exit, may)
 		}
 	}
 	if !ran {

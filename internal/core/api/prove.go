@@ -167,6 +167,8 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if p, _, err = onBase(ctx, p, ask.Releases, ask.Root); err != nil {
 		return out, err
 	}
+	// raised once, before anything reads it, so a cell says the level it ran at
+	ask.Level = heldLevel(p.Sandbox, ask.Level)
 	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
 	if err != nil {
 		return out, err

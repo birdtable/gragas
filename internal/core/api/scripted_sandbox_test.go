@@ -35,6 +35,9 @@ func (s *scriptedSandbox) Release(sc model.Scratch) error {
 	return nil
 }
 
+// Floor is the isolated level: no setting holds every program here.
+func (s *scriptedSandbox) Floor() model.Level { return model.Isolated }
+
 func (s *scriptedSandbox) Works(context.Context) error { return nil }
 
 func (s *scriptedSandbox) Sweep() (int, []string, error) { return 0, nil, nil }

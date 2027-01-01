@@ -100,8 +100,18 @@ func (c *placedCheck) gained(file string, marked []string, was, now []project.We
 		if l.Rule == "" {
 			of = "no rule, of " + c.say(l.Tool) + ","
 		}
+		in := " for the project's own folder"
+		switch {
+		case l.Theirs == "":
+			// a comment holds in no folder
+			in = ""
+		case l.Everywhere:
+			in = " everywhere"
+		case l.Folder != "":
+			in = " for the folder " + c.say(l.Folder)
+		}
 		f := gateFinding(model.GateToolConfig, "record "+of, file, 0,
-			file+" has "+fmt.Sprintf(said, of, c.say(l.File))+" that it had not at the merge base",
+			file+" has "+fmt.Sprintf(said, of, c.say(l.File))+in+" that it had not at the merge base",
 			"take the line out of "+file+": the record only shrinks")
 		// a line of a part not followed cites no rule and still fails: once on
 		// the merge base it would count as recorded when the part is followed

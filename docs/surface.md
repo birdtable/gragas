@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:72b4a96b60530d6a6d3c0de33a232b521d2a41b9c7177f8011e329c82468941f`
+Listing digest: `sha256:c39971b7c7253953ced82ac3247b12429d75a388e9ac7c21ff48bbf6332fca0e`
 
-Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
+Listing sum: `5d8b5c50a5126062f46c81084365cde6177813f50b6b2f81b4921b00dd558973`
 
 ## internal/port
 
-217 exported names.
+220 exported names.
 
 - `Answers` (type) **internal**: `interface{}` - Answers is where a check keeps what a plugin's module answered to plan, entries, compare and build, for a later run to decode and judge again.
 - `Answers.Answered` (method) **internal**: `func(m plugin.Tool) bool` - Answered is whether an earlier run kept an answer of the module of m, whatever it was asked.
@@ -55,6 +55,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `ErrListingLate` (var) **internal** - ErrListingLate is what an error of Medium's Versions matches when the source's host had not listed its tags by the run's deadline.
 - `ErrManifest` (var) **internal** - ErrManifest is what Open's error matches for a manifest the engine refuses: a key it does not know, a value its schema does not allow.
 - `ErrManyNames` (var) **internal** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
+- `ErrMayBeTheBlock` (var) **internal** - ErrMayBeTheBlock is matched by a failure that says model.MayBeTheBlock already, so that nothing above says it a second time.
 - `ErrModule` (var) **internal** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **internal** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
 - `ErrNoCompiler` (var) **internal** - ErrNoCompiler is what TryCompiled's error matches where the system lets nothing be compiled, which says nothing about the module.
@@ -178,6 +179,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `Runs` (type) **internal**: `interface{}` - Runs keeps the record of every run that writes.
 - `Runs.Begin` (method) **internal**: `func(path string, argv []string, build string) Run` - Begin opens the record of a run in the log at path: the command line as typed, and the build that runs it.
 - `Sandbox` (type) **internal**: `interface{}` - Sandbox prepares a folder for a run at a named level.
+- `Sandbox.Floor` (method) **internal**: `func() model.Level` - Floor is the level below which no program of a tool runs, as the settings say: model.Sandboxed with the sandbox setting netblock, and model.Isolated otherwise.
 - `Sandbox.Left` (method) **internal**: `func() (int, error)` - Left answers how many folders Sweep would remove now (each an absolute folder Prepare could have made), by the same rule, and removes nothing: the count a clear's plan shows.
 - `Sandbox.Prepare` (method) **internal**: `func(ctx context.Context, p model.Prepare) (model.Scratch, error)` - Prepare makes a scratch folder holding the fixtures and the config set of p, with a scrubbed environment and p's limits in seconds and mebibytes, and answers the absolute folder and the level it reached, which may be lower than asked.
 - `Sandbox.Release` (method) **internal**: `func(s model.Scratch) error` - Release removes a scratch folder Prepare answered, an absolute folder, and every file in it.
@@ -192,6 +194,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `SoleName` (const) **internal**: `Names = iota` - SoleName reads a file only by its one name, and refuses one with more.
 - `StepRunner` (type) **internal**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
 - `StepRunner.Granted` (method) **internal**: `func(s plugin.Step) error` - Granted answers nil for a read, and for a run whose program is one of the manifest's grants; one that is not matches ErrGrant.
+- `StepRunner.LeftOut` (method) **internal**: `func() string` - LeftOut says which folders of the PATH the runs of this read were given without because each is not trusted, cannot be judged or has a form no PATH keeps, and why: text to put after what a report says of a run that failed, and with nothing else.
 - `StepRunner.Ready` (method) **internal**: `func(ctx context.Context, round int, steps []plugin.Step) (Readied, int, error)` - Ready readies the steps of round round to be started side by side, for a plan that says they don't depend on each other.
 - `StepRunner.Run` (method) **internal**: `func(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error)` - Run runs or reads step s, the step-th of round round, and answers what it gave: a run's exit code, its stdout and stderr of at most plugin.MaxStream bytes each, cut true when either reached it (and no exit code then), and the files it named to collect that it wrote; a read's files.
 - `StepRunner.Tool` (method) **internal**: `func() model.Found` - Tool is the program of the grant whose id is the manifest's tool, as Bind found it: its absolute path and the version it printed, which a plan request carries as tool_version.
@@ -244,7 +247,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 
 ## internal/model
 
-1180 exported names.
+1183 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -832,6 +835,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `Match` (type) **internal**: `struct{Files []string; Unwritable bool}` - Match is what one of several pattern texts leaves out of a repository's files.
 - `MaxRung` (const) **internal**: `Rung = 6` - MaxRung is the highest rung.
 - `May` (const) **internal**: `Strength = "may"` - The three strengths.
+- `MayBeTheBlock` (const) **internal**: `= "the network block may be the cause, which gragas cannot tell; " + WithoutBlock` - MayBeTheBlock is what is said of a tool that failed while the setting netblock holds it, where gragas cannot tell whether the block is why.
 - `Message` (type) **internal**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **internal**: `Origin = "migrated"` - The three origins.
 - `MissingTag` (type) **internal**: `struct{Package string; Dimension string; Warns bool}` - A MissingTag is a package that declares no tag of a dimension that asks for one: it refuses an answer about the package, or warns of it.
@@ -969,7 +973,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `PluginsListing` (type) **internal**: `` struct{Rows []PluginRow `json:"rows"`} `` - PluginsListing is the plugins installed under the working folder, by name and then version as bytes; none is a nil list.
 - `Plural` (func) **internal**: `func(n int, noun string) string` - Plural is n and its noun, 1 rule, 2 rules, 3 people (cli.look.3).
 - `PortableSource` (func) **internal**: `func(source string) bool` - PortableSource is whether source is an address of a release that means the same on every machine and holds nothing secret: an https:// or ssh:// URL with a host, no password, no user but an ssh one, and no query, fragment, percent sign, :: or control character.
-- `Prepare` (type) **internal**: `struct{Level Level; Fixtures []File; Config []File; Seconds int; MemoryMiB int; Resolve Link; Above []Link}` - Prepare is what a sandbox is asked to set up.
+- `Prepare` (type) **internal**: `struct{Level Level; Fixtures []File; Config []File; Seconds int; MemoryMiB int; Resolve Link; Above []Link; Claim bool}` - Prepare is what a sandbox is asked to set up.
 - `Preset` (type) **internal**: `` struct{Path string `json:"path"`; Format PresetFormat `json:"format"`; Comment CommentSyntax `json:"comment"`; Placement Placement `json:"placement"`; Lines []FixedLine `json:"lines,omitempty"`; Settings *PresetSettings `json:"settings,omitempty"`; Wiring *Wiring `json:"wiring,omitempty"`} `` - Preset is how one tool's preset file is written.
 - `PresetEntry` (type) **internal**: `` struct{Binding Binding `json:"binding"`; Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; Trial bool `json:"trial,omitempty"`} `` - PresetEntry is one entry of the resolved preset, built by the caller from the chain: a binding with where it came from.
 - `PresetFormat` (type) **internal**: `string` - PresetFormat is the form a preset file is written in.
@@ -1195,6 +1199,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `Setting` (type) **internal**: `struct{Value int; From SettingSource}` - Setting is one setting in force.
 - `SettingCopyThreshold` (const) **internal**: `= "copy_threshold_rows"` - SettingCopyThreshold is the number of rows of a rulebook at which the store starts to keep a copy of it.
 - `SettingNames` (func) **internal**: `func() []string` - SettingNames are every setting there is, in name order.
+- `SettingOff` (func) **internal**: `func(file string) string` - SettingOff is why a sandboxed level is refused where the sandbox setting is not netblock; file is the settings file, or "".
 - `SettingSizeGuard` (const) **internal**: `= "size_guard_tokens"` - SettingSizeGuard is the size guard of an answer, in tokens.
 - `SettingSource` (type) **internal**: `string` - SettingSource is where the value of a setting in force came from.
 - `Settings` (type) **internal**: `struct{SizeGuard Setting; CopyThreshold Setting}` - Settings are the settings in force for one run.
@@ -1422,6 +1427,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `WiringTiers` (func) **internal**: `func() []string` - WiringTiers is the closed set of hook tiers, in the order printed.
 - `WithdrawRelease` (type) **internal**: `struct{Release string; Reason string}` - WithdrawRelease is the request of gragas withdraw: one release of this rulebook, added to its withdrawn list with the reason (S11).
 - `WithdrawnList` (type) **internal**: `` struct{Source string `json:"source"`; Read string `json:"read"`; Releases []string `json:"releases,omitempty"`; Archived *StateArchive `json:"archived,omitzero"`} `` - WithdrawnList is the releases one rulebook's withdrawn list named when this machine last read it.
+- `WithoutBlock` (const) **internal**: `= "the settings key sandbox set to none takes the block from every tool, so set it only where you trust them all; it never runs a tool whose config counts as code, as go's does: that one has no way"` - WithoutBlock is the end of a fix said where the sandbox setting netblock holds a program that cannot run behind the block.
 - `Word` (type) **internal**: `string` - A Word is how a run ends, one of eight and nothing else (cli.look.5, S19).
 - `Words` (func) **internal**: `func() []Word` - Words returns the closed set, in the order the spec lists the codes.
 - `WrittenFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest Digest `json:"digest"`; Plugin string `json:"plugin"`} `` - WrittenFile is one file gragas wrote into a project through a plugin: what it holds as its own there.
@@ -2938,3 +2944,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3c32d020b8b2de0a4b2f50b3cd9194337134a2df07e3a94af25cb5ebcf753dc6` model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental.
 - step `bb9d78dc2f369b9064edc37ac1038a8de87d655ec3f62217b78ee5916854814c` model.Copied gains Whole, which keeps every line unbroken at any width, for a command a person pastes. Internal.
 - step `453f8e48a273fd3815d4c336966a66d0c3934679c56ad49bc65ab04ff165dd49` port gains ErrCacheUnread, what Medium's Held matches for a tag the releases cache holds and could not read. Internal.
+- step `f987898d5be683fd2989738259e08653b32be899cc5289d97368ca70b3877e2f` port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal
+- step `8e9715da0b63a862c9a1ad494825e5a6c4286408e4ef8577a1eb6e537cd90c5a` The sandbox setting netblock holds every program of a tool: port.Sandbox gains Floor, model.Prepare gains Claim, model gains WithoutBlock, MayBeTheBlock and SettingOff, and port gains ErrMayBeTheBlock. Internal.

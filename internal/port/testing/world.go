@@ -74,6 +74,7 @@ type World struct {
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
 	missing  map[model.Level]bool
+	holdsAll bool   // Floor answers sandboxed
 	unready  bool   // every Remote method answers ErrUnavailable
 	noGitAt  string // the settings file that unready answer names
 	scratch  int
@@ -94,6 +95,7 @@ type World struct {
 	binaries   map[string]string
 	tryCommand func(model.TryCommand) (model.Output, error)
 	steps      map[string]plugin.Result
+	leftOut    string
 	// folders is, for a scratch folder's path, how often ReplaceFolder put
 	// another folder there.
 	folders map[string]int

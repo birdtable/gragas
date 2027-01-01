@@ -21,6 +21,14 @@ import (
 // nothing of how the adapter runs one: no program is started and no file
 // placed.
 
+// SeedLeftOut makes every step runner answer out as the folders its runs were
+// given without.
+func (w *World) SeedLeftOut(out string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.leftOut = out
+}
+
 // SeedStep makes a run of the grant program answer r.
 func (w *World) SeedStep(program string, r plugin.Result) {
 	w.mu.Lock()
@@ -211,6 +219,13 @@ func absClean(p string) bool {
 
 func (r stepRunner) Tool() model.Found { return r.tool }
 
+// LeftOut is port.StepRunner's: what SeedLeftOut seeded.
+func (r stepRunner) LeftOut() string {
+	r.w.mu.Lock()
+	defer r.w.mu.Unlock()
+	return r.w.leftOut
+}
+
 func (r stepRunner) Granted(s plugin.Step) error {
 	if s.Run == nil {
 		return nil
@@ -246,14 +261,9 @@ func (r stepRunner) Run(ctx context.Context, round, step int, s plugin.Step) (pl
 	return r.ran(n, "StepRunner.Run")
 }
 
-// ran is the result of the journalled step n, whose level the scope's Ran is
-// told where a result was seeded: the step then ran.
+// ran is the seeded result of the journalled step n.
 func (r stepRunner) ran(n plugin.Noted, call string) (plugin.Result, error) {
-	res, err := r.answer("run "+n.Grant, call, "no run of %s was seeded; call SeedStep", n.Grant)
-	if err == nil && r.scope.Ran != nil {
-		r.scope.Ran(n.Level)
-	}
-	return res, err
+	return r.answer("run "+n.Grant, call, "no run of %s was seeded; call SeedStep", n.Grant)
 }
 
 // Ready is port.StepRunner's Ready. The fake places nothing and keeps no

@@ -170,7 +170,8 @@ func followsAlone(t *testing.T, folder, rulebook string, want map[string]string,
 	}
 	// the page shows the rules of the layers below as such, beside the base
 	w := testWorld(t, nil, cfg)
-	root, err := w.Tree.(*hostfs.Tree).Open(folder)
+	tree := w.Tree.(*hostfs.Tree)
+	root, err := tree.Open(folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,6 +179,11 @@ func followsAlone(t *testing.T, folder, rulebook string, want map[string]string,
 		Releases: coreapi.Releases{Contracts: jsonschema.Embedded(w.Assets, contractSchemas)}})
 	if err != nil {
 		t.Fatalf("the rows of the release of %s: %v", rulebook, err)
+	}
+	// the caller removes the release next, and Windows refuses to remove a
+	// folder that is held open
+	if err := tree.LetGo(folder); err != nil {
+		t.Fatal(err)
 	}
 	var page struct {
 		Rows struct {
