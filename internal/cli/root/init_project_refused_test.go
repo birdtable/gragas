@@ -36,6 +36,15 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
 	unplaced := shippedPlugins(t, []string{"standin@1.0.0"}, false)
 	delete(unplaced, "presets/standin/standin.conf")
+	// the release holds an entry of the tool, so the file is one it should list
+	const rules = `"rules": [`
+	book := demoBundle(t)
+	if !strings.Contains(book, rules) {
+		t.Fatal("the stand-in bundle has another shape now: plant this again")
+	}
+	unplaced[rulebookFile] = releaseFile(strings.Replace(book, rules, rules+`{"id": "base.errors.9", "statement": "Hold it.", "strength": "must", "status": "active",
+		"reasoning": {}, "origin": "authored", "scope": {"parts": ["base"]},
+		"bindings": [{"tool": "standin", "target": "source", "key": "a", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1))
 	for name, c := range map[string]struct {
 		args       []string
 		tree       map[string]string
