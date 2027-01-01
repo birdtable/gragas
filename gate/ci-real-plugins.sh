@@ -43,7 +43,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
   exit 1
 fi
 
-plugins=768efecacd088e02c6f3f966b0ea799aa64afa13
+plugins=073c0b2fade69637fc5f6a9df9f8d1ae6bcac264
 # gragas-plugins' main before them: a case that compares the two says both
 before=c779d70fe27246cbb008b8041b6d7be997aa617f
 

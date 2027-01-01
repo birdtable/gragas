@@ -63,7 +63,8 @@ func (o ownSettings) ownConfigSteps(from toPlace, held []model.LockFile, seen *w
 		if _, ok := from.owns[tool]; ok {
 			step += ", then type gragas preset --apply"
 			if seen.waits(tool) && from.recordable(tool) {
-				step += " and then gragas upgrade --apply"
+				// a read of the config gets the placed file only once git tracks it
+				step += ", add the placed files to git and then gragas upgrade --apply"
 			}
 		}
 		out = append(out, step)

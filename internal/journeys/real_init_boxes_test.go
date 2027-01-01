@@ -130,10 +130,15 @@ func (a *adopter) adopt(t *testing.T, part string) string {
 	}
 	installed.name(t, a.env)
 	if strings.Contains(flat(said.stdout), "type gragas upgrade") {
+		// the words say added to git, and a commit is not asked for
+		gitIn(t, a.dir, a.env, "add", "-A")
 		// --apply prints no plan, and only the plan says why a tool is left out
 		// of the record
 		planned := run(t, a.dir, a.env, "upgrade")
 		t.Logf("upgrade ended %d\n%s%s", planned.code, planned.stdout, planned.stderr)
+		if strings.Contains(flat(planned.stdout), "Tools left out of the record of your weaker lines") {
+			t.Error("upgrade after the printed steps leaves a tool out of the record")
+		}
 		ends(t, "upgrade --apply", run(t, a.dir, a.env, "upgrade", "--apply"), 0, "done")
 	}
 	commitAll(t, a.dir, a.env)

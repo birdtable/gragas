@@ -60,7 +60,7 @@ func configuredRelease(t *testing.T, release map[string]string) {
 // for good once they are moved.
 func TestAToolIsNotNamedWhileItsOwnConfigStands(t *testing.T) {
 	t.Parallel()
-	const upgrades = " and then gragas upgrade --apply"
+	const upgrades = ", add the placed files to git and then gragas upgrade --apply"
 	for name, c := range map[string]struct {
 		files map[string]string
 		named bool
