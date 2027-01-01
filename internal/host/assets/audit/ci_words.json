@@ -51,6 +51,11 @@
     "          }}",
     "          EOF"
   ],
+  "script_linters": [
+    "eslint",
+    "biome",
+    "oxlint"
+  ],
   "program_ends": [
     ".exe"
   ],

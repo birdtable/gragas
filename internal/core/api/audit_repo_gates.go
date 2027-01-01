@@ -31,6 +31,7 @@ func gateKeys() []string {
 
 // gatesReach is what the gates of one tree reach.
 type gatesReach struct {
+	linters []string
 	tracked []string
 	read    func(string) (string, error)
 	texts   []audit.GateText
@@ -40,11 +41,11 @@ type gatesReach struct {
 // followGates follows the gates among the tracked files of repo. A step that
 // was not read for its language stands after every other that was not.
 func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
-	f := gatesReach{tracked: tracked, read: func(file string) (string, error) { return readCapped(repo, file) }}
+	f := gatesReach{linters: a.ScriptLinters, tracked: tracked, read: func(file string) (string, error) { return readCapped(repo, file) }}
 	texts, lost := audit.GateTexts(tracked, f.read)
 	target := func(string, string) (audit.Target, string) { return audit.Target{}, "the task runner was not read" }
-	if a.Targets != nil {
-		target = a.Targets(repo)
+	if a.targets != nil {
+		target = a.targets(repo)
 	}
 	f.texts = texts
 	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target})
@@ -63,7 +64,7 @@ func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
 
 func (f gatesReach) check(rules audit.RepoRules) ([]audit.Finding, []audit.NotChecked) {
 	found, rows := audit.CheckTestSteps(rules, f.out)
-	own, more := audit.CheckOwnScripts(rules, f.tracked, f.read, f.texts, f.out)
+	own, more := audit.CheckOwnScripts(rules, f.linters, f.tracked, f.read, f.texts, f.out)
 	return append(found, own...), append(rows, more...)
 }
 

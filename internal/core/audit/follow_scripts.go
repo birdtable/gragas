@@ -46,13 +46,13 @@ func testFile(p string) bool {
 // kinds of step the own scripts are held to
 const (
 	shellLint = "a lint of the shell scripts (shellcheck)"
-	jsLint    = "a lint of the JavaScript scripts (eslint, biome, oxlint or node --check)"
+	jsLint    = "a lint of the JavaScript scripts"
 	aTest     = "a test of the scripts"
 )
 
-// kindsOf is what a step does for the scripts; js says the project has
-// JavaScript ones, which go test does not run.
-func kindsOf(s GateStep, js bool) []string {
+// kindsOf is what a step does for the scripts; linters lint JavaScript, and js
+// says the project has such scripts, which go test does not run.
+func kindsOf(s GateStep, linters []string, js bool) []string {
 	words := unwrappedRunner(s.Words)
 	if len(words) == 0 {
 		return nil
@@ -65,7 +65,7 @@ func kindsOf(s GateStep, js bool) []string {
 		return nil
 	case head == "shellcheck":
 		out = []string{shellLint}
-	case head == "eslint" || head == "biome" || head == "oxlint" || head == "node" && slices.Contains(args, "--check"):
+	case slices.Contains(linters, head) || head == "node" && slices.Contains(args, "--check"):
 		out = []string{jsLint}
 	case head == "bats" || head == "node" && slices.Contains(args, "--test"):
 		out = []string{aTest}
@@ -78,7 +78,7 @@ func kindsOf(s GateStep, js bool) []string {
 
 // CheckOwnScripts asks, where a rule binds the key, that the push hook lints
 // and tests the project's own scripts.
-func CheckOwnScripts(rules RepoRules, tracked []string, read func(string) (string, error), gates []GateText, f Followed) (out []Finding, rows []NotChecked) {
+func CheckOwnScripts(rules RepoRules, linters, tracked []string, read func(string) (string, error), gates []GateText, f Followed) (out []Finding, rows []NotChecked) {
 	if !rules.Has(KeyOwnScripts) {
 		return nil, nil
 	}
@@ -87,6 +87,9 @@ func CheckOwnScripts(rules RepoRules, tracked []string, read func(string) (strin
 		return nil, nil
 	}
 	unjudged := func(why string) ([]Finding, []NotChecked) { return nil, []NotChecked{Unjudged(KeyOwnScripts, why)} }
+	if len(scripts.js) > 0 && len(linters) == 0 {
+		return unjudged("the words that name the linters of scripts are not read")
+	}
 	push := slices.IndexFunc(gates, func(g GateText) bool { return g.Hook == "pre-push" })
 	if push < 0 {
 		switch manager := hookManager(tracked, read); {
@@ -97,7 +100,7 @@ func CheckOwnScripts(rules RepoRules, tracked []string, read func(string) (strin
 		}
 		return []Finding{found(rules, KeyOwnScripts, "", 0, "there are scripts and no push hook lints or tests them")}, nil
 	}
-	counted, swallowed := reachedKinds(f, len(scripts.js) > 0)
+	counted, swallowed := reachedKinds(f, linters, len(scripts.js) > 0)
 	var missing []string
 	for _, want := range []struct {
 		kind   string
@@ -124,7 +127,7 @@ func CheckOwnScripts(rules RepoRules, tracked []string, read func(string) (strin
 }
 
 // reachedKinds is what the push hook reaches, by whether its failing counts.
-func reachedKinds(f Followed, js bool) (counted, swallowed map[string]bool) {
+func reachedKinds(f Followed, linters []string, js bool) (counted, swallowed map[string]bool) {
 	counted, swallowed = map[string]bool{}, map[string]bool{}
 	note := func(s GateStep, kinds []string) {
 		for _, k := range kinds {
@@ -137,7 +140,7 @@ func reachedKinds(f Followed, js bool) (counted, swallowed map[string]bool) {
 	}
 	for _, s := range f.Steps {
 		if s.Hook == "pre-push" {
-			note(s, kindsOf(s, js))
+			note(s, kindsOf(s, linters, js))
 		}
 	}
 	for _, s := range f.Scripts {

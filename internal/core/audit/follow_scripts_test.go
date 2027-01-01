@@ -36,7 +36,7 @@ func ownScriptsSaid(files map[string]string) ([]audit.Finding, []audit.NotChecke
 	}
 	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Target: audit.GateTargets(audit.TierInput{}, makes)})
 	followed.Lost = append(followed.Lost, lost...)
-	return audit.CheckOwnScripts(audit.RepoRules{audit.KeyOwnScripts: "a.b.1"}, tracked, read, gates, followed)
+	return audit.CheckOwnScripts(audit.RepoRules{audit.KeyOwnScripts: "a.b.1"}, []string{"eslint", "biome"}, tracked, read, gates, followed)
 }
 
 const sh = "#!/bin/sh\necho ok\n"

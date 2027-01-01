@@ -32,6 +32,8 @@ type Words struct {
 	GoBin, ToolsFile []string
 	// ProgramEnds are what a program's file name may end in besides its name.
 	ProgramEnds []string
+	// ScriptLinters are the programs that lint a project's JavaScript scripts.
+	ScriptLinters []string
 	// HookFirstLine is the first line of a hook init prints.
 	HookFirstLine string
 	// Workflow is the whole GitHub workflow init prints, for a project at its
@@ -86,6 +88,7 @@ func ParseWords(data []byte) (Words, error) {
 		{"go_bin", &ws.GoBin},
 		{"tools_file", &ws.ToolsFile},
 		{"program_ends", &ws.ProgramEnds},
+		{"script_linters", &ws.ScriptLinters},
 		{"workflow", &workflow},
 		{"shared_job", &shared},
 		{"upgrade_workflow", &asks},
