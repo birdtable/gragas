@@ -11,25 +11,26 @@ import (
 )
 
 // toldOwn is served with each plugin that takes checker code told where the
-// rulebook's own stands, as a proof tells it (proveCheckers.tell): the checkers
+// rulebook's own stands, as a proof tells it (tellCheckers): the checkers
 // listed declares that are not taken from another rulebook. Nothing is read of
 // the code, so a preset is built before the checker is.
 func toldOwn(served map[string]port.Plugin, book model.Book, listed []model.Checker) map[string]port.Plugin {
-	c := proveCheckers{rulebook: book.Identity.Name, sent: map[string]model.Digest{}, takes: map[string]plugin.Tool{}}
-	if !release.PackageName(c.rulebook) {
+	rulebook := book.Identity.Name
+	if !release.PackageName(rulebook) {
 		return served
 	}
+	sent, takes := map[string]model.Digest{}, map[string]plugin.Tool{}
 	for _, d := range listed {
 		if d.From == "" {
-			c.sent[d.Name] = ""
+			sent[d.Name] = ""
 		}
 	}
 	for tool, pl := range served {
 		if m := pl.Manifest(); slices.Contains(m.Needs, plugin.FeatureEntryChecker) {
-			c.takes[tool] = m
+			takes[tool] = m
 		}
 	}
 	told := maps.Clone(served)
-	c.tell(told, book.Rules)
+	tellCheckers(told, book.Rules, rulebook, sent, takes)
 	return told
 }
