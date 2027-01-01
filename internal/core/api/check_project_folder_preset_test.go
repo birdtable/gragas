@@ -16,22 +16,29 @@ import (
 // TestAFolderProjectsReleasePresetFindsItsPackages: a project in a folder, its
 // plugins asked there, whose tool loads from resolve_from: the release's preset
 // is read with the packages of the project's folder, and where there are none
-// the row names that folder.
-// Planted: the preset read as if it lay at the repository's top (both red).
+// the row names that folder. The preset built with a value of the pin's change
+// is read in the same place.
+// Planted: the preset read as if it lay at the repository's top (both red); the
+// one with the changed value read there (the third red).
 // Risk: check never ends 0 in a folder that has its packages installed.
 func TestAFolderProjectsReleasePresetFindsItsPackages(t *testing.T) {
 	t.Parallel()
 	const folder, config = "svc", "standin.yml"
 	doc := twoStandinRules(t)
-	for name, installed := range map[string]bool{"installed in the folder": true, "installed nowhere": false} {
+	const line = `{"rule": "go.errors.2", "value": false, "reason": "ours"}`
+	for name, c := range map[string]struct {
+		installed bool
+		changes   string
+	}{"installed in the folder": {installed: true}, "installed nowhere": {}, "with a line of change": {true, line}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			installed := c.installed
 			files := map[string]string{config: "a off\n", "x.go": "package p\n"}
 			if installed {
 				files["node_modules/a/i.js"] = ""
 			}
 			got, _, err := (placedProject{
-				held: presetKeys, folder: folder, files: files,
+				held: presetKeys, folder: folder, files: files, changes: c.changes,
 				manifest: []string{
 					`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml"]}, "wiring": {"run_line": "standin run"}, `,
 					`"needs": []`, `"needs": ["entry-except"]`,

@@ -134,6 +134,7 @@ func (p pluginTools) compared(ctx context.Context, r toolReader, target model.Ta
 	if err != nil {
 		return want, err
 	}
+	r.entries = p.releaseEntries // asGiven reads release files alone
 	return p.changed[tool].asGiven(ctx, r, plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), want)
 }
 
