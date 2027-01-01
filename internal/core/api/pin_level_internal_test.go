@@ -94,3 +94,17 @@ func TestCompareIsHandedTheEntriesAsDecided(t *testing.T) {
 		t.Errorf("compare is handed %q, want %s", severities(got), want)
 	}
 }
+
+// TestARuleWarnedBesideOneLeftOutIsComparedAsAWarning: an entry whose every
+// rule still in force is at warn is handed to compare as a warning. Risk: the
+// file that was built is called weaker at every check, for the severity of a
+// rule the project keeps out.
+func TestARuleWarnedBesideOneLeftOutIsComparedAsAWarning(t *testing.T) {
+	t.Parallel()
+	severity := plugin.SeverityError
+	packages := []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{Key: "two", Severity: &severity, Rules: []string{"go.t.1", "go.t.2"}}}}}
+	got := asCompared(packages, []plugin.RuleLevel{{Rule: "go.t.2", Level: plugin.LevelWordWarn}}, []plugin.RuleLeftOut{{Rule: "go.t.1"}})
+	if *got[0].Entries[0].Severity != plugin.SeverityWarning {
+		t.Errorf("compare is handed %q, want a warning", severities(got))
+	}
+}

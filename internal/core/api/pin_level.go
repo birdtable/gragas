@@ -188,6 +188,12 @@ func withSeverity(entries []plugin.BuildEntry, severity plugin.Severity, takes f
 	return out
 }
 
+// asCompared is packages as compare is handed them: asDecided, of the rules
+// none of leftOut keeps out.
+func asCompared(packages []plugin.BuildPackage, rows []plugin.RuleLevel, leftOut []plugin.RuleLeftOut) []plugin.BuildPackage {
+	return asDecided(withoutLeftOut(packages, leftOut), rows)
+}
+
 // asDecided is packages as compare is handed them under rows: a rule at report
 // is not among them, and an entry whose every rule is at warn is a warning. It
 // is for packages that levelled has raised.

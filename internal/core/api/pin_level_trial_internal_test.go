@@ -160,7 +160,7 @@ func TestARuleLeftOutOfAPackageMovesNoOtherRuleThere(t *testing.T) {
 		kept := keptOut{pinLeftOut(book, ".", c.take, c.skips, day), partedBy(book, ".", c.take, c.skips, day)}
 		got, rows, unsaid := levelled(book, ".", pin, kept, packages())
 		// as compare is handed them, which holds no rule that is left out
-		compared := withoutLeftOut(asDecided(got, rows), kept.leftOut)
+		compared := asCompared(got, rows, kept.leftOut)
 		left := map[string]bool{}
 		for _, m := range marks(compared) {
 			left[m] = true
