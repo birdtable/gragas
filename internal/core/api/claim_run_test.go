@@ -394,7 +394,7 @@ func (settingOff) Unwrap() error { return port.ErrUnavailable }
 // Planted failure: the cut names a folder where the settings file is meant.
 func TestAClaimSaysTheWholeWayToTheSettingThroughTheCut(t *testing.T) {
 	t.Parallel()
-	file := "/home/someone/work/a-project-with-a-long-name/.config-of-gragas/the-setting.json"
+	file := "/work/someone/work/a-project-with-a-long-name/.config-of-gragas/the-setting.json"
 	if len(file) != 80 {
 		t.Fatalf("the path holds %d characters, want 80", len(file))
 	}

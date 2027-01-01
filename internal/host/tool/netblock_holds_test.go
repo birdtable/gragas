@@ -127,7 +127,8 @@ func TestWithTheBlockSetAToolTheChildCouldNotStartMayBeTheBlocks(t *testing.T) {
 func TestWithTheBlockSetAClaimPastItsDeadlineIsOfferedNoWayOut(t *testing.T) {
 	t.Parallel()
 	prog := program(t, private(t)+"/lint-a", []fake.Step{fake.Sleep(2 * time.Minute)})
-	c := model.TryCommand{Root: model.Root(private(t)), Name: "lint-a", Program: prog,
+	root := scopeAt(t, private(t), model.Sandboxed, plugin.LevelSandboxed, &notes{}).Root
+	c := model.TryCommand{Root: root, Name: "lint-a", Program: prog,
 		Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 1}}
 	_, err := tool.New(blocked(t, private(t), prog)).TryCommand(t.Context(), c)
 	if e, ok := errors.AsType[*tool.Ended](err); !ok || e.Why != tool.EndedDeadline || strings.Contains(err.Error(), model.WithoutBlock) {

@@ -343,7 +343,7 @@ func TestTheSandboxedLevelIsUnavailableAndMakesNoFolder(t *testing.T) {
 func TestARefusalForTheSettingNamesTheSettingsFile(t *testing.T) {
 	t.Parallel()
 	for name, row := range map[string]struct{ file, named string }{
-		"a settings file": {file: "/home/x/settings.json", named: "/home/x/settings.json"},
+		"a settings file": {file: "/work/x/settings.json", named: "/work/x/settings.json"},
 		"none known":      {named: "the settings file"},
 	} {
 		s := sandbox.New(sandbox.Config{Dir: cache(t), SettingsFile: row.file})
