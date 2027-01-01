@@ -1,0 +1,3 @@
+kind: Changed
+body: '`gragas release`, and `gragas check` and `gragas preset` in a rulebook, run the rulebook''s plugins compiled: each asks for the compiler before it opens a plugin.'
+time: 2027-01-01T20:00:00.000000000Z
