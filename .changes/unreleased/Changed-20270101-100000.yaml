@@ -1,0 +1,3 @@
+kind: Changed
+body: "The record of weaker lines now says where each line of a settings file, and each value of a config that is code, holds: in a folder, or everywhere. A rule recorded as off for one folder fails when it is found off in another."
+time: 2027-01-01T10:00:00Z

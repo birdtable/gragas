@@ -16,6 +16,7 @@ import (
 func FuzzParseWeakerRecord(f *testing.F) {
 	for _, seed := range []string{
 		`{"format":1,"kind":"tool","tool":"lint"}`,
+		`{"everywhere":true,"file":"a.cfg","format":1,"kind":"weaker","rule":"a.1","text":"x","theirs":"off","tool":"lint"}`,
 		`{"file":"a.cfg","format":1,"kind":"weaker","rule":"a.1","text":"x","theirs":"off","tool":"lint"}`,
 		`{"file":"a.cfg","folder":"pkg","format":1,"kind":"weaker-value","rule":"a.1","theirs":"9","tool":"lint"}`,
 		`{"format":1,"kind":"comment-tool","tool":"lint"}`,

@@ -73,7 +73,7 @@ func TestAnApplyNamesEachToolLeftOutOfTheRecord(t *testing.T) {
 // reads why.
 func TestAnApplyNamesWhyTheRecordIsNotWritten(t *testing.T) {
 	t.Parallel()
-	head := `{"file":"a.go","format":1,"kind":"weaker","rule":"std.errors.1","text":"`
+	head := `{"file":"a.go","folder":"","format":1,"kind":"weaker","rule":"std.errors.1","text":"`
 	tail := `","theirs":"1","tool":"other"}` + "\n"
 	full := head + strings.Repeat("x", release.MaxFile-len(head)-len(tail)-1) + tail
 	const want = "The record of your weaker lines is not written: "

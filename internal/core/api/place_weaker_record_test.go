@@ -17,11 +17,13 @@ import (
 )
 
 const (
-	offLine     = `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	offLine     = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	recordedOff = standinRow + offLine
+	// noFolderOff is recordedOff as written before a line said its folder
+	noFolderOff = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	// keptGone is that line as a write keeps it once it is gone
-	keptGone     = `{"file":"` + ownAt + `","format":1,"kind":"weaker-gone","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
-	recordedGone = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	keptGone     = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker-gone","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	recordedGone = standinRow + `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
 )
 
 // foundRows are the lines of a tool's old findings, which gragas baseline
@@ -68,7 +70,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 		return func(model.Root) canon.Value { return canon.String(text) }
 	}
 	inProject := func(root model.Root) canon.Value { return canon.Object{"at": canon.String(string(root) + "/x")} }
-	warnRow := `{"file":"` + ownAt + `","folder":"","format":1,"kind":"weaker-value","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
+	warnRow := `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker-value","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
 	for _, command := range []string{"init", "upgrade"} {
 		skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"base.errors.9","reason":"r"}],`, 1)
 		for name, c := range map[string]struct {
@@ -90,7 +92,11 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 			"values that are the same":       {own: ownThree, install: printing(says("warn"), says("warn")), want: new(standinRow + warnRow + warnRow)},
 			"no value":                       {own: ownThree, install: printing(nil), want: new(standinRow)},
 			"a login":                        {own: ownThree, install: printing(says("https://me:s3cret@example.test/x")), want: new(standinRow)},
-			"the project's place":            {own: ownThree, install: printing(inProject), want: new(standinRow)},
+			// as check says to do of a line with no folder: the tool's lines and
+			// its row out, the rest as it was, and upgrade writes the tool whole
+			"rows with no folder stay":     {own: ownThree, record: new(noFolderOff), want: new(noFolderOff)},
+			"those rows taken out as said": {own: ownThree, record: new(foundRows), want: new(recordedOff + foundRows)},
+			"the project's place":          {own: ownThree, install: printing(inProject), want: new(standinRow)},
 		} {
 			// init's own release has no pin here to carry a skip
 			if command == "init" && c.pin != "" {

@@ -23,7 +23,11 @@
     },
     "folder": {
       "type": "string",
-      "description": "weaker-value and weaker-value-gone: the folder the value holds in"
+      "description": "weaker, weaker-gone, weaker-value and weaker-value-gone: the folder the line or value holds in, empty for the project's own. Each of these says this or everywhere"
+    },
+    "everywhere": {
+      "const": true,
+      "description": "weaker, weaker-gone, weaker-value and weaker-value-gone: the line or value holds everywhere, in the place of folder"
     },
     "format": {
       "type": "integer",
@@ -66,6 +70,29 @@
       },
       "then": {
         "properties": {"rule": {"pattern": "\\S"}}
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {"kind": {"enum": ["weaker", "weaker-gone"]}}
+      },
+      "then": {
+        "required": ["text"]
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {"kind": {"enum": ["weaker", "weaker-gone", "weaker-value", "weaker-value-gone"]}}
+      },
+      "then": {
+        "if": {"required": ["everywhere"]},
+        "then": {"properties": {"folder": false}},
+        "else": {"required": ["folder"]}
+      },
+      "else": {
+        "properties": {"everywhere": false}
       }
     }
   ]

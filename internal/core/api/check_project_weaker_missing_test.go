@@ -22,7 +22,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 	t.Parallel()
 	const off, upgrade = "a is off", "type gragas upgrade"
 	row := func(text string) string {
-		return `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
+		return `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
 	}
 	weaker := func(at int, folders ...string) plugin.CompareLine {
 		return plugin.CompareLine{File: ownAt, Line: at, EndLine: at, Rule: "go.errors.9", Verdict: plugin.VerdictWeaker,
@@ -57,7 +57,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 	}{
 		"recorded":                                 {record: recorded, listed: true},
 		"recorded, two entries of which a off":     {record: recorded, bundle: secondKey("b"), listed: true},
-		"recorded in the folder it is missing":     {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x"}, listed: true},
+		"recorded in the folder it is missing":     {record: strings.Replace(recorded, `{"everywhere":true,"file":"`+ownAt+`",`, `{"file":"`+ownAt+`","folder":"x",`, 1), lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x"}, listed: true},
 		"recorded under the rule's old id":         {record: strings.ReplaceAll(recorded, "go.errors.9", "go.errors.8"), bundle: renumbered, listed: true},
 		"no record":                                {upgrade: true},
 		"no weaker line of the rule":               {record: recorded, lines: []plugin.CompareLine{}},
