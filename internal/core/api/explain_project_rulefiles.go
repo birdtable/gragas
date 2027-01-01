@@ -48,7 +48,8 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 	given := r.given(book)
 	preset = given.preset(folder, preset)
 	for _, target := range r.targetsOf(row.Tool, pluginTools{bound: map[string]plugin.Tool{row.Tool: m}}) {
-		want, err := t.expected(ctx, plugin.Target(target), side.presets)
+		rel := r.releaseReader(t, book)
+		want, err := rel.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
 			return unknown(err.Error())
 		}
@@ -59,7 +60,7 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: folder, placed: r.placedFile(row.Tool, got.Files)}, want)
+		want, err = r.sidedWant(ctx, rel, side, book, configAt{target: plugin.Target(target), folder: folder, placed: r.placedFile(row.Tool, got.Files)}, want)
 		if err != nil {
 			return unknown(err.Error())
 		}

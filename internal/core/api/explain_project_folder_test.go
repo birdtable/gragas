@@ -1,7 +1,10 @@
 package coreapi_test
 
 import (
+	"cmp"
+	"context"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,69 +15,125 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestExplainCalledInAProjectsFolderReadsItsRuleFiles: a project in a folder,
-// its packages there alone, whose tool keeps each rule in a file: explain called
-// in that folder says as-set of the entry that is the release's, and of the one
-// that is as a line of the pin's change gives it.
-// Planted: explain's reads start at the repository's top (ofProject in
-// readProject).
-// Risk: explain reads nothing of such a project where it is called.
+// linksAsked is linkedWhere that keeps each folder asked for and not under it:
+// a read that is refused can leave the answer as it was.
+type linksAsked struct {
+	linkedWhere
+	elsewhere *[]string
+}
+
+func (l linksAsked) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	sc, err := l.linkedWhere.Prepare(ctx, p)
+	if err != nil {
+		*l.elsewhere = append(*l.elsewhere, p.Resolve.Dir)
+	}
+	return sc, err
+}
+
+// projectFolders are a project's own folder and one below it: a command is
+// called from either, and answers the same.
+func projectFolders() []string { return []string{"svc", "svc/src"} }
+
+// TestCheckAndExplainCalledInOrBelowAProjectsFolderReadItsRuleFiles: a project
+// in a folder, its packages there alone, whose tool keeps each rule in a file:
+// check and explain called in that folder, or below it, read them and say the
+// same of the entry. A tool that loads code is given the project's packages.
+// Planted: explain's reads start at the working folder (ofProject out of
+// readProject); the rules are given to the plugin by a bare name
+// (readRuleFiles); the release's file is read as one at the repository's top
+// (fill.read, releaseReader).
+// Risk: a tool is not read from where its user stands.
 //
-// The stand-in says its config loads code, so that a read links the packages.
-// The shipped ast-grep manifest says it does not.
-func TestExplainCalledInAProjectsFolderReadsItsRuleFiles(t *testing.T) {
+// The shipped ast-grep manifest says its config loads no code, and the
+// stand-in says both.
+func TestCheckAndExplainCalledInOrBelowAProjectsFolderReadItsRuleFiles(t *testing.T) {
 	t.Parallel()
-	for name, changed := range map[string]string{"the release's pattern": "", "the pin's pattern": "zzz"} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			rule := asSet
-			if changed != "" {
-				rule = strings.Replace(asSet, "eval($A)", changed, 1)
-			}
-			var installed *porttest.StandinPlugin
-			e := astGrepWorld(t, model.SeverityWarning, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": rule}, func(p *porttest.StandinPlugin) {
-				p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
-				installed = p
-			})
-			if changed != "" {
-				line := `{"rule":"go.errors.1","tool":"ast-grep","key":"no-eval","value":{"pattern":"` + changed + `"},"reason":"r"}`
-				e.files[".gragas/pin.json"] = strings.Replace(e.files[".gragas/pin.json"], `"tags":`, `"change":[`+line+`],"tags":`, 1)
-			}
-			moved := map[string]string{".git": e.files[".git"], "svc/node_modules/a/i.js": ""}
-			for at, text := range e.files {
-				if at != ".git" {
-					moved[path.Join("svc", at)] = text
+	for name, c := range map[string]struct {
+		changed, pattern string
+		word             model.ObservationWord
+		code             bool
+	}{
+		"the release's pattern":       {word: model.ObservedAsSet},
+		"the release's pattern, code": {word: model.ObservedAsSet, code: true},
+		"the pin's pattern":           {changed: "zzz", word: model.ObservedAsSet},
+		"the pin's pattern, code":     {changed: "zzz", word: model.ObservedAsSet, code: true},
+		"another pattern":             {pattern: "other($A)", word: ""},
+		"another pattern, loads code": {pattern: "other($A)", word: "", code: true},
+	} {
+		for _, from := range projectFolders() {
+			t.Run(name+" from "+from, func(t *testing.T) {
+				t.Parallel()
+				rule := asSet
+				if with := cmp.Or(c.changed, c.pattern); with != "" {
+					rule = strings.Replace(asSet, "eval($A)", with, 1)
 				}
-			}
-			e.files = moved
-			e.Seed(string(e.root), e.files)
-			e.ask.Plugins.Sandbox = linkedWhere{&scriptedSandbox{level: model.Isolated}, "/svc/node_modules"}
-			e.ask.Plugins.Root = e.Seed(path.Join(string(e.root), "svc"), nil) // the reads are journalled there
-			e.PluginsOf().Install(string(e.ask.Plugins.Root), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, installed)
-			got, err := e.explain(t, "svc", "go.errors.1")
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(got.Observations) != 1 || got.Observations[0].Word != model.ObservedAsSet {
-				t.Errorf("observations = %+v, not read = %+v; want the entry as set", got.Observations, got.NotRead)
-			}
-		})
+				var installed *porttest.StandinPlugin
+				e := astGrepWorld(t, model.SeverityWarning, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": rule}, func(p *porttest.StandinPlugin) {
+					p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(c.code), new("node_modules")
+					installed = p
+				})
+				if c.changed != "" {
+					line := `{"rule":"go.errors.1","tool":"ast-grep","key":"no-eval","value":{"pattern":"` + c.changed + `"},"reason":"r"}`
+					e.files[".gragas/pin.json"] = strings.Replace(e.files[".gragas/pin.json"], `"tags":`, `"change":[`+line+`],"tags":`, 1)
+				}
+				moved := map[string]string{".git": e.files[".git"], "svc/node_modules/a/i.js": "", "svc/src/x.js": ""}
+				for at, text := range e.files {
+					if at != ".git" {
+						moved[path.Join("svc", at)] = text
+					}
+				}
+				e.files = moved
+				e.Seed(string(e.root), e.files)
+				e.ask.Plugins.Sandbox = &scriptedSandbox{level: model.Isolated}
+				var elsewhere []string
+				if c.code {
+					e.ask.Plugins.Sandbox = linksAsked{linkedWhere{&scriptedSandbox{level: model.Isolated}, "/svc/node_modules"}, &elsewhere}
+				}
+				e.ask.Plugins.Root = e.Seed(path.Join(string(e.root), from), nil) // the reads are journalled there
+				e.PluginsOf().Install(string(e.ask.Plugins.Root), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, installed)
+				got, err := e.explain(t, from, "go.errors.1")
+				if err != nil {
+					t.Fatal(err)
+				}
+				o := got.Observations
+				if len(o) != 1 || o[0].Word != c.word {
+					t.Errorf("observations = %+v, not read = %+v; want %q", got.Observations, got.NotRead, c.word)
+				}
+				check, err := coreapi.CheckProjectAt(t.Context(), e.Ports(), path.Join(string(e.root), from), ".gragas/pin.json", e.ask)
+				if err != nil {
+					t.Fatal(err)
+				}
+				found, rows := astGrepSays(check)
+				// an entry with no word has the reason check's finding gives
+				said := c.word != "" && len(found) == 0 || c.word == "" && len(found) == 1 && len(o) == 1 && o[0].Reason != "" && strings.Contains(found[0], o[0].Reason)
+				if len(rows) != 0 || !said {
+					t.Errorf("check finds %q, not checked %q; explain says %+v", found, rows, o)
+				}
+				if len(elsewhere) != 0 {
+					t.Errorf("packages were looked for outside the project's folder: %q", elsewhere)
+				}
+			})
+		}
 	}
 }
 
-// TestExplainCalledInAProjectsFolderSaysWhatCheckFinds: the same for a tool
-// whose config is one file: of the entry check finds to differ from the
-// release's preset, explain called in the folder gives check's reason.
-// Planted: heldWords gives no word for a project in a folder.
-// Risk: explain says less of a line than check does.
-func TestExplainCalledInAProjectsFolderSaysWhatCheckFinds(t *testing.T) {
+// TestCheckAndExplainCalledInOrBelowAProjectsFolderSayTheSameOfALine: the same
+// for a tool whose config is one file: check ends alike from both folders, and
+// of the entry it finds to differ from the release's preset, explain gives
+// check's reason.
+// Planted: explain's reads start at the working folder (ofProject out of
+// readProject); heldWords gives no word for a project in a folder.
+// Risk: check passes, or explain says less of a line, from below the folder.
+func TestCheckAndExplainCalledInOrBelowAProjectsFolderSayTheSameOfALine(t *testing.T) {
 	t.Parallel()
 	const folder, config, own = "svc", "standin.yml", "a on\nb on {\"max\":5}\n"
 	doc := twoStandinRules(t)
 	var root model.Root
 	var ask *coreapi.ProjectAsk
+	var world *porttest.World
+	var held *porttest.StandinPlugin
 	_, _, err := (placedProject{
-		held: presetKeys, folder: folder, files: map[string]string{config: own, "x.go": "package p\n", "node_modules/a/i.js": ""},
+		held: presetKeys, folder: folder, files: map[string]string{config: own, "x.go": "package p\n", "src/y.go": "package p\n", "node_modules/a/i.js": ""},
 		manifest: []string{
 			`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml"]}, "wiring": {"run_line": "standin run"}, `,
 			`"needs": []`, `"needs": ["entry-except"]`,
@@ -85,6 +144,7 @@ func TestExplainCalledInAProjectsFolderSaysWhatCheckFinds(t *testing.T) {
 			w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 			w.SeedRepo(at, porttest.Repo{Bases: noBases(), Index: map[string]string{path.Join(folder, config): own}})
 			p := excepting(w, w.Seed(path.Join(string(at), folder), nil))
+			world, held = w, p
 			p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
 			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 			return p
@@ -106,12 +166,25 @@ func TestExplainCalledInAProjectsFolderSaysWhatCheckFinds(t *testing.T) {
 			if found == "" {
 				t.Fatalf("check finds nothing of go.errors.2: %+v, %+v", check.Findings, check.NotChecked)
 			}
-			got, err := coreapi.ExplainProject(t.Context(), ports, path.Join(string(root), folder), ".gragas/pin.json", []string{"go.errors.2"}, *ask)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if o := got.Observations; len(o) != 1 || o[0].Word != "" || !strings.Contains(o[0].Reason, "differ from the release's") || !strings.Contains(found, o[0].Reason) {
-				t.Errorf("observations = %+v, not read = %+v; check finds %q", got.Observations, got.NotRead, found)
+			for _, from := range projectFolders() {
+				here := *ask
+				here.Plugins.Root = world.Seed(path.Join(string(root), from), nil)
+				world.PluginsOf().Install(string(here.Plugins.Root), model.PluginRef{Name: held.Facts.Name, Version: held.Facts.Version}, held)
+				at := path.Join(string(root), from)
+				again, err := coreapi.CheckProjectAt(t.Context(), ports, at, ".gragas/pin.json", here)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if again.Word() != check.Word() || !slices.ContainsFunc(again.Findings, func(f model.GateFinding) bool { return f.Rule == "go.errors.2" && f.Msg == found }) {
+					t.Errorf("from %s check ends %q with %+v; want %q and %q", from, again.Word(), again.Findings, check.Word(), found)
+				}
+				got, err := coreapi.ExplainProject(t.Context(), ports, at, ".gragas/pin.json", []string{"go.errors.2"}, here)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if o := got.Observations; len(o) != 1 || o[0].Word != "" || !strings.Contains(o[0].Reason, "differ from the release's") || !strings.Contains(found, o[0].Reason) {
+					t.Errorf("from %s observations = %+v, not read = %+v; check finds %q", from, got.Observations, got.NotRead, found)
+				}
 			}
 		},
 	}).check(t)
