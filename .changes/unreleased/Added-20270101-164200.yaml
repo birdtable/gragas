@@ -1,0 +1,3 @@
+kind: Added
+body: 'Where golangci-lint''s depguard holds a rule, a binding can name an excluded place as `!<place>|base-path`. Each folder the project names there is let through at that one place from the repository''s root, never at a deeper copy of it.'
+time: 2027-01-01T16:42:00.000000000Z

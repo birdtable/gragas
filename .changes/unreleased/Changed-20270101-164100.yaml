@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Where a project names a place for the files of a must rule in force and no file is there, `gragas check` ends not ready and names the rule, the place, its patterns and the ways out. A place that exempts and a place of words are not asked.'
+time: 2027-01-01T16:41:00.000000000Z
