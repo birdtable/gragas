@@ -135,12 +135,7 @@ func baselineSections(r reportRead, mask func(string) string) []model.Section {
 	if len(others) > 0 {
 		out = append(out, model.Section{Title: "the other findings: " + totalOf(others), Lines: rowLines(others, mask)})
 	}
-	record := []string{"the report of " + say(r.tool) + " holds " + totalOf(r.found)}
-	if r.counted.Fewer > 0 {
-		// a finding that moved is counted here and among the added, so no word on the record's size
-		record = append(record, "no longer in the file recorded: "+count(r.counted.Fewer, "finding")+", taken out of the record")
-	}
-	out = append(out, model.Section{Title: "the record", Lines: record})
+	out = append(out, model.Section{Title: "the record", Lines: recordLines(r, say)})
 	if r.recorded() && len(r.counted.Added) > 0 {
 		extra := map[string]int{}
 		for _, g := range r.counted.Added {
@@ -165,6 +160,19 @@ func baselineSections(r reportRead, mask func(string) string) []model.Section {
 	}
 	if own := ownBaselineLines(r, say); len(own) > 0 {
 		out = append(out, model.Section{Title: say(r.tool) + "'s own way to report only what is new (gragas writes none of it)", Lines: own})
+	}
+	return out
+}
+
+// recordLines are what the plan says of the record itself.
+func recordLines(r reportRead, say func(string) string) []string {
+	out := []string{"the report of " + say(r.tool) + " holds " + totalOf(r.found)}
+	if r.counted.Fewer > 0 {
+		// a finding that moved is counted here and among the added, so no word on the record's size
+		out = append(out, "no longer in the file recorded: "+count(r.counted.Fewer, "finding")+", taken out of the record")
+	}
+	if r.given > 0 {
+		out = append(out, "given an owner, a ticket and an end: "+count(r.given, "rule"))
 	}
 	return out
 }

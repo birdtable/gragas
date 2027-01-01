@@ -104,11 +104,11 @@ A project that had findings before it took a rule records them once, by rule and
 
 ```text
 gragas baseline golangci-report.json
-gragas baseline golangci-report.json --apply
+gragas baseline golangci-report.json --owner team-a --ticket acme/app#12 --zero-by 2027-06-30 --apply
 gragas baseline golangci-report.json --check
 ```
 
-The plan shows the rules of the subject bugs first, and `--apply` writes `.gragas/baseline.jsonl`. A count only goes down: a report with fewer findings makes the record smaller, and one with more is refused. `--new-rules` takes in the findings of rules counted for the first time, and `--moved` those of a moved file. `--check` writes nothing and ends with findings where the report holds more than the record, so run it in your pipeline after the linter. `gragas check` counts no findings.
+The plan shows the rules of the subject bugs first, and `--apply` writes `.gragas/baseline.jsonl`. A count only goes down: a report with fewer findings makes the record smaller, and one with more is refused. `--new-rules` takes in the findings of rules counted for the first time, and `--moved` those of a moved file. A rule counted for the first time needs `--owner`, `--ticket` and `--zero-by`: who owns its old findings, in which ticket, and the day or stage by which they are zero. The record holds them beside the counts; the flags fill each rule that lacks them and change none. `--check` writes nothing and ends with findings where the report holds more than the record, so run it in your pipeline after the linter. `gragas check` counts no findings.
 
 ## Leave the rulebook
 

@@ -66,6 +66,9 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 		if flag != "" {
 			args = append(args, flag)
 		}
+		if flag == "--apply" {
+			args = append(args, wayOut()...)
+		}
 		ends(t, strings.Join(args, " ")+" over "+strconv.Itoa(findings), run(t, dir, env, args...), code, says...)
 	}
 	holds := func(want string) {

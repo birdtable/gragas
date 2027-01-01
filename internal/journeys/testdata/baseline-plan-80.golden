@@ -1,4 +1,4 @@
-$ gragas baseline report.txt --tool golangci-lint
+$ gragas baseline report.txt --tool golangci-lint --owner ana --ticket https://example.test/t/1 --zero-by 2099-12-31
 --- exit 6
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
@@ -9,6 +9,7 @@ the other findings: 3 findings of 1 rule in 2 files
 
 the record
   the report of golangci-lint holds 3 findings of 1 rule in 2 files
+  given an owner, a ticket and an end: 1 rule
 
 not counted, no rule states them
   unstated
@@ -18,5 +19,5 @@ what is written where
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas baseline <repo>/report.txt --tool golangci-lint --apply
+    gragas baseline <repo>/report.txt --owner ana --ticket https://example.test/t/1 --tool golangci-lint --zero-by 2099-12-31 --apply
 --- stderr

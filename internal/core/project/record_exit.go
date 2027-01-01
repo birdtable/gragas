@@ -11,6 +11,8 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // exitFormat is the format of a line of an exit or of the stages.
@@ -104,6 +106,15 @@ func (c *faults) exitLine(row recordRow, members map[string]any, out *WeakerReco
 		return
 	}
 	e := Exit{Tool: row.Tool, Rule: row.Rule, Owner: row.Owner, Ticket: row.Ticket, ZeroBy: row.ZeroBy}
+	c.exit(e)
+	if slices.ContainsFunc(out.Exits, func(o Exit) bool { return o.Tool == e.Tool && o.Rule == e.Rule }) {
+		c.fail("", "the tool and rule of this line are written twice")
+	}
+	out.Exits = append(out.Exits, e)
+}
+
+// exit holds each member of e to what a line may say.
+func (c *faults) exit(e Exit) {
 	c.str("", "tool", e.Tool)
 	c.str("", "rule", e.Rule)
 	c.str("", "owner", e.Owner)
@@ -114,10 +125,61 @@ func (c *faults) exitLine(row recordRow, members map[string]any, out *WeakerReco
 	if isDayShaped(e.ZeroBy) {
 		c.date("", "zero_by", e.ZeroBy)
 	}
-	if slices.ContainsFunc(out.Exits, func(o Exit) bool { return o.Tool == e.Tool && o.Rule == e.Rule }) {
-		c.fail("", "the tool and rule of this line are written twice")
+}
+
+// ExitFault says why a line of e could not be written beside stages, "" where
+// it could. A name that is no day has to be a stage.
+func ExitFault(e Exit, stages *Stages) string {
+	c := &faults{}
+	c.exit(e)
+	if fe, ok := errors.AsType[*FileError](c.err); ok {
+		return fe.Msg
 	}
-	out.Exits = append(out.Exits, e)
+	if !isDayShaped(e.ZeroBy) && (stages == nil || !slices.Contains(stages.Names, e.ZeroBy)) {
+		return "zero_by is no day, YYYY-MM-DD, and no stage of the record"
+	}
+	return ""
+}
+
+// CountedExits is exits as a record that counted have and now counts next holds
+// them, for the rules of tool: that of a rule with no count left goes, and with
+// way, each rule with a count and no line gets one of it. Without way, lacking
+// are the rules newly counted that have no line.
+func CountedExits(exits []Exit, have, next []model.BaselineRow, tool string, way Exit) (out []Exit, lacking []string) {
+	counted := func(rows []model.BaselineRow) map[string]bool {
+		rules := map[string]bool{}
+		for _, row := range rows {
+			if row.Tool == tool && row.Count > 0 {
+				rules[row.Rule] = true
+			}
+		}
+		return rules
+	}
+	was, now := counted(have), counted(next)
+	has := map[string]bool{}
+	for _, e := range exits {
+		if e.Tool == tool {
+			if was[e.Rule] && !now[e.Rule] {
+				continue
+			}
+			has[e.Rule] = true
+		}
+		out = append(out, e)
+	}
+	for _, row := range next {
+		rule := row.Rule
+		if !now[rule] || has[rule] || row.Tool != tool {
+			continue
+		}
+		has[rule] = true
+		switch {
+		case way != (Exit{}):
+			out = append(out, Exit{Tool: tool, Rule: rule, Owner: way.Owner, Ticket: way.Ticket, ZeroBy: way.ZeroBy})
+		case !was[rule]:
+			lacking = append(lacking, rule)
+		}
+	}
+	return out, lacking
 }
 
 // stages puts the line of the stages into out.

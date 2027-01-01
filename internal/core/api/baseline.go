@@ -26,6 +26,8 @@ const (
 	maxShownUnknown = 50
 	// unreadReport is what cannot be done without a plugin that reads reports.
 	unreadReport = "its report cannot be read"
+	// wayOutCommand is how a rule gets its way out.
+	wayOutCommand = "gragas baseline <report> --owner <who> --ticket <owner/repo#N> --zero-by <day or stage>"
 )
 
 // reportRead is one reading of a report against the record.
@@ -41,6 +43,8 @@ type reportRead struct {
 	record  project.WeakerRecord
 	unknown []string
 	own     *plugin.WiringBaseline
+	// given is how many rules a yes would give a way out.
+	given int
 	// after is the record a yes would leave.
 	after []byte
 }
@@ -65,6 +69,9 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerA
 			return r, grownRefused(r, mask)
 		}
 		// recordable weighed the report's counts alone, not the record whole
+		if err := r.waysOut(count, mask); err != nil {
+			return r, err
+		}
 		if r.after, err = r.next(); err != nil {
 			return r, &ledgerStop{msg: "nothing is written: " + shownBy(mask)(err.Error()),
 				wayOn: advise("make the record smaller: take out lines it no longer needs"), cause: err}

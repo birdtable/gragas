@@ -42,14 +42,18 @@ plugin. The plan shows the rules of the subject bugs first.
 A count only goes down. A report with fewer findings makes the record
 smaller; one with more is refused. --new-rules takes in the findings
 of rules counted for the first time, and --moved those of a moved
-file. --check writes nothing and ends with findings where the report
+file. A rule counted for the first time needs --owner, --ticket and
+--zero-by: who owns its old findings, in which ticket, and the day or
+stage by which they are zero. They fill each rule that lacks them and
+change none. --check writes nothing and ends with findings where the report
 holds more than the record: run it in CI after the linter.
 
 A linter's own baseline file is never written: where the tool has one,
 the plan says the command or setting to use.
 
   gragas baseline report.json
-  gragas baseline report.json --apply
+  gragas baseline report.json --owner team-a --ticket acme/app#12 \\
+    --zero-by 2027-06-30 --apply
   gragas baseline report.json --check`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
@@ -65,8 +69,12 @@ the plan says the command or setting to use.
 	f.BoolVar(&check, "check", false, "Compare and write nothing; end with findings where the comparison fails")
 	f.BoolVar(&req.NewRules, "new-rules", false, "Take in the findings of rules counted for the first time")
 	f.BoolVar(&req.Moved, "moved", false, "Take in the findings of files the record does not hold, where one it holds is gone")
+	f.StringVar(&req.Owner, "owner", "", "Who owns the old findings of a rule with no way out yet")
+	f.StringVar(&req.Ticket, "ticket", "", "Their ticket: owner/repo#N or an https link")
+	f.StringVar(&req.ZeroBy, "zero-by", "", "The day, YYYY-MM-DD, or the stage by which they are zero")
 	f.Bool("apply", false, "Write the files")
-	for _, other := range []string{"apply", "new-rules", "moved"} {
+	c.MarkFlagsRequiredTogether("owner", "ticket", "zero-by")
+	for _, other := range []string{"apply", "new-rules", "moved", "owner", "ticket", "zero-by"} {
 		c.MarkFlagsMutuallyExclusive("check", other)
 	}
 	return c
