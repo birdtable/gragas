@@ -78,8 +78,8 @@ func IsTicket(s string) bool {
 	return regexp.MustCompile(`^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[1-9][0-9]*|https://[^/?#@\s]+([/?#]\S*)?)$`).MatchString(s)
 }
 
-// isDayShaped says whether s is written as a day, a real one or not.
-func isDayShaped(s string) bool {
+// IsDayShaped says whether s is written as a day, a real one or not.
+func IsDayShaped(s string) bool {
 	return regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`).MatchString(s)
 }
 
@@ -122,7 +122,7 @@ func (c *faults) exit(e Exit) {
 	if !IsTicket(e.Ticket) {
 		c.fail("", "ticket %q names no ticket: write owner/repo#N or an https link", plainWord(e.Ticket))
 	}
-	if isDayShaped(e.ZeroBy) {
+	if IsDayShaped(e.ZeroBy) {
 		c.date("", "zero_by", e.ZeroBy)
 	}
 }
@@ -135,7 +135,7 @@ func ExitFault(e Exit, stages *Stages) string {
 	if fe, ok := errors.AsType[*FileError](c.err); ok {
 		return fe.Msg
 	}
-	if !isDayShaped(e.ZeroBy) && (stages == nil || !slices.Contains(stages.Names, e.ZeroBy)) {
+	if !IsDayShaped(e.ZeroBy) && (stages == nil || !slices.Contains(stages.Names, e.ZeroBy)) {
 		return "zero_by is no day, YYYY-MM-DD, and no stage of the record"
 	}
 	return ""
@@ -191,7 +191,7 @@ func (c *faults) stages(row recordRow, out *WeakerRecord) {
 		c.fail("", "has no names: write the stages in their order")
 	}
 	c.names("", "names", row.Names)
-	if slices.ContainsFunc(row.Names, isDayShaped) {
+	if slices.ContainsFunc(row.Names, IsDayShaped) {
 		c.fail("", "a stage is not named as a day is written")
 	}
 	c.oneOf("", "now", row.Now, row.Names)
@@ -236,7 +236,7 @@ func movedExits(exits []Exit, stages *Stages, to func(string) string) []Exit {
 // dueBefore says whether a is due before b: of two days the earlier, of two
 // stages the one the project comes to first, and a day before a stage.
 func dueBefore(a, b string, stages *Stages) bool {
-	switch dayA, dayB := isDayShaped(a), isDayShaped(b); {
+	switch dayA, dayB := IsDayShaped(a), IsDayShaped(b); {
 	case dayA && dayB:
 		return a < b
 	case dayA || dayB:
