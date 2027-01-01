@@ -84,6 +84,10 @@ type WeakerRecord struct {
 	Comments     []WeakerLine
 	FindingTools []string
 	Findings     []model.BaselineRow
+	// Exits are the ways out of those counts, one for a tool and a rule, and
+	// Stages the line of the project's stages, nil where there is none.
+	Exits  []Exit
+	Stages *Stages
 }
 
 // toolRow, textRow and valueRow are a line of each kind as the file holds it.
@@ -138,16 +142,21 @@ type findingRow struct {
 
 // recordRow is a line of any kind as it is read.
 type recordRow struct {
-	Format     int    `json:"format"`
-	Kind       string `json:"kind"`
-	Tool       string `json:"tool"`
-	Rule       string `json:"rule"`
-	File       string `json:"file"`
-	Text       string `json:"text"`
-	Folder     string `json:"folder"`
-	Theirs     string `json:"theirs"`
-	Count      int    `json:"count"`
-	Everywhere bool   `json:"everywhere"`
+	Owner      string   `json:"owner"`
+	Ticket     string   `json:"ticket"`
+	ZeroBy     string   `json:"zero_by"`
+	Names      []string `json:"names"`
+	Now        string   `json:"now"`
+	Format     int      `json:"format"`
+	Kind       string   `json:"kind"`
+	Tool       string   `json:"tool"`
+	Rule       string   `json:"rule"`
+	File       string   `json:"file"`
+	Text       string   `json:"text"`
+	Folder     string   `json:"folder"`
+	Theirs     string   `json:"theirs"`
+	Count      int      `json:"count"`
+	Everywhere bool     `json:"everywhere"`
 }
 
 // saysEverywhere faults a row with an everywhere member that may not have it:
@@ -198,50 +207,16 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	for raw := range bytes.Lines(data) {
 		n++
 		var row recordRow
-		members, err := readFile(file, recordName, recordFormat, raw, &row)
+		members, err := readRecordLine(file, raw, &row)
 		if err != nil {
 			return WeakerRecord{}, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
-		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindGone, kindGoneValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
-		c.str("", "tool", row.Tool)
-		// these four kinds say where the line holds, by one of two members
-		placed := row.Kind == kindWeaker || row.Kind == kindGone || row.Kind == kindWeakerValue || row.Kind == kindGoneValue
-		written, folder := members["folder"]
-		if placed && folder && written == nil {
-			c.fail("", `"folder" is null: write a folder, "" for the project's own`)
-		}
-		_, everywhere := members["everywhere"]
-		if c.err == nil && placed && !folder && !everywhere {
-			c.fail("", `has no "folder" and no "everywhere": true: %s`, NoFolderWay)
-			refused, _ := errors.AsType[*FileError](c.err)
-			return WeakerRecord{}, noFolder{refused}
-		}
-		if c.err == nil && everywhere {
-			saysEverywhere(c, placed, folder, row.Everywhere)
-		}
-		l := rowLine(c, row, placed)
-		switch row.Kind {
-		case kindWeaker, kindWeakerValue:
-			c.str("", "theirs", row.Theirs)
-			out.Lines = append(out.Lines, l)
-			out.Tools = append(out.Tools, row.Tool)
-		case kindGone, kindGoneValue:
-			c.str("", "theirs", row.Theirs)
-			out.Gone = append(out.Gone, l)
-			out.Tools = append(out.Tools, row.Tool)
-		case kindTool:
-			out.Tools = append(out.Tools, row.Tool)
-		case kindComment:
-			l.Theirs = ""
-			out.Comments = append(out.Comments, l)
-		case kindCommentTool:
-			out.CommentTools = append(out.CommentTools, row.Tool)
-		case kindFindingTool:
-			out.FindingTools = append(out.FindingTools, row.Tool)
-		case kindFindings:
-			out.Findings = append(out.Findings, countedRow(c, row, counted))
-			out.FindingTools = append(out.FindingTools, row.Tool)
+		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindGone, kindGoneValue, kindCommentTool, kindComment, kindFindingTool, kindFindings, kindExit, kindStages})
+		if ofAnExit(row.Kind) {
+			c.exitLine(row, members, &out)
+		} else if err := c.toolLine(row, members, &out, counted); err != nil {
+			return WeakerRecord{}, err
 		}
 		if c.err != nil {
 			return WeakerRecord{}, c.err
@@ -256,10 +231,61 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	return out, nil
 }
 
+// toolLine puts into out the line row holds, of a kind a tool was written for,
+// with the counts seen so far in counted. The error is that of a line that says
+// no folder; every other fault is c's.
+func (c *faults) toolLine(row recordRow, members map[string]any, out *WeakerRecord, counted map[baselineKey]bool) error {
+	for _, k := range []string{"owner", "ticket", "zero_by", "names", "now"} {
+		if _, has := members[k]; has {
+			c.fail("", "a %s line has no %s: take it out", plainWord(row.Kind), k)
+		}
+	}
+	c.str("", "tool", row.Tool)
+	// these four kinds say where the line holds, by one of two members
+	placed := row.Kind == kindWeaker || row.Kind == kindGone || row.Kind == kindWeakerValue || row.Kind == kindGoneValue
+	written, folder := members["folder"]
+	if placed && folder && written == nil {
+		c.fail("", `"folder" is null: write a folder, "" for the project's own`)
+	}
+	_, everywhere := members["everywhere"]
+	if c.err == nil && placed && !folder && !everywhere {
+		c.fail("", `has no "folder" and no "everywhere": true: %s`, NoFolderWay)
+		refused, _ := errors.AsType[*FileError](c.err)
+		return noFolder{refused}
+	}
+	if c.err == nil && everywhere {
+		saysEverywhere(c, placed, folder, row.Everywhere)
+	}
+	l := rowLine(c, row, placed)
+	switch row.Kind {
+	case kindWeaker, kindWeakerValue:
+		c.str("", "theirs", row.Theirs)
+		out.Lines = append(out.Lines, l)
+		out.Tools = append(out.Tools, row.Tool)
+	case kindGone, kindGoneValue:
+		c.str("", "theirs", row.Theirs)
+		out.Gone = append(out.Gone, l)
+		out.Tools = append(out.Tools, row.Tool)
+	case kindTool:
+		out.Tools = append(out.Tools, row.Tool)
+	case kindComment:
+		l.Theirs = ""
+		out.Comments = append(out.Comments, l)
+	case kindCommentTool:
+		out.CommentTools = append(out.CommentTools, row.Tool)
+	case kindFindingTool:
+		out.FindingTools = append(out.FindingTools, row.Tool)
+	case kindFindings:
+		out.Findings = append(out.Findings, countedRow(c, row, counted))
+		out.FindingTools = append(out.FindingTools, row.Tool)
+	}
+	return nil
+}
+
 // RenderWeakerRecord is the bytes of r: its tools by name, those of its lines
 // among them, and then its lines by tool, file, rule, text, folder and value,
 // then the gone ones in that order, each once, then the same for its comments, a comment's line marking no tool, and then
-// for its counts, by tool, rule and file.
+// for its counts, by tool, rule and file, their exits and the stages.
 func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 	lines, comments := slices.SortedFunc(slices.Values(r.Lines), weakerOrder), slices.SortedFunc(slices.Values(r.Comments), weakerOrder)
 	gone := EachOnce(r.Gone)
@@ -282,6 +308,7 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 		rows = append(rows, commentRow{recordFormat, kindComment, l.Tool, l.Rule, l.File, l.Text})
 	}
 	rows = append(rows, findingRows(r)...)
+	rows = append(rows, exitRows(r)...)
 	var out []byte
 	for _, row := range rows {
 		data, err := render(recordName, row)

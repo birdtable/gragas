@@ -141,6 +141,10 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 	record, there, read := c.weakerRecord(file)
 	// the findings added here come after those the weaker lines name by place
 	held := c.recordSinceBase(ctx, file, record, there)
+	if there && read {
+		c.dueExits(file, record)
+		c.countsRun(file, record.FindingTools)
+	}
 	kept := recordedAmong(record.Lines, c.weak)
 	explained := c.explained(kept)
 	// what upgrade would leave: every line that can be recorded, recorded

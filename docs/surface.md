@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ff626f8ee6e39ff4c183ae9eb2fe837b7475e4545c99b2b1f92c4a0c773f4033`
+Listing digest: `sha256:ded0ace819aa2e8d6e17184e679086dd268210a47265a0a595b8c644cbe929d7`
 
-Listing sum: `990ef42350213a7fb129e22fe90fa952fe478398d30d78975273174d3f2cc6f3`
+Listing sum: `743e8dd982851d3e8fdf879b6026a8e4f2caa94569ad59072ea7cccbd89d77d5`
 
 ## internal/port
 
@@ -429,7 +429,7 @@ Listing sum: `990ef42350213a7fb129e22fe90fa952fe478398d30d78975273174d3f2cc6f3`
 - `Correction` (type) **internal**: `string` - Correction is one way fix mends a finding: the name a pick gives it.
 - `Correction.Field` (method) **internal**: `func() string` - Field is the field of the rule the correction sets: two picks that set one field of one rule are one too many.
 - `Count` (func) **internal**: `func(n int) string` - Count is n as a person reads it, 165,440 and not 165440 (cli.look.3).
-- `CountReport` (type) **internal**: `struct{Dir, Name string; Tool string; NewRules, Moved bool}` - CountReport is what gragas baseline is asked to count.
+- `CountReport` (type) **internal**: `struct{Dir, Name string; Tool string; NewRules, Moved bool; Owner, Ticket, ZeroBy string}` - CountReport is what gragas baseline is asked to count.
 - `Counts` (type) **internal**: `struct{Apply int; Tool, Review int}` - Counts is what the summary says of a choice.
 - `CoverEntry` (type) **internal**: `` struct{Tool string `json:"tool"`; Entry string `json:"entry"`; Rules []RuleID `json:"rules"`; Set string `json:"set,omitempty"`; Members []string `json:"members,omitempty"`} `` - CoverEntry is one entry, or one adopted upstream set, on the entries-to-rules side.
 - `CoverRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Standing Standing `json:"standing"`; Held bool `json:"held"`; Entries []string `json:"entries"`; ZeroBy string `json:"zero_by,omitempty"`} `` - CoverRule is one rule on the rules-to-entries side.
@@ -2948,3 +2948,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f987898d5be683fd2989738259e08653b32be899cc5289d97368ca70b3877e2f` port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal
 - step `8e9715da0b63a862c9a1ad494825e5a6c4286408e4ef8577a1eb6e537cd90c5a` The sandbox setting netblock holds every program of a tool: port.Sandbox gains Floor, model.Prepare gains Claim, model gains WithoutBlock, MayBeTheBlock and SettingOff, and port gains ErrMayBeTheBlock. Internal.
 - step `3b8397d2ab0eda1cbcbd6127a5a9db6ce6cf6fa3c7a249159de0fc4c61d73d80` model gains CauseEmptyPlace, listed by GateCauses: a named place that takes in no tracked file ends check not ready for a must rule in force. A new value of cause in check --json, with a Next line of its own. Internal.
+- step `db2f99b63263e2bedeb5a56b7716ff91f48325ac969fe06fdc34b57e9970b0e2` model.CountReport gains Owner, Ticket and ZeroBy, which gragas baseline writes beside a rule it counts. Internal.

@@ -25,6 +25,9 @@ import (
 // placedCheck is one reading of a project's placed files, and what it adds to
 // the check.
 type placedCheck struct {
+	// counts is the rule that binds the baselines key, which is put on what is
+	// said of the record's counts of old findings
+	counts boundKey
 	// ownNames is filled, by tool, with the name of the project's own file
 	ownNames map[string]string
 	// ports are what reads the merge base's release

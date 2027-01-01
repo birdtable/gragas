@@ -96,7 +96,8 @@ func (c *oldFindings) run() string {
 // report writes the lines the linter found, and gives the request for them.
 func (c *oldFindings) report(lines []string) model.CountReport {
 	c.w.Seed(reportsRoot, map[string]string{"r.txt": strings.Join(lines, "\n") + "\n"})
-	return model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "golangci-lint"}
+	return model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "golangci-lint",
+		Owner: "ana", Ticket: "acme/app#1", ZeroBy: "2027-06-30"}
 }
 
 func (c *oldFindings) baseline(t *testing.T, req model.CountReport) (*coreapi.Change, *model.Refusal) {
@@ -122,13 +123,13 @@ func (c *oldFindings) record(t *testing.T, req model.CountReport) model.Plan {
 	return plan
 }
 
-func (c *oldFindings) check(t *testing.T, req model.CountReport) (model.Plan, bool) {
+func (c *oldFindings) check(t *testing.T, req model.CountReport) (model.Plan, string) {
 	t.Helper()
-	plan, grown, r, err := coreapi.CheckBaseline(t.Context(), c.p, "gragas baseline", c.la, req)
+	plan, differs, r, err := coreapi.CheckBaseline(t.Context(), c.p, "gragas baseline", c.la, req)
 	if r != nil || err != nil {
 		t.Fatalf("refused %v, err %v", r, err)
 	}
-	return plan, grown
+	return plan, differs
 }
 
 func (c *oldFindings) recorded(t *testing.T) string {
@@ -179,7 +180,7 @@ func TestTheFindingsOfAReportAreRecordedWithOneYesBugsFirst(t *testing.T) {
 	if got := strings.Count(c.recorded(t), `"kind":"findings",`); got != 110 {
 		t.Errorf("%d rows, want one for each rule and file", got)
 	}
-	if _, grown := c.check(t, req); grown {
+	if _, differs := c.check(t, req); differs != "" {
 		t.Error("the report it was recorded from holds more than recorded")
 	}
 }
@@ -194,8 +195,8 @@ func TestOneFindingMoreFailsTheCheckAndTenFewerMakeTheRecordSmaller(t *testing.T
 	more := findings()
 	more[0] = "std.errors.1 pkg/a000.go 21"
 	req := c.report(more)
-	if plan, grown := c.check(t, req); !grown || titles(plan)[0] != "more findings than recorded" {
-		t.Errorf("one more: grown %t, %q", grown, titles(plan))
+	if plan, differs := c.check(t, req); !strings.Contains(differs, "more findings") || titles(plan)[0] != "more findings than recorded" {
+		t.Errorf("one more: %q, %q", differs, titles(plan))
 	}
 	if ch, r := c.baseline(t, req); ch != nil || r == nil || !strings.Contains(r.Observed(), "std.errors.1 in pkg/a000.go: 20 recorded, 21 now") {
 		t.Errorf("one more: change %t, refusal %v", ch != nil, r)
@@ -203,8 +204,9 @@ func TestOneFindingMoreFailsTheCheckAndTenFewerMakeTheRecordSmaller(t *testing.T
 	fewer := findings()
 	fewer[0] = "std.errors.1 pkg/a000.go 10"
 	req = c.report(fewer)
-	if _, grown := c.check(t, req); grown {
-		t.Error("ten fewer: grown")
+	// the room of ten findings would take ten new ones without a word
+	if plan, differs := c.check(t, req); !strings.Contains(differs, "fewer findings than recorded: gragas baseline <report> --apply") || titles(plan)[0] != "fewer findings than recorded" {
+		t.Errorf("ten fewer: %q, %q", differs, titles(plan))
 	}
 	if c.recorded(t) != before {
 		t.Fatal("a check or a refusal wrote the record")
@@ -251,7 +253,7 @@ func TestAMovedFileKeepsItsFindingsAndNamesTheExtraRows(t *testing.T) {
 		t.Errorf("added %q, want %q", added, want)
 	}
 	// the same three findings leave one file and enter another: no smaller record
-	if gone := "no longer in the file recorded: 3 findings, taken out of the record"; len(held) != 2 || held[1] != gone {
+	if gone := "no longer in the file recorded: 3 findings, taken out of the record"; len(held) != 3 || held[1] != gone {
 		t.Errorf("the record says %q, want its second line %q", held, gone)
 	}
 	if got := c.recorded(t); strings.Contains(got, "old.go") || strings.Count(got, "new.go") != 2 {
@@ -321,10 +323,10 @@ func TestACheckTellsAToolNeverRecordedFromOneRecordedWithNone(t *testing.T) {
 		t.Fatalf("never recorded: %v, err %v", r, err)
 	}
 	c.record(t, none)
-	if _, grown := c.check(t, none); grown {
-		t.Error("recorded with none: grown")
+	if _, differs := c.check(t, none); differs != "" {
+		t.Error("recorded with none: " + differs)
 	}
-	if _, grown := c.check(t, c.report([]string{"std.errors.1 pkg/a.go 1"})); !grown {
+	if _, differs := c.check(t, c.report([]string{"std.errors.1 pkg/a.go 1"})); differs == "" {
 		t.Error("recorded with none, one finding now: not grown")
 	}
 }
@@ -375,8 +377,8 @@ func TestARuleThatWaitsOrIsAtReportIsNoOldFinding(t *testing.T) {
 				t.Errorf("want %s alone:\n%.400s", c.loud, got)
 			}
 			more := append(findings(), c.quiet+" pkg/new.go 3")
-			if plan, grown := p.check(t, p.report(more)); grown {
-				t.Errorf("more of %s: grown, %q", c.quiet, titles(plan))
+			if plan, differs := p.check(t, p.report(more)); differs != "" {
+				t.Errorf("more of %s: %s, %q", c.quiet, differs, titles(plan))
 			}
 		})
 	}
@@ -444,7 +446,8 @@ func TestAReportOutsideTheWorkingFolderIsRead(t *testing.T) {
 			c := countedProject(t)
 			c.w.Seed(dir, map[string]string{"r.txt": "std.errors.4 internal/a.go 2\n"})
 			c.p.Tree = shutTree{Tree: c.p.Tree, shut: map[model.Root]bool{model.Root(dir): true}, opened: map[model.Root]bool{}}
-			_, refusal := c.baseline(t, model.CountReport{Dir: dir, Name: "r.txt", Tool: "golangci-lint"})
+			_, refusal := c.baseline(t, model.CountReport{Dir: dir, Name: "r.txt", Tool: "golangci-lint",
+				Owner: "ana", Ticket: "acme/app#1", ZeroBy: "2027-06-30"})
 			if refusal != nil {
 				t.Fatalf("the report is refused: %+v", refusal)
 			}
@@ -463,5 +466,40 @@ func TestBaselineLeavesTheLinesThatAreGone(t *testing.T) {
 	c.record(t, c.report(findings()))
 	if got := c.recorded(t); !strings.Contains(got, gone) {
 		t.Errorf("the record holds %q, want %q among its lines", got, gone)
+	}
+}
+
+// TestARuleIsCountedOnlyWithItsWayOut: a rule counted for the first time needs
+// an owner, a ticket and an end, which are written beside its count, are not
+// changed by a later run, and go with its last finding.
+// Risk: old findings nobody owns, or an end put off by recording again.
+func TestARuleIsCountedOnlyWithItsWayOut(t *testing.T) {
+	t.Parallel()
+	c := countedProject(t)
+	bare := c.report([]string{"std.errors.1 pkg/a.go 2", "std.errors.4 pkg/a.go 1"})
+	bare.Owner, bare.Ticket, bare.ZeroBy = "", "", ""
+	if ch, r := c.baseline(t, bare); ch != nil || r == nil || !strings.Contains(r.Observed(), "2 rules newly counted with no owner, ticket and end: std.errors.1, std.errors.4") {
+		t.Fatalf("no way out: change %t, refusal %v", ch != nil, r)
+	}
+	for name, edit := range map[string]func(*model.CountReport){
+		"a ticket of words": func(r *model.CountReport) { r.Ticket = "soon" },
+		"no such day":       func(r *model.CountReport) { r.ZeroBy = "2027-02-30" },
+		"no such stage":     func(r *model.CountReport) { r.ZeroBy = "v1" },
+		"an owner alone":    func(r *model.CountReport) { r.Ticket, r.ZeroBy = "", "" },
+	} {
+		req := c.report([]string{"std.errors.1 pkg/a.go 2"})
+		edit(&req)
+		if ch, r := c.baseline(t, req); ch != nil || r == nil {
+			t.Errorf("%s: change %t, refusal %v", name, ch != nil, r)
+		}
+	}
+	c.record(t, c.report([]string{"std.errors.1 pkg/a.go 2", "std.errors.4 pkg/a.go 1"}))
+	later := c.report([]string{"std.errors.1 pkg/a.go 1"})
+	later.Owner, later.ZeroBy = "bo", "2030-01-01"
+	c.record(t, later)
+	got := c.recorded(t)
+	want := `{"format":2,"kind":"findings-exit","owner":"ana","rule":"std.errors.1","ticket":"acme/app#1","tool":"golangci-lint","zero_by":"2027-06-30"}`
+	if !strings.Contains(got, want) || strings.Count(got, "findings-exit") != 1 {
+		t.Errorf("after a later run the record holds:\n%s", got)
 	}
 }

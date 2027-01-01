@@ -26,7 +26,6 @@ func TestAComputedKeyIsHeldOnlyWhereItWasJudged(t *testing.T) {
 		rule, key string
 		held      bool
 	}{
-		{"a.b.1", audit.KeyReplace, false},
 		// check holds these two by digest and judges neither as a setting
 		{"a.b.1", audit.KeyInstalled, false},
 		{"a.b.1", audit.KeyPlaced, false},

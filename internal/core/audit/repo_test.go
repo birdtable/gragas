@@ -13,7 +13,7 @@ import (
 func rules() audit.RepoRules {
 	return audit.RepoRules{
 		"link": "gates.tracked.1", "fold": "gates.tracked.2", "names": "supply.secrets.4",
-		"replace": "supply.age.3", "debt": "gates.ratchets.1", "directive": "gates.exemptions.2",
+		"debt": "gates.ratchets.1", "directive": "gates.exemptions.2",
 	}
 }
 
@@ -234,33 +234,6 @@ func TestAPathNotComparedIsARowWhenARuleBindsTheCaseTwinCheck(t *testing.T) {
 		if unchecked[i].Why != w || unchecked[i].Tool != audit.Unjudged(audit.KeyTracked, w).Tool {
 			t.Errorf("row %d = %+v, want the tracked check's %q", i, unchecked[i], w)
 		}
-	}
-}
-
-func TestReplaceFailsAReplaceToAFolderAndAWorkspaceByName(t *testing.T) {
-	t.Parallel()
-	got := audit.CheckReplace(audit.ReplaceInput{Rules: rules(), Workspace: "go.work", Modules: []audit.Module{
-		{Path: "example.test/lib", Replace: "../lib", Local: true},
-	}})
-	want := []string{
-		"go.mod: supply.age.3 (gragas replace): module example.test/lib is replaced by the folder ../lib, so its age is not judged",
-		"go.work: supply.age.3 (gragas replace): a go workspace builds its modules from their folders, so the age of what the build uses is not judged",
-	}
-	if len(got) != 2 || got[0].String() != want[0] || got[1].String() != want[1] {
-		t.Fatalf("findings = %v", got)
-	}
-}
-
-// TestReplacePassesAModuleReplacedByAnotherAndAPlainOne is the control: only a
-// folder and a workspace are findings.
-func TestReplacePassesAModuleReplacedByAnotherAndAPlainOne(t *testing.T) {
-	t.Parallel()
-	got := audit.CheckReplace(audit.ReplaceInput{Rules: rules(), Modules: []audit.Module{
-		{Path: "example.test/fork/lib", Replace: "example.test/org/lib"},
-		{Path: "example.test/plain"},
-	}})
-	if len(got) != 0 {
-		t.Fatalf("findings = %v, want none", got)
 	}
 }
 

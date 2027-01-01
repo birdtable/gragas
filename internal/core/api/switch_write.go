@@ -83,7 +83,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		From:  project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book().Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
 		To:    project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book().Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
 		Hint:  link.Hints,
-		Skips: left.Pin.Skips, Changes: left.Pin.Changes, Baselines: w.record.Findings, BaselinesFile: w.ledger.file,
+		Skips: left.Pin.Skips, Changes: left.Pin.Changes, Baselines: w.record.Findings, Exits: w.record.Exits, Stages: w.record.Stages, BaselinesFile: w.ledger.file,
 		Fingerprint: got.to.held.Hash, Behind: vouched(got.to.held, to.Rulebook, to.Version, got.to.held.Hash),
 		Engine: engineLines(got.to.held, r.ask.Engine, asIs), Bumped: left.Bumped, Taken: len(got.code.answer.Taken),
 		Same: w.same, Pinned: left.Pin.Same, Levels: left.Pin.Levels, Day: w.by.On,

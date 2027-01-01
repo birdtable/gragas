@@ -134,10 +134,28 @@
           "usage": "Take in the findings of rules counted for the first time"
         },
         {
+          "name": "owner",
+          "type": "string",
+          "default": "",
+          "usage": "Who owns the old findings of a rule with no way out yet"
+        },
+        {
+          "name": "ticket",
+          "type": "string",
+          "default": "",
+          "usage": "Their ticket: owner/repo#N or an https link"
+        },
+        {
           "name": "tool",
           "type": "string",
           "default": "",
           "usage": "The tool that wrote the report, where more than one plugin reads reports"
+        },
+        {
+          "name": "zero-by",
+          "type": "string",
+          "default": "",
+          "usage": "The day, YYYY-MM-DD, or the stage by which they are zero"
         }
       ],
       "exits": [

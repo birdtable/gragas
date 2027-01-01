@@ -13,7 +13,7 @@ import (
 // drops, its other lines as they were.
 func (w switchWrite) nextBaselines() (model.Target, error) {
 	record := w.record
-	record.Findings = w.moves.Baselines
+	record.Findings, record.Exits = w.moves.Baselines, w.moves.Exits
 	data, err := recordBytes(w.ledger.file, record)
 	if err != nil {
 		return model.Target{}, fmt.Errorf("switch: %w", err)
@@ -36,7 +36,7 @@ func (w switchWrite) oneRecord(s *switching) error {
 	}
 	record, err := project.ParseWeakerRecord(w.ledger.file, s.targets[first].Data)
 	if err == nil {
-		record.Findings = w.moves.Baselines
+		record.Findings, record.Exits = w.moves.Baselines, w.moves.Exits
 		s.targets[first].Data, err = recordBytes(w.ledger.file, record)
 	}
 	if err != nil {
