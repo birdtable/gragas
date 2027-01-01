@@ -93,6 +93,11 @@ func TestASourcedFileCarriesWhatItSets(t *testing.T) {
 	if len(husky.Lost) != 0 || !slices.Contains(said(husky), "a") {
 		t.Errorf("husky: steps %q, lost %q", said(husky), lost(husky))
 	}
+	// a husky.sh the project tracks may set anything
+	own := followed(". \"$(dirname -- \"$0\")/_/husky.sh\"\na", map[string]string{".husky/_/husky.sh": "set +e\n"}, nil)
+	if !named(own, "husky.sh") {
+		t.Errorf("own husky: steps %q, lost %q", said(own), lost(own))
+	}
 }
 
 func TestAGroupsVariablesAndATaskfilesDotenvAreSeen(t *testing.T) {

@@ -57,6 +57,8 @@ type FollowInput struct {
 	Target func(tool, name string) (Target, string)
 	// GoCheckers is Words' list of the programs go may start unfollowed.
 	GoCheckers []string
+	// Tracked are the files git tracks.
+	Tracked []string
 }
 
 // GateStep is one command a gate reaches.
@@ -377,8 +379,12 @@ func (f *follower) sourced(args []string, s *shellState, counts bool) {
 		f.lose("a shell reads its commands from elsewhere")
 		return
 	}
-	// husky 8 starts its hooks with a file of its own
+	// husky 8 starts its hooks with a file of its own, which git does not
+	// track; one the project tracks may set anything
 	if strings.HasSuffix(args[0], "/_/husky.sh") {
+		if slices.ContainsFunc(f.in.Tracked, func(p string) bool { return strings.HasSuffix("/"+p, "/_/husky.sh") }) {
+			f.lose("the project's own husky.sh is read into the shell, which is not followed")
+		}
 		return
 	}
 	p, text, ok := f.open(args[0], *s)
