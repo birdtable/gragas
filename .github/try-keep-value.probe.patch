@@ -1,0 +1,59 @@
+--- a/internal/core/api/check_project_given.go
++++ b/internal/core/api/check_project_given.go
+@@ -52,6 +52,15 @@
+ 		if err == nil {
+ 			built, err = builtPreset(ctx, pl, req)
+ 		}
++		handed := ""
++		for _, p := range req.Packages {
++			for _, e := range p.Entries {
++				handed += e.Key + " "
++			}
++		}
++		println("PROBE build: changed", len(req.Changed), "entries handed:", handed, "failed:", err != nil)
++		probeFiles("built", built)
++		probeFiles("side", side.presets)
+ 		files := maps.Clone(side.presets)
+ 		maps.Copy(files, built)
+ 		return files, err
+@@ -91,7 +100,9 @@
+ 		if want.Uncompared != "" || !slices.ContainsFunc(want.Entries, of) {
+ 			continue
+ 		}
++		probeFiles("given", presets)
+ 		got, err := r.expected(ctx, target, presets)
++		probeRead("given", got)
+ 		if err != nil || got.Uncompared != "" {
+ 			return got, err
+ 		}
+@@ -140,3 +151,16 @@
+ 	}
+ 	return in
+ }
++
++func probeFiles(what string, files map[string][]byte) {
++	for name, data := range files {
++		println("PROBE", what, "file", name, "text:", string(data))
++	}
++}
++
++func probeRead(what string, c toolConfig) {
++	println("PROBE", what, "read", len(c.Entries), "uncompared:", c.Uncompared)
++	for _, e := range c.Entries {
++		println("PROBE", what, "entry", e.Key, "on", e.On)
++	}
++}
+--- a/internal/core/api/check_project_plugins.go
++++ b/internal/core/api/check_project_plugins.go
+@@ -134,6 +134,11 @@
+ 	if err != nil {
+ 		return want, err
+ 	}
++	if len(p.given) > 0 {
++		probeFiles("wanted", p.presets[tool])
++		probeRead("wanted", want)
++		println("PROBE given values:", len(p.given), "sides:", p.changed[tool] != nil)
++	}
+ 	r.entries = p.releaseEntries // asGiven reads release files alone
+ 	return p.changed[tool].asGiven(ctx, r, plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), want)
+ }
