@@ -13,12 +13,11 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// leftOutPath is a project's root, a folder others can write, and a PATH of
-// it, a relative folder, a folder in the project and a kept one.
-func leftOutPath(t *testing.T) (root, open, inside, pathEnv string) {
+// leftOutPath is a PATH of a folder others can write, a relative folder, a
+// folder in the project at root and a kept one, with the first and the third.
+func leftOutPath(t *testing.T, root model.Root) (open, inside, pathEnv string) {
 	t.Helper()
-	root = private(t)
-	inside = filepath.FromSlash(root + "/bin")
+	inside = filepath.Join(filepath.FromSlash(string(root)), "held")
 	open = filepath.Join(filepath.FromSlash(private(t)), "open")
 	for _, dir := range []string{inside, open} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -26,7 +25,7 @@ func leftOutPath(t *testing.T) (root, open, inside, pathEnv string) {
 		}
 	}
 	trusttest.Loosen(t, open, trusttest.OthersWrite)
-	return root, open, inside, pathList(open, "relative", inside, pathFolder())
+	return open, inside, pathList(open, "relative", inside, pathFolder())
 }
 
 // TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout: after a run, each
@@ -36,11 +35,10 @@ func leftOutPath(t *testing.T) (root, open, inside, pathEnv string) {
 func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 	t.Parallel()
 	for _, ownPlace := range []bool{false, true} {
-		root, open, inside, pathEnv := leftOutPath(t)
-		prog := program(t, private(t)+"/lint-a", answering(fake.Exit(3)))
-		tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathEnv, Lang: "C", VersionWait: versionWait})
-		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), OwnPlace: ownPlace, Floor: plugin.LevelIsolated, Note: (&notes{}).note,
-			Scratch: model.Scratch{Dir: private(t), Level: model.Isolated, Seconds: 60}}
+		s, _, prog := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Exit(3))
+		open, inside, pathEnv := leftOutPath(t, s.Root)
+		tl := tool.New(tool.Config{Paths: map[string]map[string]string{string(s.Root): {"lint-a@1.2.3": prog}}, Path: pathEnv, Lang: "C", VersionWait: versionWait})
+		s.OwnPlace = ownPlace
 		r := bind(t, tl, s)
 		if got := r.LeftOut(); got != "" {
 			t.Errorf("before a run, own place %v: %q", ownPlace, got)
@@ -91,11 +89,10 @@ func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 // TestAVersionAskThatFailsNamesTheFoldersLeftOut: the ask is a run too.
 func TestAVersionAskThatFailsNamesTheFoldersLeftOut(t *testing.T) {
 	t.Parallel()
-	root, open, _, pathEnv := leftOutPath(t)
+	s, _, _ := steps(t, model.Isolated, plugin.LevelIsolated, &notes{})
+	open, _, pathEnv := leftOutPath(t, s.Root)
 	prog := program(t, private(t)+"/lint-a", printing("", 3))
-	tl := tool.New(tool.Config{Paths: map[string]map[string]string{root: {"lint-a@1.2.3": prog}}, Path: pathEnv, Lang: "C", VersionWait: versionWait})
-	s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), Floor: plugin.LevelIsolated, Note: (&notes{}).note,
-		Scratch: model.Scratch{Dir: private(t), Level: model.Isolated, Seconds: 60}}
+	tl := tool.New(tool.Config{Paths: map[string]map[string]string{string(s.Root): {"lint-a@1.2.3": prog}}, Path: pathEnv, Lang: "C", VersionWait: versionWait})
 	_, err := tl.Bind(t.Context(), s)
 	if err == nil {
 		t.Fatal("a tool that exits 3 when asked its version was bound")
