@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -26,6 +27,11 @@ func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project
 	for _, rd := range r.ask.Readers.Rows {
 		none := rd.Kind == audit.KindNoConfig
 		if rd.Tool == tool && (none || len(rd.Files) > 0 && rd.Kind != kindCountOnly) {
+			if m, found, err := r.manifestOf(ctx, tool); err != nil {
+				return nil, err
+			} else if found && slices.ContainsFunc(sourcesOf([]Reader{rd}), func(s audit.Source) bool { return givesWayTo(s, m) }) {
+				break
+			}
 			if way, err := r.givesWay(ctx, rd); err != nil {
 				return nil, err
 			} else if way {
