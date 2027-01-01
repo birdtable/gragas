@@ -1,8 +1,7 @@
 #!/bin/sh
 # The night's try of this commit in empty projects runs this (the ci-try-empty target of the Taskfile): the whole check of a new
 # project within its speed rows, then a good and some bad states of a TypeScript, a Go and an ast-grep project. The script
-# that does it is birdtable/rulebook's, at the one commit named below, and what each row asks is written there. release.yml
-# checks this try through nightly-jobs: a tag fails unless it passed in the newest full night on main.
+# that does it is birdtable/rulebook's, at the one commit named below, and what each row asks is written there.
 # It approves plugins, so it runs on a GitHub-hosted runner of GitHub Actions alone.
 #   usage: gate/ci-try-empty.sh
 set -eu
