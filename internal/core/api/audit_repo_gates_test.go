@@ -2,13 +2,17 @@ package coreapi_test
 
 import (
 	"context"
+	"io/fs"
 	"maps"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -111,5 +115,45 @@ func TestTheGatesReadTrackedFilesAlone(t *testing.T) {
 	untracked := map[string]string{"build/gate.sh": "#!/bin/sh\nnpx vitest run\n"}
 	if red, halting, _ := counts(gatesBeside(t, files, files, untracked, true)); red != 0 || halting != 2 {
 		t.Errorf("%d findings, %d rows that end the run", red, halting)
+	}
+}
+
+// TestAMakeTargetKeepsItsRedsAndIsHeldToItsVariables: a GOFLAGS before make
+// reaches the recipe, and a Makefile read in part still shows what is red in it.
+// Risk: a red our own check gives is lost.
+func TestAMakeTargetKeepsItsRedsAndIsHeldToItsVariables(t *testing.T) {
+	t.Parallel()
+	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	words, err := project.ParseWords(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const whole = ".PHONY: test\ntest:\n\tgo test -count=1 ./...\n"
+	for name, c := range map[string]struct{ hook, makefile, red string }{
+		"as it is":       {"make test", whole, ""},
+		"GOFLAGS before": {"GOFLAGS=-run=X make test", whole, audit.KeySelected},
+		"read in part":   {"make test", "V ?= 1\n.PHONY: test\ntest:\n\tgo test ./...\n", audit.KeyCached},
+		"not .PHONY":     {"make test", "test:\n\tgo test ./...\n", audit.KeyCached},
+	} {
+		repo := fstest.MapFS{"Makefile": {Data: []byte(c.makefile)}}
+		makes := func(target string) (string, []string, []string, string) {
+			return words.MakeTarget(func(file string) ([]byte, error) { return fs.ReadFile(repo, file) }, target)
+		}
+		got := audit.Follow(audit.FollowInput{
+			Gates:  []audit.GateText{{File: "hooks/pre-push", Text: c.hook, Errexit: true}},
+			Read:   func(file string) (string, error) { data, err := repo.ReadFile(file); return string(data), err },
+			Target: audit.GateTargets(audit.TierInput{Repo: repo}, makes),
+		})
+		found, _ := audit.CheckTestSteps(audit.RepoRules{audit.KeyCached: "a.b.1", audit.KeySelected: "a.b.2"}, got)
+		var red []string
+		for _, f := range found {
+			red = append(red, f.Key)
+		}
+		if strings.Join(slices.Compact(red), " ") != c.red {
+			t.Errorf("%s: found %q, want %q, lost %+v", name, red, c.red, got.Lost)
+		}
 	}
 }

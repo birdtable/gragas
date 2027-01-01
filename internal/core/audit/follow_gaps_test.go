@@ -256,7 +256,9 @@ func TestAStepLostOutsideThePushHookHidesNothingItLacks(t *testing.T) {
 			t.Errorf("%s: %d findings, open %v", name, red, open)
 		}
 	}
-	if red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nGOFLAGS=-run=X make test\n"}); len(red) != 0 {
-		t.Errorf("GOFLAGS before make with no Makefile: found %q", red)
+	// a step lost before a commit leaves a whole push hook a pass
+	files := pushed("shellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test", "hooks/pre-commit", "#!/bin/sh\npython3 x.py\n")
+	if red, open := ownScripts(files); red != 0 || open {
+		t.Errorf("python before a commit: %d findings, open %v", red, open)
 	}
 }
