@@ -58,9 +58,6 @@ type launch struct {
 	// go-proc's block, through the held child (held.go); nil is a run with
 	// no block.
 	hold *holding
-	// ran is told once that the program ran, nil for a start nobody asks of
-	// (plugin.Scope.Ran).
-	ran func()
 }
 
 // capOf is the bytes kept of each stream of l's run.
@@ -125,9 +122,6 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 		return model.Output{}, errors.Join(err, w.close())
 	}
 	res, err := proc.Result{Code: -1}, startable(l.name, c.Path)
-	if ctx.Err() != nil {
-		l.ran = nil // go-proc starts nothing then, and answers as for a run cut later
-	}
 	if err == nil {
 		res, err = proc.Run(ctx, c)
 		t.keep(l.name, c.Limits, res, err)
@@ -203,7 +197,6 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 		t.record(rec)
 		return model.Output{}, startRefused(l, err)
 	}
-	l.tellRan(said, err)
 	cut, escaped := endedBy(err, proc.WhyCap), endedBy(err, proc.WhyEscaped)
 	if !cut && ctx.Err() != nil {
 		t.record(rec)
@@ -248,15 +241,6 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 		return out, nil
 	}
 	return model.Output{}, err
-}
-
-// tellRan tells l's ran, where there is one, that the program ran, of a run
-// that go-proc did not refuse and answered err: not where the start failed, nor
-// where the held child, by said, never got as far as the program.
-func (l launch) tellRan(said string, err error) {
-	if l.ran != nil && !neverRan(err) && (said == "" || said == HeldArmed) {
-		l.ran()
-	}
 }
 
 // leftRunning reports, once for each tool, that a counted run of the tool

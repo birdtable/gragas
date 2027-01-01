@@ -254,7 +254,8 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 	if err != nil {
 		return in, nil, err
 	}
-	if linked {
+	blocked := p.Sandbox.Floor() == model.Sandboxed
+	if linked || blocked {
 		in.floor, in.level = plugin.LevelSandboxed, model.Sandboxed
 	}
 	for _, files := range [][]model.File{cfg, fix} {
@@ -267,7 +268,10 @@ func recordInput(ctx context.Context, p port.Ports, ask PluginRecordAsk, m plugi
 		return in, nil, fmt.Errorf("the scratch folder could not be made: the fixture %s has the name of a config file the tool runs as code, so the recording needs the sandboxed level: %w", ShownFile(by), links.unmade(err))
 	}
 	if err != nil {
-		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", links.unmade(unstated(m, ask.Config, "", err)))
+		if !blocked {
+			err = unstated(m, ask.Config, "", err)
+		}
+		return in, nil, fmt.Errorf("the scratch folder could not be made: %w", links.unmade(err))
 	}
 	in.scratch = links.within(sc)
 	return in, func() error { return p.Sandbox.Release(sc) }, nil

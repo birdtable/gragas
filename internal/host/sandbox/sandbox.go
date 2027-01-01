@@ -82,6 +82,9 @@ type Config struct {
 	// go-proc's block. false answers every sandboxed Prepare
 	// port.ErrUnavailable, naming the setting.
 	Block bool
+	// SettingsFile is config.Config's: the file the refusal of a sandboxed
+	// Prepare names while Block is false, "" where there is none.
+	SettingsFile string
 	// StartCheck runs gragas's own binary with exit.ProbeWord twice, with
 	// no block and behind it through the held child, dir, a scratch folder
 	// Prepare made, granted read-write, and answers nil only when the
@@ -144,6 +147,10 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	dir := filepath.Join(base, made.Name())
 	if err := s.fill(ctx, top, dir, p); err != nil {
+		if s.cfg.Block && !p.Claim && errors.Is(err, port.ErrUnavailable) {
+			// no level is below the block with the setting netblock
+			err = fmt.Errorf("%w. Or: %s", err, model.WithoutBlock)
+		}
 		if rm := made.Remove(); rm != nil {
 			err = errors.Join(err, fmt.Errorf("and the scratch folder %s could not be removed: %w", filepath.ToSlash(dir), rm))
 		}
@@ -175,6 +182,15 @@ func (s *Sandbox) fill(ctx context.Context, top *os.Root, dir string, p model.Pr
 		return nil
 	}
 	return s.startCheck(ctx, dir)
+}
+
+// Floor is sandboxed with the sandbox setting netblock, which holds every
+// program of a tool, and isolated otherwise (port.Sandbox).
+func (s *Sandbox) Floor() model.Level {
+	if s.cfg.Block {
+		return model.Sandboxed
+	}
+	return model.Isolated
 }
 
 // Works runs the start check in a scratch folder of its own, whatever the
@@ -389,6 +405,15 @@ func (s *Sandbox) same(base string, root *os.Root) error {
 	return nil
 }
 
+// settingOffError is a sandboxed Prepare refused for the setting, file the
+// settings file or "". It matches port.ErrUnavailable and prints none of its
+// words: the platform may well serve it.
+type settingOffError struct{ file string }
+
+func (e settingOffError) Error() string { return model.SettingOff(e.file) }
+
+func (settingOffError) Unwrap() error { return port.ErrUnavailable }
+
 // check refuses p before anything is made: a level this build cannot
 // reach, a limit below 0, a file path that leaves the folder, and a linked
 // folder that is not a folder of its own.
@@ -397,7 +422,7 @@ func (s *Sandbox) check(p model.Prepare) error {
 	case model.Isolated:
 	case model.Sandboxed:
 		if !s.cfg.Block {
-			return fmt.Errorf("the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in the settings file: %w", port.ErrUnavailable)
+			return settingOffError{s.cfg.SettingsFile}
 		}
 		if s.cfg.StartCheck == nil {
 			return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)

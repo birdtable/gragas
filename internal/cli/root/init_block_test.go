@@ -19,7 +19,8 @@ import (
 const (
 	blockSettings = "conf/settings.json"
 	blockSays     = "loads runs only behind the network block, which is off. To turn it on, write \"sandbox\": \"netblock\" in " + blockSettings +
-		", a JSON object that also holds \"version\": 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
+		", a JSON object that also holds \"version\": 1. With it every program of every tool runs behind the block: " +
+		"one that can't work there is not run, and gragas check then ends not ready. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
 		"The setting is your own, and holds for every project where you run it."
 )
 
@@ -47,10 +48,12 @@ func TestInitNamesTheBlockOnlyWhereItWouldHelp(t *testing.T) {
 		set   func(j *journalProcess)
 		says  bool
 	}{
-		"a tool that needs it":  {"data,loads", func(*journalProcess) {}, true},
-		"no tool that needs it": {"data", func(*journalProcess) {}, false},
-		"a tool with no plugin": {"other", func(*journalProcess) {}, false},
-		"sandbox: none written": {"loads", func(j *journalProcess) { j.p.Config.Settings.SandboxSet = true }, false},
+		// data stands for a tool the setting holds that did not need it
+		"a tool that needs it":   {"data,loads", func(*journalProcess) {}, true},
+		"only one that needs it": {"loads", func(*journalProcess) {}, true},
+		"no tool that needs it":  {"data", func(*journalProcess) {}, false},
+		"a tool with no plugin":  {"other", func(*journalProcess) {}, false},
+		"sandbox: none written":  {"loads", func(j *journalProcess) { j.p.Config.Settings.SandboxSet = true }, false},
 		"sandbox: netblock written": {"loads", func(j *journalProcess) {
 			j.p.Config.Settings.SandboxSet, j.p.Config.Settings.Sandbox = true, "netblock"
 		}, false},

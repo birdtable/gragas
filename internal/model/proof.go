@@ -100,3 +100,23 @@ type CellKey struct {
 
 // Key is the key of c.
 func (c Cell) Key() CellKey { return CellKey{Binding: c.Binding, ToolVersion: c.ToolVersion} }
+
+// WithoutBlock is the end of a fix said where the sandbox setting netblock
+// holds a program that cannot run behind the block.
+const WithoutBlock = "the settings key sandbox set to none takes the block from every tool, so set it only where you trust them all; it never runs a tool whose config counts as code, as go's does: that one has no way"
+
+// MayBeTheBlock is what is said of a tool that failed while the setting
+// netblock holds it, where gragas cannot tell whether the block is why. It is
+// said in the failure's own words, not in a fix line, since a report may keep
+// the words alone.
+const MayBeTheBlock = "the network block may be the cause, which gragas cannot tell; " + WithoutBlock
+
+// SettingOff is why a sandboxed level is refused where the sandbox setting is
+// not netblock; file is the settings file, or "".
+func SettingOff(file string) string {
+	if file == "" {
+		file = "the settings file"
+	}
+	return "the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in " + file +
+		", a JSON object that also holds \"version\": 1; gragas may then run code from the project's configs, with no network of its own"
+}

@@ -153,9 +153,6 @@ type session struct {
 	// elsewhere is the folder a run stands in that is not the working folder,
 	// as it is shown, "" for none.
 	elsewhere string
-	// unblocked is the tools that ran without the network block so far, nil
-	// where the settings turn no block on.
-	unblocked func() []string
 	// stop ends the context the commands hold; nil where no run is made of
 	// this session (the listings of the tree).
 	stop context.CancelFunc
@@ -302,9 +299,6 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	s.p.World.Store = coreapi.MaskedStore(s.p.World.Store, s.p.World.Owned, s.p.Config.NamesFile)
 	if s.p.ReadStore != nil {
 		s.p.ReadStore = coreapi.MaskedStore(s.p.ReadStore, s.p.World.Owned, s.p.Config.NamesFile)
-	}
-	if s.p.Config.Settings.Sandbox == "netblock" {
-		s.p.World.Steps, s.unblocked = coreapi.UnblockedSteps(s.p.World.Steps)
 	}
 	// Every schema check says a document's words under it too.
 	s.p.World.Schema = coreapi.SaidSchema(s.p.World.Schema, s.p.World.Owned, s.p.Config.NamesFile)

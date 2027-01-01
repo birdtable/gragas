@@ -26,6 +26,7 @@ type folderSandbox struct{ dir string }
 func (s folderSandbox) Prepare(_ context.Context, p model.Prepare) (model.Scratch, error) {
 	return model.Scratch{Dir: s.dir, Level: model.Isolated, Seconds: p.Seconds}, nil
 }
+func (folderSandbox) Floor() model.Level            { return model.Isolated }
 func (folderSandbox) Release(model.Scratch) error   { return nil }
 func (folderSandbox) Sweep() (int, []string, error) { return 0, nil, nil }
 func (folderSandbox) Left() (int, error)            { return 0, nil }
@@ -313,3 +314,5 @@ func checkReadStep(t *testing.T, c readStep) (string, int, port.Ports) {
 	}
 	return strings.Join(said, "\n"), rounds, p
 }
+
+func (*madeFolders) Floor() model.Level { return model.Isolated }

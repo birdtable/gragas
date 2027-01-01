@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -18,6 +19,7 @@ import (
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Step names where a tool was looked for, in the order they are tried.
@@ -331,7 +333,10 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		}
 	}
 	behind := l.behind()
-	out, err := t.start(ctx, l)
+	if t.cfg.Block {
+		behind += "; " + model.MayBeTheBlock
+	}
+	out, err := t.asked(ctx, l)
 	if err != nil {
 		return "", err
 	}
@@ -351,6 +356,17 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 			"install the release of "+name+" the tested set pins, not a prerelease or a build of your own")
 	}
 	return v, nil
+}
+
+// asked is the run that asks a tool its version. One that is ended while the
+// setting netblock holds it says that the block may be the cause. A claim's
+// command does not come here, and endOf, which it does come to, adds nothing.
+func (t *Tool) asked(ctx context.Context, l launch) (model.Output, error) {
+	out, err := t.start(ctx, l)
+	if _, ended := errors.AsType[*Ended](err); ended && t.cfg.Block {
+		return out, fmt.Errorf("%w; %w", err, port.ErrMayBeTheBlock)
+	}
+	return out, err
 }
 
 // saidMore is what a refusal quotes of more, a version that holds more after

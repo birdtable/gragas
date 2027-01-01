@@ -20,12 +20,12 @@ func (c *claimCommand) start(ctx context.Context, p port.Ports, l project.Loaded
 			return cerr
 		}
 		if errors.Is(err, port.ErrUnavailable) {
-			return &claimNotRun{sandbox: true, why: "sandbox missing, and a claim's command runs in none but it " +
-				"(`sandbox = \"netblock\"` in the settings turns it on, where the system has a block): " + err.Error()}
+			// short, since verify cuts the whole and err says the way on
+			return &claimNotRun{sandbox: true, why: "sandbox missing: " + err.Error()}
 		}
 		return notRun(err.Error())
 	}
-	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Sandboxed, Fixtures: slices.Concat(c.files, s.example)})
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Sandboxed, Fixtures: slices.Concat(c.files, s.example), Claim: true})
 	if err != nil {
 		return model.Output{}, failed(err)
 	}

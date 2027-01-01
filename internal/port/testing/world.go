@@ -74,6 +74,7 @@ type World struct {
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
 	missing  map[model.Level]bool
+	holdsAll bool   // Floor answers sandboxed
 	unready  bool   // every Remote method answers ErrUnavailable
 	noGitAt  string // the settings file that unready answer names
 	scratch  int

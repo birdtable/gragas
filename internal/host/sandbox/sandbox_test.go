@@ -336,6 +336,26 @@ func TestTheSandboxedLevelIsUnavailableAndMakesNoFolder(t *testing.T) {
 	}
 }
 
+// TestARefusalForTheSettingNamesTheSettingsFile: with the setting not
+// netblock, the refusal names the file to write it in, what a new file holds
+// and what the setting allows, and no word of a platform that cannot. Risk: a
+// person is stuck, or turns it on without knowing what it allows.
+func TestARefusalForTheSettingNamesTheSettingsFile(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct{ file, named string }{
+		"a settings file": {file: "/home/x/settings.json", named: "/home/x/settings.json"},
+		"none known":      {named: "the settings file"},
+	} {
+		s := sandbox.New(sandbox.Config{Dir: cache(t), SettingsFile: row.file})
+		_, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed})
+		want := "write \"sandbox\": \"netblock\" in " + row.named +
+			", a JSON object that also holds \"version\": 1; gragas may then run code from the project's configs, with no network of its own"
+		if err == nil || !strings.HasSuffix(err.Error(), want) || strings.Contains(err.Error(), port.ErrUnavailable.Error()) {
+			t.Errorf("%s: %v; want it to end %q", name, err, want)
+		}
+	}
+}
+
 // TestNoTextOfAnIsolatedRunSaysReadOnly: what the adapter says, in every
 // refusal and in its own source, never calls the linked folder read-only:
 // only the sandboxed level makes it so. Risk: a person told a tool cannot

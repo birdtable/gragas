@@ -23,7 +23,7 @@ import (
 // held to its scratch folder and Home, reads its program's folder and nothing
 // of the project, and where it cannot be held so it does not start: no other
 // level, no deadline, no block, no program beside the project. No refusal
-// offers the isolated level, which a claim does not have.
+// offers the isolated level or the setting none, neither of which a claim has.
 // Planted: the level not asked for; the deadline not asked for; the start
 // check not asked; the isolated fallback left in the words (each row red).
 func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
@@ -94,7 +94,7 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 					said += " " + hint.Hint()
 				}
 				if !errors.Is(err, row.want) || !strings.Contains(said, row.says) || !strings.Contains(said, row.and) ||
-					strings.Contains(said, "isolated level") || strings.Contains(said, "plugin") || strings.Contains(said, "grant names") || fileThere(m.mark) {
+					strings.Contains(said, "isolated level") || strings.Contains(said, "sandbox set to none") || strings.Contains(said, "plugin") || strings.Contains(said, "grant names") || fileThere(m.mark) {
 					t.Errorf("%+v, %q, ran %v; want %v saying %q and nothing run", out, said, fileThere(m.mark), row.want, row.says)
 				}
 				return

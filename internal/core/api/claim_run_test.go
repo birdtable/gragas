@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"context"
 	"maps"
 	"strings"
 	"testing"
@@ -273,7 +274,7 @@ func TestAClaimIsNotRunWithoutASandbox(t *testing.T) {
 	r.approve(t)
 	r.world.SandboxMissing(model.Sandboxed)
 	got := r.claim(t)
-	if got.Answer != model.VerifyNotChecked || !got.Unrun || !strings.Contains(got.Why, `sandbox = "netblock"`) || len(r.started) != 0 {
+	if got.Answer != model.VerifyNotChecked || !got.Unrun || !strings.Contains(got.Why, "sandbox missing") || len(r.started) != 0 {
 		t.Errorf("with no sandbox: %+v, started %d", got, len(r.started))
 	}
 }
@@ -366,5 +367,43 @@ func TestAClaimsStartAndRefusalAreJournalled(t *testing.T) {
 	r.claim(t)
 	if len(before) == 0 || !strings.Contains(before[0], `"read":"ktlint"`) {
 		t.Errorf("when the command started the journal held %q", before)
+	}
+}
+
+// settingOff is a sandbox that refuses the sandboxed level for the setting, in
+// the product's own words.
+type settingOff struct {
+	port.Sandbox
+	file string
+}
+
+func (s settingOff) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	if p.Level == model.Sandboxed {
+		return model.Scratch{}, s
+	}
+	return s.Sandbox.Prepare(ctx, p)
+}
+
+func (s settingOff) Error() string { return model.SettingOff(s.file) }
+
+func (settingOff) Unwrap() error { return port.ErrUnavailable }
+
+// TestAClaimSaysTheWholeWayToTheSettingThroughTheCut: with the setting off and
+// a settings path of 80 characters, verify's cut takes nothing from why the
+// claim is not run.
+// Planted failure: the cut names a folder where the settings file is meant.
+func TestAClaimSaysTheWholeWayToTheSettingThroughTheCut(t *testing.T) {
+	t.Parallel()
+	file := "/home/someone/work/a-project-with-a-long-name/.config-of-gragas/the-setting.json"
+	if len(file) != 80 {
+		t.Fatalf("the path holds %d characters, want 80", len(file))
+	}
+	r := ranClaim(t, plainCommand())
+	r.approve(t)
+	r.ports.Sandbox = settingOff{r.ports.Sandbox, file}
+	got := r.claim(t)
+	want := "sandbox missing: " + model.SettingOff(file)
+	if got.Answer != model.VerifyNotChecked || !got.Unrun || got.Why != want || len(r.started) != 0 {
+		t.Errorf("with the setting off: %+v, started %d; want why %q", got, len(r.started), want)
 	}
 }

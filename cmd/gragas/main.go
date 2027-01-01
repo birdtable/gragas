@@ -393,7 +393,7 @@ const netblock = "netblock"
 func sandboxFor(cfg config.Config, say wordSay) *sandbox.Sandbox {
 	check := tool.New(tool.Config{Path: cfg.ChildPath, Lang: cfg.ChildLang, Mounts: cfg.Mounts, Self: self(), Say: say})
 	return sandbox.New(sandbox.Config{Dir: cfg.CacheDir, Mounts: cfg.Mounts,
-		Block: cfg.Settings.Sandbox == netblock, StartCheck: check.StartCheck})
+		Block: cfg.Settings.Sandbox == netblock, SettingsFile: cfg.SettingsFile, StartCheck: check.StartCheck})
 }
 
 // self is gragas's own binary, absolute and clean, as os.Executable names

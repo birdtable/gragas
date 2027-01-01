@@ -1382,3 +1382,5 @@ changes:
     reason: "port gains ErrCacheUnread, what Medium's Held matches for a tag the releases cache holds and could not read. Internal."
   - step: "f987898d5be683fd2989738259e08653b32be899cc5289d97368ca70b3877e2f"
     reason: "port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal"
+  - step: "8e9715da0b63a862c9a1ad494825e5a6c4286408e4ef8577a1eb6e537cd90c5a"
+    reason: "The sandbox setting netblock holds every program of a tool: port.Sandbox gains Floor, model.Prepare gains Claim, model gains WithoutBlock, MayBeTheBlock and SettingOff, and port gains ErrMayBeTheBlock. Internal."

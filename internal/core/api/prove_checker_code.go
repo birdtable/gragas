@@ -82,7 +82,7 @@ func proveChain(ctx context.Context, p port.Ports, read checkerAsk) (book model.
 		return book, chain, checks, nil, err
 	}
 	if read.level == model.Sandboxed {
-		checks.notSandboxed()
+		checks.notSandboxed(heldLevel(p.Sandbox, model.Isolated) == model.Sandboxed)
 	}
 	checks.raise(p.FileNames, read.rep.Book.Rules, read.pairs)
 	book.Rules, unloaded = checks.without(book.Rules, read.chosen)
@@ -133,11 +133,16 @@ func checkersProved(tree port.Tree, root, dir model.Root, rep BookReport, served
 // notSandboxed refuses each checker that would be loaded, for a run at the
 // sandboxed level: Node reads the package.json of the folder it loads the code
 // from, which is a file, and the sandbox grants folders alone. The run would
-// start and fail in Node's words.
-func (c proveCheckers) notSandboxed() {
+// start and fail in Node's words. held is that the settings hold every
+// program to that level, so no --level gets the code run.
+func (c proveCheckers) notSandboxed(held bool) {
+	way := "--level isolated runs it"
+	if held {
+		way = "the settings key sandbox set to none runs it"
+	}
 	for name := range c.sent {
 		c.refused[name] = "at the sandboxed level Node cannot read the rulebook's " + rootPackageFile +
-			", which it needs to load the code: --level isolated runs it"
+			", which it needs to load the code: " + way
 		delete(c.sent, name)
 	}
 }

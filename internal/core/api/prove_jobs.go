@@ -56,6 +56,15 @@ func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.B
 	return versions, unversioned, missing, nil
 }
 
+// heldLevel is level, raised to the sandboxed one where the settings hold
+// every program (port.Sandbox.Floor). A nil sandbox holds nothing.
+func heldLevel(s port.Sandbox, level model.Level) model.Level {
+	if s != nil && s.Floor() == model.Sandboxed {
+		return model.Sandboxed
+	}
+	return level
+}
+
 // errNoSandboxToAsk is a version ask at the sandboxed level on a machine that
 // gives no sandbox (port.ErrUnavailable from Prepare): the tool is never run
 // below the level asked, so its version is not known.
@@ -69,6 +78,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 		return "", err
 	}
 	defer func() { err = run.end(context.WithoutCancel(ctx), err) }()
+	ask.Level = heldLevel(p.Sandbox, ask.Level)
 	floor := plugin.LevelIsolated
 	if ask.Level == model.Sandboxed {
 		floor = plugin.LevelSandboxed

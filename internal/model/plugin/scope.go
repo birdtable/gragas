@@ -38,13 +38,6 @@ type Scope struct {
 	// Note journals a step before it starts (Noted); the step does not start
 	// when it answers an error.
 	Note func(ctx context.Context, n Noted) error
-	// Ran is told the level of each step whose program ran, once the run is
-	// over: one that ended by itself, and one ended at its cap, its deadline,
-	// its memory bound or by the caller. A step that was refused, or whose
-	// start failed, is not told, and neither is a version ask. Steps of one
-	// round may tell it at once. It changes nothing of the step; nil is
-	// nobody to tell.
-	Ran func(l Level)
 	// Installed is the installed package the tool of a manifest that starts no
 	// program (Tool.NoProgram) is judged by. No other manifest's is read.
 	Installed Installed

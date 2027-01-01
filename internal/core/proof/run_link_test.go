@@ -140,3 +140,5 @@ func TestAResolvedPackageIsInTheCellsKey(t *testing.T) {
 		t.Errorf("%d keys over 4 sets of packages, want 4", len(seen))
 	}
 }
+
+func (preparing) Floor() model.Level { return model.Isolated }

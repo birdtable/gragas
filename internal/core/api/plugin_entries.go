@@ -180,7 +180,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
-		if err != nil && name != "" {
+		if err != nil && name != "" && r.sandbox.Floor() != model.Sandboxed {
 			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
@@ -208,7 +208,11 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	defer r.reads.apart(level)()
 	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))
+		err = fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))
+		if errors.Is(err, port.ErrUnavailable) && r.sandbox.Floor() == model.Sandboxed {
+			err = fmt.Errorf("sandbox missing: %w", err)
+		}
+		return plugin.EntriesResponse{}, err
 	}
 	reached = sc.Level
 	made := sc
@@ -231,7 +235,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	var untracked error
 	r.untracked = &untracked
-	runner := together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}
+	runner := noting{together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}, &runsSeen{}}
 	got, ran, err := plugins.EntriesRun(ctx, p, runner, plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
@@ -239,7 +243,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	}, sent...)
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w%s", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)), steps.LeftOut())
+		return plugin.EntriesResponse{}, runner.seen.blockMayBe(ctx, r.sandbox.Floor(), fmt.Errorf("%s could not read the config: %w%s", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)), steps.LeftOut()))
 	}
 	r.keep(ran)
 	got.Held = heldOfRoot(r.placed, sent, got.Held)
@@ -276,9 +280,10 @@ func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir str
 	return c
 }
 
-// atLeast raises a read of the project's files to the sandboxed level.
+// atLeast raises a read of the project's files, and any read where the
+// settings hold every program, to the sandboxed level.
 func (r pluginRead) atLeast(floor plugin.Level, level model.Level) (plugin.Level, model.Level) {
-	if r.project {
+	if r.project || r.sandbox.Floor() == model.Sandboxed {
 		return plugin.LevelSandboxed, model.Sandboxed
 	}
 	return floor, level

@@ -138,6 +138,9 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	tell := func(j proof.Job, err error) {
 		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), notRunWayOn(err)))
 	}
+	limited := func(j proof.Job, err error) {
+		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), proof.NotRunFix(model.ReasonLimitHit)))
+	}
 	var named []model.GateFinding
 	name := func(j proof.Job, err error) {
 		named = append(named, gateFinding(model.GateProofFailing, j.Tool, "", 0, fmt.Sprintf("%s %s: %v", j.Tool, j.Version, err), "change that example until the binding reports it, or delete it"))
@@ -154,7 +157,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 		return out, err
 	}
 	req := proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Rows: exampleRows(w.p.Dependencies), Systems: systems, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say}
+		Jobs: w.planned.Jobs, Findings: r.findings, Rows: exampleRows(w.p.Dependencies), Systems: systems, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Limited: limited, Named: name, Say: w.rep.say}
 	ran, err := proof.RunHeld(ctx, w.p, req)
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)

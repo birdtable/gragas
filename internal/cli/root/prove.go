@@ -250,13 +250,14 @@ func (s *session) unserved(got coreapi.Proved) []model.Block {
 	var out []model.Block
 	say := s.noLogin()
 	for _, t := range got.Unserved {
-		out = append(out, model.Note{Text: say(t + ": " + unservedWhy(got, t))})
+		out = append(out, model.Note{Text: say(t + ": " + s.unservedWhy(got, t))})
 	}
 	return out
 }
 
 // unservedWhy is why tool t was not run, as its note says it after its name.
-func unservedWhy(got coreapi.Proved, t string) string {
+// With the block set, a tool it kept from its version has the way out named.
+func (s *session) unservedWhy(got coreapi.Proved, t string) string {
 	if missing := got.Missing[t]; missing != "" {
 		return "its cells are kept as they stand: " + missing
 	}
@@ -264,7 +265,11 @@ func unservedWhy(got coreapi.Proved, t string) string {
 	if slices.Contains(got.Unversioned, t) {
 		why = "the sandboxed level needs a sandbox to find " + t + "'s version"
 	}
-	return why + ", so its cells are kept as they stand"
+	why += ", so its cells are kept as they stand"
+	if s.p.Config.Settings.Sandbox == "netblock" && slices.Contains(got.Unversioned, t) {
+		why += " (" + model.WithoutBlock + ")"
+	}
+	return why
 }
 
 // notRun is the tools not run as the document lists them, each tool and reason
@@ -278,7 +283,7 @@ func (s *session) notRun(got coreapi.Proved) []coreapi.ProofUnrun {
 	}
 	var out []coreapi.ProofUnrun
 	for _, t := range got.Unserved {
-		out = append(out, coreapi.ProofUnrun{Tool: mask(t), Reason: mask(unservedWhy(got, t))})
+		out = append(out, coreapi.ProofUnrun{Tool: mask(t), Reason: mask(s.unservedWhy(got, t))})
 	}
 	return out
 }

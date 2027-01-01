@@ -378,3 +378,5 @@ func TestCheckOfSeveralTakesTheWordsOfALaterRulebooksRuleAsAnUpgradeLeftThem(t *
 		t.Errorf("check leaves %s", left)
 	}
 }
+
+func (laidSandbox) Floor() model.Level { return model.Isolated }

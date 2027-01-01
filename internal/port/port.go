@@ -150,6 +150,10 @@ var ErrRefused = errors.New("it is refused")
 // started, and no setting of the tool's fixes it: the host's does.
 var ErrNotHeld = errors.New("this system can neither hold nor read the run's memory")
 
+// ErrMayBeTheBlock is matched by a failure that says model.MayBeTheBlock
+// already, so that nothing above says it a second time.
+var ErrMayBeTheBlock = errors.New(model.MayBeTheBlock)
+
 // ErrNotOwned is a file outside the roots that the owned read refuses:
 // another account owns it or can write it, or it is not a regular file this
 // account may read whole.
@@ -832,6 +836,13 @@ type Sandbox interface {
 	// which may be lower than asked. No fixtures is an empty folder. A level
 	// the platform cannot reach matches ErrUnavailable and makes no folder.
 	Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error)
+	// Floor is the level below which no program of a tool runs, as the
+	// settings say: model.Sandboxed with the sandbox setting netblock, and
+	// model.Isolated otherwise. It says nothing of whether this machine can
+	// reach it, which Prepare answers. A caller that chooses a level raises it
+	// to this one before it reads it, so a result says the level it ran at.
+	// The level is in its text form, there is no empty one, and it never fails.
+	Floor() model.Level
 	// Release removes a scratch folder Prepare answered, an absolute folder, and every file in
 	// it. A folder that is already gone is not an error; one that cannot be
 	// removed is, and the zero model.Scratch is refused.

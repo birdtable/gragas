@@ -880,7 +880,24 @@ func (w *World) SandboxMissing(level model.Level) {
 	w.missing[level] = true
 }
 
+// SandboxHoldsAll makes Floor answer sandboxed, as the setting netblock does.
+func (w *World) SandboxHoldsAll() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.holdsAll = true
+}
+
 type sandboxPort struct{ w *World }
+
+// Floor is sandboxed once SandboxHoldsAll was called.
+func (x sandboxPort) Floor() model.Level {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if x.w.holdsAll {
+		return model.Sandboxed
+	}
+	return model.Isolated
+}
 
 func (x sandboxPort) Prepare(_ context.Context, p model.Prepare) (model.Scratch, error) {
 	x.w.mu.Lock()

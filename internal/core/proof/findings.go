@@ -133,7 +133,7 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 		case c.Result == model.TruthNotRun && c.Reason == model.ReasonNoPair:
 			noPair = true
 		case c.Result == model.TruthNotRun:
-			f.add(model.GateProofNotRun, fmt.Sprintf("it was not run under %s: %s", at, c.Reason), notRunFix(c.Reason))
+			f.add(model.GateProofNotRun, fmt.Sprintf("it was not run under %s: %s", at, c.Reason), NotRunFix(c.Reason))
 		}
 		ran := !stale[c.Key()] && c.Rung == int(b.Rung) && (c.Result == model.TruthPass || c.Result == model.TruthFail)
 		if ran && b.Checker != "" && need != "" && !Meets(c.Reached, need) {
@@ -188,8 +188,8 @@ func (f *finder) add(k model.GateKind, what, fix string) {
 	f.out = append(f.out, model.GateFinding{Kind: k, Entity: "rule:" + string(f.rule), Msg: msg, Fix: fix})
 }
 
-// notRunFix is the fix of a cell not run for why.
-func notRunFix(why model.Reason) string {
+// NotRunFix is the fix of a cell not run for why.
+func NotRunFix(why model.Reason) string {
 	switch why {
 	case model.ReasonToolMissing:
 		return "install the tool at that version where the proof runs, then prove the binding again"
