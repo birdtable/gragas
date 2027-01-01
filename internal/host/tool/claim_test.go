@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -16,9 +17,16 @@ import (
 // standinProgram is the program a claim's test builds where it needs one.
 const standinProgram = "./internal/host/tool/testdata/standin/prog"
 
+// noScripts is whether the system starts a program by a name with an ending of
+// its own, as Windows does, which reads no #! line either: a script is no
+// program there.
+func noScripts() bool { return proc.LocalFileName("a") != "a" }
+
 // TestAClaimsProgramIsNoneOfTheProjects: a claim's program is found outside
 // the project, and neither a program the project holds nor a script whose
-// interpreter it holds is found for it.
+// interpreter it holds is found for it. Where a script is no program
+// (noScripts) the two that are to be told apart are built ones, and none runs
+// through an interpreter: the script put for lint-through is not found at all.
 // Planted failure: a command the project holds would be shown for approval.
 func TestAClaimsProgramIsNoneOfTheProjects(t *testing.T) {
 	t.Parallel()
@@ -46,6 +54,15 @@ func TestAClaimsProgramIsNoneOfTheProjects(t *testing.T) {
 	script := "#!" + built.Install(t, bin, "interp") + "\n"
 	outside := put(filepath.Join(bin, "lint-out"), script)
 	put(filepath.Join(root, "bin", "lint-in"), script)
+	if noScripts() {
+		outside = built.Install(t, bin, "lint-out")
+		built.Install(t, filepath.Join(root, "bin"), "lint-in")
+		data, err := os.ReadFile(outside)
+		if err != nil {
+			t.Fatal(err)
+		}
+		script = string(data)
+	}
 	runs := built.Install(t, root, "interp")
 	put(filepath.Join(bin, "lint-through"), "#!"+runs+"\n")
 	tl := tool.New(tool.Config{Path: bin + string(filepath.ListSeparator) + filepath.Join(root, "bin"), Lang: "C"})
@@ -68,6 +85,8 @@ func TestAClaimsProgramIsNoneOfTheProjects(t *testing.T) {
 // TestAClaimsInterpreterIsFollowedThroughItsLinks: an interpreter a script
 // names through a link is judged by the way to what runs, as a usual Linux's
 // /bin/sh is: it is found when that way is trusted and outside the project.
+// Where a script is no program (noScripts) no interpreter is named, so the
+// trusted case can't exist: each of the scripts is refused there.
 // Planted failures: the interpreter compared with no link followed (the trusted
 // link is refused); the project not kept apart on the way (the link through it
 // is found).
@@ -111,8 +130,8 @@ func TestAClaimsInterpreterIsFollowedThroughItsLinks(t *testing.T) {
 	tl := tool.New(tool.Config{Path: bin, Lang: "C"})
 	project := model.Root(filepath.ToSlash(root))
 
-	if _, err := tl.ClaimProgram(t.Context(), project, "trusted"); err != nil {
-		t.Errorf("an interpreter through a trusted link outside is refused: %v", err)
+	if _, err := tl.ClaimProgram(t.Context(), project, "trusted"); (err == nil) == noScripts() {
+		t.Errorf("an interpreter through a trusted link outside, where a script is no program: %t: %v", noScripts(), err)
 	}
 	for _, name := range []string{"open", "ends-in", "passes"} {
 		if got, err := tl.ClaimProgram(t.Context(), project, name); err == nil {

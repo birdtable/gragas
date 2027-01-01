@@ -24,6 +24,8 @@ import (
 // of the project, and where it cannot be held so it does not start: no other
 // level, no deadline, no block, no program beside the project. No refusal
 // offers the isolated level, which a claim does not have.
+// Where a script is no program (noScripts) no interpreter's folder is read:
+// the held child can't start the file, and nothing runs.
 // Planted: the level not asked for; the deadline not asked for; the start
 // check not asked; the isolated fallback left in the words (each row red).
 func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
@@ -33,12 +35,19 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 		config tool.Config
 		mark   string
 	}
+	unnamed, option := "first line names its interpreter, with no option", "name a program that needs no other folder"
+	if noScripts() {
+		// the refusal of a file not started says nothing of a first line
+		unnamed = option
+	}
 	for name, row := range map[string]struct {
 		spoil func(*testing.T, *made)
 		want  error
 		says  string
 		// and is a second thing the refusal says
 		and string
+		// interpreter marks a row about the folder of a script's interpreter
+		interpreter bool
 	}{
 		"held":          {spoil: func(*testing.T, *made) {}},
 		"another level": {spoil: func(_ *testing.T, m *made) { m.c.Scratch.Level = model.Isolated }, want: port.ErrRefused, says: "sandboxed or not at all"},
@@ -51,7 +60,7 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 			t.Helper()
 			scripted(t, m.c.Program)
 			setMode(t, m.c.Scratch.Dir, "not started")
-		}, want: port.ErrRefused, says: "first line names its interpreter, with no option", and: "name a program that needs no other folder"},
+		}, want: port.ErrRefused, says: unnamed, and: option},
 		"a program folder that holds the project": {spoil: func(t *testing.T, m *made) {
 			t.Helper()
 			m.c.Root = model.Root(filepath.ToSlash(filepath.Dir(filepath.FromSlash(m.c.Program))) + "/proj")
@@ -66,7 +75,7 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 			if err := os.Mkdir(filepath.Join(at, "proj"), 0o700); err != nil {
 				t.Fatal(err)
 			}
-		}, want: port.ErrRefused, says: "holds the project root"},
+		}, want: port.ErrRefused, says: "holds the project root", interpreter: true},
 		"an interpreter's folder that holds the home": {spoil: func(t *testing.T, m *made) {
 			t.Helper()
 			at := scripted(t, m.c.Program)
@@ -74,7 +83,7 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 			if err := os.Mkdir(m.config.AccountHome, 0o700); err != nil {
 				t.Fatal(err)
 			}
-		}, want: port.ErrRefused, says: "holds the account's home"},
+		}, want: port.ErrRefused, says: "holds the account's home", interpreter: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -85,6 +94,12 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 				Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 60}}
 			row.spoil(t, &m)
 			out, err := tool.New(m.config).TryCommand(t.Context(), m.c)
+			if row.interpreter && noScripts() {
+				if err != nil || out.Code == exit.Done || !strings.Contains(string(out.Stderr), "was not started") || fileThere(m.mark) {
+					t.Errorf("a script where none is a program = %+v, %v, ran %v; want it not started", out, err, fileThere(m.mark))
+				}
+				return
+			}
 			if row.want != nil {
 				said := fmt.Sprint(err)
 				if hint, ok := errors.AsType[interface {
