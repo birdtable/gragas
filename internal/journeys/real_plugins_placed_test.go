@@ -114,7 +114,7 @@ func inFolders(t *testing.T, first int) {
 	linter := realLinter(t, "golangci-lint")
 	golangci := filepath.Dir(linter)
 	// a printed line and an install script see nothing else of the job, so not the files its later steps read
-	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
+	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), homeKey + "=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
 
 	all := scenes()
 	for i := first; i < len(all); i += 2 {

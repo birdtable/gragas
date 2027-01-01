@@ -190,7 +190,7 @@ func TestABuiltFileOfAFolderIsTheProjectsOwn(t *testing.T) {
 			root := w.Seed("/repo", files)
 			w.Track(root, slices.Collect(maps.Keys(files))...)
 			w.SeedRepo(root, porttest.Repo{Index: files})
-			w.Seed("/scratch", nil)
+			scratch := w.Seed("/scratch", nil)
 			ports := w.Ports()
 			r := pluginRead{folder: "svc", root: root, tree: ports.Tree, writer: ports.Writer,
 				history: func() (port.History, error) { return ports.History, nil }}
@@ -198,7 +198,7 @@ func TestABuiltFileOfAFolderIsTheProjectsOwn(t *testing.T) {
 			m := plugin.Tool{Tool: "tsc", Config: &plugin.ToolConfig{Files: []string{"tsconfig.json"}, Project: &no}}
 			steps := r.mirrored(silentRunner{}, m, c.config, path.Dir(c.config), "/scratch", nil)
 			_, err := steps.Run(t.Context(), 1, 1, plugin.Step{Read: &plugin.Read{Glob: c.glob}})
-			_, missing := ports.Tree.Read(model.Root("/scratch"), c.glob)
+			_, missing := ports.Tree.Read(scratch, c.glob)
 			if c.want == "" {
 				if err != nil || missing != nil {
 					t.Fatalf("read of %s = %v, in scratch %v", c.glob, err, missing)

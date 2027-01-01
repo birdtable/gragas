@@ -47,14 +47,14 @@ func TestAFolderProjectsReleasePresetFindsItsPackages(t *testing.T) {
 				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 					w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 					w.SeedRepo(root, porttest.Repo{Bases: noBases(), Index: map[string]string{path.Join(folder, config): "a off\n"}})
-					p := excepting(w, model.Root(path.Join(string(root), folder)))
+					p := excepting(w, w.Seed(path.Join(string(root), folder), nil))
 					p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
 					p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 					return p
 				},
 				wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 					readsScratch(ports, a)
-					a.Plugins.Root = model.Root(path.Join(string(a.Plugins.Root), folder))
+					a.Plugins.Root = opened(t, ports.Tree, path.Join(string(a.Plugins.Root), folder))
 					sandbox := &scriptedSandbox{level: model.Sandboxed}
 					if installed {
 						a.Plugins.Sandbox = linkedWhere{sandbox, "/" + folder + "/node_modules"}

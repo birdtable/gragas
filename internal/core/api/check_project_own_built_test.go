@@ -61,7 +61,7 @@ func TestAProjectInAFolderReadsItsOwnBuiltFile(t *testing.T) {
 					}})
 					// the plugins lie in the project's folder, as the command line
 					// installs and asks them
-					p := excepting(w, model.Root(path.Join(string(root), folder)))
+					p := excepting(w, w.Seed(path.Join(string(root), folder), nil))
 					p.Facts.Extends = c.shape // else the scratch folder is the config's own
 					at := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
 					p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
@@ -85,7 +85,7 @@ func TestAProjectInAFolderReadsItsOwnBuiltFile(t *testing.T) {
 				wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 					readsScratch(ports, a)
 					top = a.Plugins.Root
-					a.Plugins.Root = model.Root(path.Join(string(a.Plugins.Root), folder))
+					a.Plugins.Root = opened(t, ports.Tree, path.Join(string(a.Plugins.Root), folder))
 					askedAt = a.Plugins.Root
 					scopes.Steps, a.Plugins.Steps = a.Plugins.Steps, scopes
 					a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)

@@ -28,7 +28,7 @@ func TestAFolderProjectsRuleFilesAreReadByTheirName(t *testing.T) {
 	got := astGrepCheckPinned(t, func(p *porttest.StandinPlugin) {
 		p.Facts.Extends, plugged = true, p
 	}, func(w projWorld, l *project.Loaded, a *coreapi.ProjectAsk) {
-		at := model.Root(path.Join(string(l.Root), folder))
+		at := w.Seed(path.Join(string(l.Root), folder), nil)
 		w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 		w.PluginsOf().Install(string(at), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, plugged)
 		l.Folder, a.Plugins.Root = folder, at
@@ -61,7 +61,7 @@ func TestAFolderProjectsCompareIsHandedThePlacedPathFromTheTop(t *testing.T) {
 	install := c.install
 	c.install = func(w *porttest.World, at model.Root) *porttest.StandinPlugin {
 		w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
-		p := install(w, model.Root(path.Join(string(at), folder)))
+		p := install(w, w.Seed(path.Join(string(at), folder), nil))
 		p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureBuiltResults)
 		readsTheProject(p)
 		day := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
@@ -87,7 +87,7 @@ func TestAFolderProjectsCompareIsHandedThePlacedPathFromTheTop(t *testing.T) {
 	}
 	c.wrap = func(ports *port.Ports, a *coreapi.ProjectAsk) {
 		readsScratch(ports, a)
-		a.Plugins.Root = model.Root(path.Join(string(a.Plugins.Root), folder))
+		a.Plugins.Root = opened(t, ports.Tree, path.Join(string(a.Plugins.Root), folder))
 		a.Plugins.Sandbox = &scriptedSandbox{level: model.Isolated}
 	}
 	got, _, err := c.check(t)
@@ -98,4 +98,14 @@ func TestAFolderProjectsCompareIsHandedThePlacedPathFromTheTop(t *testing.T) {
 	if !under || at != folder || len(owned) == 0 || !strings.HasPrefix(owned[0], at+"/") {
 		t.Errorf("compare was handed the placed files %q beside the project's own %q: no folder of the project is found by them: %+v", handed, owned, got.NotChecked)
 	}
+}
+
+// opened is the Root the tree answers for a folder a test seeded.
+func opened(t *testing.T, tree port.Tree, dir string) model.Root {
+	t.Helper()
+	root, err := tree.Open(dir)
+	if err != nil {
+		t.Error(err)
+	}
+	return root
 }

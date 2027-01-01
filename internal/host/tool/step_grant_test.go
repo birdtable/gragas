@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // inRange is the versions every grant of these rows serves.
@@ -159,7 +160,8 @@ func TestAProjectInAFolderHasItsOwnPlacesOfAGrant(t *testing.T) {
 			if c.named != "" {
 				paths = map[string]map[string]string{folder: {"lint-a@1.2.3": c.named}}
 			}
-			f, err := tool.LocateGrantIn(over(paths, machine), t.Context(), [2]model.Root{model.Root(root), model.Root(folder)}, c.m, "lint-a", c.pinned)
+			w := porttest.NewWorld(t) // answers each folder's Root
+			f, err := tool.LocateGrantIn(over(paths, machine), t.Context(), [2]model.Root{w.Seed(root, nil), w.Seed(folder, nil)}, c.m, "lint-a", c.pinned)
 			if err != nil || f.Path != c.want {
 				t.Fatalf("LocateGrantIn = %+v, %v; want %s", f, err, c.want)
 			}

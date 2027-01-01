@@ -80,7 +80,7 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	})
 	// a printed line and an install see nothing else of the job
 	home := testenv.TempDir(t)
-	host := []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "COREPACK_HOME=" + filepath.Join(home, "corepack"),
+	host := []string{"PATH=" + os.Getenv("PATH"), homeKey + "=" + home, "COREPACK_HOME=" + filepath.Join(home, "corepack"),
 		"COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "COREPACK_ENABLE_AUTO_PIN=0", "CI=true",
 		"npm_config_store_dir=" + filepath.Join(home, "store")}
 	if _, err := exec.LookPath("corepack"); err != nil {

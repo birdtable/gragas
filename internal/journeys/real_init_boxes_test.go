@@ -75,7 +75,7 @@ func newAdopter(t *testing.T, plugins string, files map[string]string) *adopter 
 	golangci := filepath.Dir(realLinter(t, "golangci-lint"))
 	a := &adopter{
 		dir: newFolder(t), env: env, source: source, built: built,
-		host: []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + home,
+		host: []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), homeKey + "=" + home,
 			"GOTOOLCHAIN=local", "COREPACK_HOME=" + filepath.Join(home, "corepack"),
 			"COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "COREPACK_ENABLE_AUTO_PIN=0", "CI=true",
 			"npm_config_store_dir=" + filepath.Join(home, "store")},
@@ -281,7 +281,7 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 
 	// one new line weaker than a should rule of tsc; the line recorded before does not fail
 	put(t, a.dir, map[string]string{"tsconfig.json": strings.Replace(read(t, a.dir, "tsconfig.json"), `"noEmit":true`, `"noEmit":true,`+"\n"+`"noImplicitReturns":false`, 1)})
-	out := a.check(t, "noImplicitReturns off", 1, `tsconfig\.json:\d+`, `ts\.errors\.7`)
+	out := a.check(t, "noImplicitReturns off", 1, `tsconfig\.json:\d+`, `ts[.]errors[.]7`)
 	// a recorded line stays listed, so that it does not fail is read where the failing rows are
 	_, after, found := strings.Cut(out, "Findings that end the check")
 	ends, _, _ := strings.Cut(after, "Listed only")
@@ -308,7 +308,7 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
 
 	eslint := read(t, a.dir, "eslint.config.mjs")
 	put(t, a.dir, map[string]string{"eslint.config.mjs": strings.Replace(eslint, "\n];\n", "\n  { files: [\"**/*.ts\"], rules: { \"no-empty\": \"warn\" } },\n];\n", 1)})
-	a.check(t, "no-empty only warns", 1, `eslint\.config\.mjs`, `ts\.errors\.8`)
+	a.check(t, "no-empty only warns", 1, `eslint[.]config[.]mjs`, `ts[.]errors[.]8`)
 	a.waived(t, "ts.errors.8")
 
 	workflow := read(t, a.dir, ".github/workflows/ci.yml")
@@ -317,7 +317,7 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
 		t.Fatalf("no ast-grep step to switch a rule off in\n%s", workflow)
 	}
 	put(t, a.dir, map[string]string{".github/workflows/ci.yml": off})
-	a.check(t, "no-console off on the CI line", 1, `ts\.errors\.3`)
+	a.check(t, "no-console off on the CI line", 1, `ts[.]errors[.]3`)
 	a.waived(t, "ts.errors.3")
 }
 
@@ -402,7 +402,7 @@ func TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile(t *testing.T) {
 
 	put(t, a.dir, map[string]string{".gragas/presets/golangci-lint/project.yml": "version: \"2\"\nlinters:\n  disable: [unused]\n"})
 	ends(t, "preset with the project's line", run(t, a.dir, a.env, "preset", "--apply"), 0, "done")
-	a.check(t, "unused off", 1, `golangci-lint/project\.yml:3`, `go\.errors\.6`)
+	a.check(t, "unused off", 1, `golangci-lint/project\.yml:3`, `go[.]errors[.]6`)
 	a.waived(t, "go.errors.6")
 }
 

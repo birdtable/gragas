@@ -49,8 +49,7 @@ func TestExplainCalledInAProjectsFolderReadsItsRuleFiles(t *testing.T) {
 			e.files = moved
 			e.Seed(string(e.root), e.files)
 			e.ask.Plugins.Sandbox = linkedWhere{&scriptedSandbox{level: model.Isolated}, "/svc/node_modules"}
-			e.ask.Plugins.Root = model.Root(path.Join(string(e.root), "svc"))
-			e.Seed(string(e.ask.Plugins.Root), nil) // the reads are journalled there
+			e.ask.Plugins.Root = e.Seed(path.Join(string(e.root), "svc"), nil) // the reads are journalled there
 			e.PluginsOf().Install(string(e.ask.Plugins.Root), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, installed)
 			got, err := e.explain(t, "svc", "go.errors.1")
 			if err != nil {
@@ -85,14 +84,14 @@ func TestExplainCalledInAProjectsFolderSaysWhatCheckFinds(t *testing.T) {
 			root = at
 			w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 			w.SeedRepo(at, porttest.Repo{Bases: noBases(), Index: map[string]string{path.Join(folder, config): own}})
-			p := excepting(w, model.Root(path.Join(string(at), folder)))
+			p := excepting(w, w.Seed(path.Join(string(at), folder), nil))
 			p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
 			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 			return p
 		},
 		wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 			readsScratch(ports, a)
-			a.Plugins.Root = model.Root(path.Join(string(a.Plugins.Root), folder))
+			a.Plugins.Root = opened(t, ports.Tree, path.Join(string(a.Plugins.Root), folder))
 			a.Plugins.Sandbox = linkedWhere{&scriptedSandbox{level: model.Sandboxed}, "/" + folder + "/node_modules"}
 			a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
 			ask = a
