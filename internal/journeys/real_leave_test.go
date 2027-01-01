@@ -249,20 +249,34 @@ func leaves(t *testing.T, a *adopter, flags ...string) map[string][]string {
 }
 
 var (
-	takeOutLine = regexp.MustCompile(`^(install|import|setting|ci|hook|run|pointer|env)( [^:]+)?: (.*), in (.*)$`)
-	valuePlace  = regexp.MustCompile(`the value at /([A-Za-z0-9_-]+) in (\S+?)[,;]?(?: |$)`)
+	takeOutLine = regexp.MustCompile(`(?s)^(install|import|setting|ci|hook|run|pointer|env)( [^:]+)?: (.*)(?:, in |, which init puts in )(.*)$`)
+	valuePlace  = regexp.MustCompile(`(?:the value|an entry of the list) at (/\S+) in ([^ ,;:]+)`)
+	wholeFile   = regexp.MustCompile(`^ci: the whole file (.*), whose one job, gragas, runs gragas$`)
+	atLine      = regexp.MustCompile(`^([^ :]+):[0-9]+: (.*)$`)
 	emptiedLeft = regexp.MustCompile(`^nothing is left in (.*): delete what you do not want to keep of these by hand$`)
+)
+
+const (
+	workflow = ".github/workflows/ci.yml"
+	// stepHead opens each step the set-up wrote: one printed line is one step
+	stepHead = "      - run: |\n"
 )
 
 // followLeave does what each printed line says, and nothing more. A line it cannot
 // follow fails the case.
 func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
 	t.Helper()
-	const workflow = ".github/workflows/ci.yml"
 	trailer := []string{"take out a line only where", "lines of your own that you took out", "where you set "}
-	files := []string{"eslint.config.mjs", "tsconfig.json", workflow, "package.json"}
 	for _, line := range sections["lines to take out by hand"] {
 		if slices.ContainsFunc(trailer, func(p string) bool { return strings.HasPrefix(line, p) }) {
+			continue
+		}
+		if m := wholeFile.FindStringSubmatch(line); m != nil {
+			remove(t, a, m[1])
+			continue
+		}
+		if m := atLine.FindStringSubmatch(line); m != nil {
+			takeOutText(t, a, m[1], m[2], line)
 			continue
 		}
 		m := takeOutLine.FindStringSubmatch(line)
@@ -275,54 +289,24 @@ func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
 			text = bare
 		}
 		switch {
-		case kind == "env":
 		case kind == "install":
 			uninstall(t, a, text)
-		case kind == "setting" && valuePlace.MatchString(where):
+		case kind == "ci":
+			takeOutStep(t, a, text, strings.Contains(where, "with the steps before it"), line)
+		case valuePlace.MatchString(where):
 			place := valuePlace.FindStringSubmatch(where)
-			quoted, err := json.Marshal(text)
-			if err != nil {
-				t.Fatal(err)
-			}
-			was := read(t, a.dir, place[2])
-			now := strings.Replace(was, `"`+place[1]+`":`+string(quoted)+`,`, "", 1)
-			if now == was {
-				t.Errorf("%s holds no value %q at %s to take out\n%s", place[2], text, place[1], was)
-			}
-			put(t, a.dir, map[string]string{place[2]: now})
+			takeOutValue(t, a, place[2], place[1], text)
 		default:
-			found := false
-			for _, file := range files {
-				if !strings.Contains(where, file) {
-					continue
-				}
-				was := placedText(t, a.dir, file)
-				var now strings.Builder
-				for l := range strings.Lines(was) {
-					if s := strings.TrimSpace(l); !found && (s == text || s == text+",") {
-						found = true
-						continue
-					}
-					now.WriteString(l)
-				}
-				if found {
-					put(t, a.dir, map[string]string{file: now.String()})
-					break
-				}
-			}
-			if !found {
-				// a line init printed and this project never added
-				t.Logf("not in a file of the project, so nothing to take out: %q", line)
-			}
+			takeOutText(t, a, "", text, line)
 		}
 	}
-	// "delete a file that then holds nothing of yours": every line of the workflow that ran something was gragas's
-	if text := placedText(t, a.dir, workflow); text != "" && !regexp.MustCompile(`run: \|\n +[^ -]`).MatchString(text) {
+	// "delete a file that then holds nothing of yours": a workflow with no step left
+	if strings.HasSuffix(placedText(t, a.dir, workflow), "steps:\n") {
 		remove(t, a, workflow)
-		for _, dir := range []string{".github/workflows", ".github"} {
-			if left, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(dir))); err == nil && len(left) == 0 {
-				remove(t, a, dir)
-			}
+	}
+	for _, dir := range []string{".github/workflows", ".github"} {
+		if left, err := os.ReadDir(filepath.Join(a.dir, filepath.FromSlash(dir))); err == nil && len(left) == 0 {
+			remove(t, a, dir)
 		}
 	}
 	for _, line := range sections["recorded lines of yours that are no longer in your files, to put back by hand"] {
@@ -338,6 +322,97 @@ func followLeave(t *testing.T, a *adopter, sections map[string][]string) {
 			remove(t, a, strings.TrimSuffix(dir, "/"))
 		}
 	}
+}
+
+// takeOutStep takes the step that runs text out of the workflow, and with
+// before the steps above it that name gragas.
+func takeOutStep(t *testing.T, a *adopter, text string, before bool, said string) {
+	t.Helper()
+	was := placedText(t, a.dir, workflow)
+	head, tail, found := strings.Cut(was, stepHead+"          "+text+"\n")
+	if !found {
+		t.Logf("no step of the workflow, so nothing to take out: %q", said)
+		return
+	}
+	if before {
+		steps := strings.Split(head, stepHead)
+		kept := steps[:1]
+		for _, s := range steps[1:] {
+			if !strings.Contains(s, "gragas") {
+				kept = append(kept, s)
+			}
+		}
+		head = strings.Join(kept, stepHead)
+	}
+	put(t, a.dir, map[string]string{workflow: head + tail})
+}
+
+// takeOutText takes the one line that reads text out of file, or, where file is
+// "", out of the ESLint file.
+func takeOutText(t *testing.T, a *adopter, file, text, said string) {
+	t.Helper()
+	if file == workflow {
+		takeOutStep(t, a, text, false, said)
+		return
+	}
+	if file == "" {
+		file = "eslint.config.mjs"
+	}
+	var now strings.Builder
+	found := false
+	for l := range strings.Lines(placedText(t, a.dir, file)) {
+		if s := strings.TrimSpace(l); !found && (s == text || s == text+",") {
+			found = true
+			continue
+		}
+		now.WriteString(l)
+	}
+	if !found {
+		// a line init printed and this project never added
+		t.Logf("not in %s, so nothing to take out: %q", file, said)
+		return
+	}
+	put(t, a.dir, map[string]string{file: now.String()})
+}
+
+// takeOutValue takes text out of the JSON file: the value at the path at, or
+// the entry of the list there.
+func takeOutValue(t *testing.T, a *adopter, file, at, text string) {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(read(t, a.dir, file)), &doc); err != nil {
+		t.Fatalf("%s is no JSON object: %v", file, err)
+	}
+	steps := strings.Split(strings.TrimPrefix(at, "/"), "/")
+	in := doc
+	for _, step := range steps[:len(steps)-1] {
+		next, ok := in[step].(map[string]any)
+		if !ok {
+			t.Errorf("%s holds nothing at %s to take %q out of", file, at, text)
+			return
+		}
+		in = next
+	}
+	last := steps[len(steps)-1]
+	list, isList := in[last].([]any)
+	switch {
+	case isList:
+		list = slices.DeleteFunc(list, func(v any) bool { return v == text })
+		in[last] = list
+		if len(list) == 0 {
+			delete(in, last)
+		}
+	case in[last] == text:
+		delete(in, last)
+	default:
+		t.Errorf("%s holds no %q at %s to take out", file, text, at)
+		return
+	}
+	data, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, a.dir, map[string]string{file: string(data) + "\n"})
 }
 
 func remove(t *testing.T, a *adopter, name string) {
