@@ -130,12 +130,12 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 // tool r reads, for the config of files in g.
 func (p pluginTools) compared(ctx context.Context, r toolReader, target model.TargetType, g configGroup, without bool, files []string) (toolConfig, error) {
 	tool := r.manifest.Tool
-	want, err := p.wanted(ctx, r, tool, target, g, without)
+	want, followed, err := p.wanted(ctx, r, tool, target, g, without)
 	if err != nil {
 		return want, err
 	}
 	r.entries = p.releaseEntries // asGiven reads release files alone
-	return p.changed[tool].asGiven(ctx, r, plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), want)
+	return p.changed[tool].asGiven(ctx, r, configAt{plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), followed}, want)
 }
 
 // group judges one plugin's tool in one config group: the project's config as
@@ -210,8 +210,9 @@ func saidOf(target plugin.Target, dir, file string, judged []audit.Judged, away 
 }
 
 // wanted is what the release's preset of tool holds at target for the folders
-// of g. without takes the preset with no place filled, where the tool has one.
-func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup, without bool) (toolConfig, error) {
+// of g, and the side g follows of each key stated apart. without takes the
+// preset with no place filled, where the tool has one.
+func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup, without bool) (toolConfig, map[string]int, error) {
 	r.entries = p.releaseEntries
 	presets, a := p.presets[tool], p.apart[tool]
 	if side, ok := p.bare[tool]; ok && without {
@@ -223,9 +224,11 @@ func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, targ
 	}
 	want, err := r.expected(ctx, plugin.Target(target), presets)
 	if err != nil || a == nil {
-		return want, err
+		return want, nil, err
 	}
-	return a.asFollowed(ctx, r, plugin.Target(target), a.followed(p.book, tool, target, g.bindings), want)
+	followed := a.followed(p.book, tool, target, g.bindings)
+	want, err = a.asFollowed(ctx, r, plugin.Target(target), followed, want)
+	return want, followed, err
 }
 
 // uncomparedRow is the row of why, with the flags of the side that says it.

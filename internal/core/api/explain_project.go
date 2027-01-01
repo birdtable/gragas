@@ -64,6 +64,8 @@ type projectRead struct {
 	joined []model.PresetEntry
 	// judged says which rules are judged in some package, set with joined.
 	judged func(model.RuleID) bool
+	// units are the project's packages, set with judged.
+	taken []unit
 }
 
 // loadAtLock loads the project at start and reads it at the release its lock
@@ -288,7 +290,7 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 	for i, row := range r.idx.Rows {
 		rules[i] = ruleOfIndexed(row)
 	}
-	r.judged = judgedIn(units, rules)
+	r.taken, r.judged = units, judgedIn(units, rules)
 	entries := r.idx.PresetEntries()
 	toldEntries(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, entries)
 	r.joined = link.JoinedPreset(entries, r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })

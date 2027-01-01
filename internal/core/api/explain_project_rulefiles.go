@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -55,7 +56,7 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, r.placedFile(row.Tool, got.Files), want)
+		want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: dir, placed: r.placedFile(row.Tool, got.Files)}, want)
 		if err != nil {
 			return unknown(err.Error())
 		}
@@ -137,7 +138,7 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 	if _, err := r.preset(ctx); err != nil {
 		return nil, err
 	}
-	want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, placed, want)
+	want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: dir, placed: placed}, want)
 	if err != nil {
 		return nil, err
 	}
@@ -145,6 +146,31 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 	given := r.given(book)
 	r.dropUnjudged(book, tool, target, &want, &got)
 	return checkedWords(given.book(book, dir), tool, target, heldSides{want, got, side}), nil
+}
+
+// sidedWant is want, the release's side of t's tool, as check holds the config
+// at to it: each key stated apart as the side the folder
+// follows has it, and each value the pin gives. preset has been asked.
+func (r *projectRead) sidedWant(ctx context.Context, t toolReader, side explainSide, book model.Book, at configAt, want toolConfig) (toolConfig, error) {
+	if side.apart != nil {
+		var bs []audit.Binding
+		for _, rule := range book.Rules {
+			if !slices.ContainsFunc(r.taken, func(u unit) bool {
+				return within(u.dir, at.folder) && u.scope.Applies(rule).Verdict == project.InScope
+			}) {
+				continue
+			}
+			for _, bd := range rule.Bindings {
+				bs = append(bs, audit.Binding{Rule: string(rule.ID), Tool: bd.Tool, Key: bd.Key})
+			}
+		}
+		at.followed = side.apart.followed(book, t.manifest.Tool, model.TargetType(at.target), bs)
+		var err error
+		if want, err = side.apart.asFollowed(ctx, t, at.target, at.followed, want); err != nil {
+			return want, err
+		}
+	}
+	return side.changed.asGiven(ctx, t, at, want)
 }
 
 // dropUnjudged takes from the two sides of tool at target what check takes
