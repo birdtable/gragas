@@ -13,7 +13,7 @@ permissions:
 
 env:
   # The one line that names the gragas walked.
-  GRAGAS_SHA: 92747e1c01d2e13f823de159328c31ed11799beb
+  GRAGAS_SHA: a1cc86b5f1c2daaa8fefad96267651a283905211
   # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
   RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
 
