@@ -44,7 +44,7 @@ type projectBooked struct {
 	// checkers says where the checker code of an entry stands.
 	checkers checkerSite
 	// modules reads the project's module, for a place filled as imports
-	modules func(string) (string, error)
+	modules placedIn
 }
 
 // bookedAt is what the build of the project at l is made from: of, which holds

@@ -97,7 +97,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{levels: l.Levels(), day: date, book: rep.Book, bundles: p.Bundles, exempt: underFormer(liveRowsAt(repo, date), rep.Book.Rules), show: show, pinned: l.Pin.Places, judged: followed,
-			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l), commands: ask.Tiers.commandPlaces(), nested: nested.Projects,
+			modules: standingAt(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l), commands: ask.Tiers.commandPlaces(), nested: nested.Projects,
 			ci: packageLines{words: ask.Readers.Words.read, places: ask.Tiers.table.Wired[string(model.WiringCI)]}, given: givenBy(l.PinPath, l.Folder, l.Pin, rep.Book, date),
 			pinOut: pinLeftOut(rep.Book, l.Folder, project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, date)}
 		var said []audit.Source
@@ -207,7 +207,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	bare, stricter, recorded, weaker, off, ownNames := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}, map[ownWeaker]bool{}, map[string]bool{}, map[string]string{} // off: the tools built to no file, which CI is asked no command of
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{ownNames: ownNames, ports: p, said: &waits, modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, weakerSeen: weaker, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{ownNames: ownNames, ports: p, said: &waits, modules: standingAt(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, weakerSeen: weaker, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	out.Exempt = slices.Insert(out.Exempt, waitsAt, waitsSaid(waits, date)...)
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep, out)

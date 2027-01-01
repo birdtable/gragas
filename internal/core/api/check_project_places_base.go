@@ -243,7 +243,7 @@ func placeIDs(fills any) []string {
 	var ids []string
 	for _, v := range lines {
 		if text, ok := v.(string); ok {
-			id, _, _ := strings.Cut(strings.TrimPrefix(link.PlaceNamed(text), "!"), ".")
+			id, _, _ := strings.Cut(link.PlaceNamed(text), ".")
 			ids = append(ids, id)
 		}
 	}

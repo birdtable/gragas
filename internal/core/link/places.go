@@ -27,6 +27,9 @@ type Place struct {
 	// project, for a fill that names the place with |imports. Nil where no
 	// module can be read, and such a fill is then an error.
 	Import func(folder string) (string, error)
+	// Below is the folder the project lies in below the repository's root, for a
+	// fill that names the place with |base-path.
+	Below string
 	// Own is true where a set takes groups the project names beside the known
 	// ones.
 	Own bool
@@ -73,8 +76,9 @@ type spot struct {
 
 // Fill puts the values of places into options at the spots fills names, each a
 // JSON pointer into the options to a place's id, a set's group as id.group,
-// with "!" in front where each value is excluded, or with |files or |imports
-// behind where the tool takes a folder another way. A set that takes groups of
+// with "!" in front where each value is excluded, with |files or |imports
+// behind where the tool takes a folder another way, and |base-path behind an
+// excluded one where it takes it from the repository's root. A set that takes groups of
 // the project's own is named by its bare id too: an option or a key takes the
 // mapping of its groups. A pointer goes through
 // mappings, at most five steps: a whole option or a key of a mapping takes the
@@ -199,7 +203,7 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 		return spot{}, Place{}, err
 	}
 	if suffixed {
-		if err := s.suffix(suffix, place.Import); err != nil {
+		if err := s.suffix(suffix, place); err != nil {
 			return spot{}, Place{}, err
 		}
 	}
