@@ -106,11 +106,15 @@ func checkedWithDeny(t *testing.T, member string, more map[string]string, fills 
 // is then that folder.
 func projectWithDeny(t *testing.T, folder, member string, more map[string]string, fills map[string]any, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) (port.Ports, model.Root, coreapi.ProjectAsk) {
 	t.Helper()
-	return projectWithBook(t, denyAt{folder, member}, more, fills, func(*model.Book) {}, set...)
+	return projectWithBook(t, denyAt{folder: folder, member: member}, more, fills, func(*model.Book) {}, set...)
 }
 
-// denyAt is the folder a project lies in and what its pin names.
-type denyAt struct{ folder, member string }
+// denyAt is the folder a project lies in, what its pin names, and the files
+// somebody edited after gragas placed them, by their new text.
+type denyAt struct {
+	folder, member string
+	edited         map[string]string
+}
 
 // projectWithBook is projectWithDeny of a book that change has had its say in.
 func projectWithBook(t *testing.T, at denyAt, more map[string]string, fills map[string]any, change func(*model.Book), set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) (port.Ports, model.Root, coreapi.ProjectAsk) {
@@ -141,6 +145,7 @@ func projectWithBook(t *testing.T, at denyAt, more map[string]string, fills map[
 			held[lockPath] = strings.Replace(held[lockPath], `},]`, `}]`, 1)
 		}
 	}
+	maps.Copy(held, at.edited)
 	held[pinFile] = strings.Replace(held[pinFile], `"part:base"`, `"part:base","part:std"`, 1)
 	held[pinFile] = strings.Replace(held[pinFile], `"source":`, member+`"source":`, 1)
 	root = w.Seed("/proj", held)
