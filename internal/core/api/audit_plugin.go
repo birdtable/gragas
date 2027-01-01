@@ -127,6 +127,23 @@ func configTarget(m plugin.Tool) plugin.Target {
 	return plugin.TargetSource
 }
 
+// firstConfig is the name and text of the request's first config, both empty
+// where it has none.
+func (a AuditPlugins) firstConfig(in plugin.PlanRequest) (string, []byte, error) {
+	if len(in.Config) == 0 {
+		return "", nil, nil
+	}
+	c := in.Config[0]
+	if c.Data == nil || c.Data.Text == nil {
+		return "", nil, fmt.Errorf("%s: the config holds no text", c.Path)
+	}
+	name := c.Path
+	if a.released {
+		name = path.Join(a.folder, name)
+	}
+	return name, []byte(*c.Data.Text), nil
+}
+
 // read is the plugin's entries over the request's config, in a read run of its
 // own whose close is written whatever ends the read. The plugin is closed after.
 func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, project bool, in plugin.PlanRequest) (out plugin.EntriesResponse, err error) {
@@ -138,16 +155,9 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 	if in.Target == "" {
 		in.Target = configTarget(p.Manifest())
 	}
-	name, data := "", []byte(nil)
-	if len(in.Config) > 0 {
-		c := in.Config[0]
-		if c.Data == nil || c.Data.Text == nil {
-			return plugin.EntriesResponse{}, fmt.Errorf("%s: the config holds no text", c.Path)
-		}
-		name, data = c.Path, []byte(*c.Data.Text)
-		if a.released {
-			name = path.Join(a.folder, name)
-		}
+	name, data, err := a.firstConfig(in)
+	if err != nil {
+		return plugin.EntriesResponse{}, err
 	}
 	// reads side by side share one run, which the one who started them ends
 	shared := a.shared
