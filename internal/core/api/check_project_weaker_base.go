@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -26,7 +27,14 @@ type recordAtBase struct {
 // tool the base's record does not name may be written whole.
 func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now project.WeakerRecord, here bool) recordAtBase {
 	unheld := func(why string) {
-		c.unchecked("whether " + file + " gained a line, raised a count or lost a tool since the merge base was not checked: " + c.say(why))
+		msg := "whether " + file + " gained a line, raised a count or lost a tool since the merge base was not checked: " + c.say(why)
+		// a record with counts of old findings, or one that is gone, may have
+		// one that grew
+		if c.counts.rule == "" || here && len(now.FindingTools) == 0 {
+			c.unchecked(msg)
+			return
+		}
+		c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: audit.Unjudged(audit.KeyBaselines, msg).String(), Counted: c.counts.must})
 	}
 	data, why, based, linked := fileAtBase(ctx, c.l, file, c.ask)
 	switch {
@@ -136,6 +144,7 @@ func (c *placedCheck) raised(file, tool string, was, now []model.BaselineRow) {
 		f := gateFinding(model.GateToolConfig, "record "+c.say(g.Rule), file, 0,
 			file+" counts "+strconv.Itoa(g.Now)+" of "+c.say(g.Rule)+" in "+c.say(g.Path)+", where the merge base counted "+before,
 			"put the count back in "+file+": a count only goes down")
+		f = ruleFinding(c.counts.rule, f)
 		f.New = true
 		c.out.Findings = append(c.out.Findings, f)
 	}

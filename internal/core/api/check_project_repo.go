@@ -104,8 +104,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 func unjudgedKeys(rules map[string]string, released bool, must []string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
-		// the baseline checks say under this key what they could not judge
-		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
+		// the record's check says under the baselines key what it could not judge
+		if k == audit.KeyBaselines || released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
 			continue
 		}
 		if !slices.Contains(repoKeys(), k) {
@@ -144,6 +144,18 @@ func repoRules(b model.Book, parts []string) map[string]string {
 		}
 	}
 	return RepoRulesOf(out)
+}
+
+// boundKey is the rule that binds a key of the program, none where no rule of
+// the parts does, and whether a must rule does.
+type boundKey struct {
+	rule string
+	must bool
+}
+
+// keyOf is how the rules of the parts bind key.
+func keyOf(b model.Book, parts []string, key string) boundKey {
+	return boundKey{rule: repoRules(b, parts)[key], must: slices.Contains(mustKeys(b, parts), key)}
 }
 
 // mustKeys is the keys of the program a must rule of the parts binds at rung 0.

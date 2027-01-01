@@ -189,6 +189,7 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 	}{
 		{"beside a bound check, one row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.7", "active", "gragas", "replace")), "go", true, 1},
 		{"bound alone, one row and no file read", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "replace")), "go", false, 1},
+		{"the baselines key, which the record's check judges", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "baselines")), "go", false, 0},
 		{"a proposed rule, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "proposed", "gragas", "replace")), "go", false, 0},
 		{"a part the pin does not name, no row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "active", "gragas", "replace")), "ts", false, 0},
 	} {
@@ -204,6 +205,9 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 		rows := rowSaying(got, "replace")
 		if len(rows) != c.want || (c.want == 1 && (rows[0].Msg != row || rows[0].Tool != "")) {
 			t.Errorf("%s: the rows about replace are %+v; want %d, saying %q with no check behind it", c.name, rows, c.want, row)
+		}
+		if rows := rowSaying(got, "baselines key"); len(rows) != 0 {
+			t.Errorf("%s: the rows about baselines are %+v; want none", c.name, rows)
 		}
 		if len(got.Findings) != 0 || got.Word() != model.Done {
 			t.Errorf("%s: findings %+v, ended %q; want none and done", c.name, got.Findings, got.Word())
