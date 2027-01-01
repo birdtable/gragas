@@ -155,7 +155,7 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 	}
 	held, err := medium.Held(ctx, want.Source, want.Version)
 	fresh := false
-	if errors.Is(err, port.ErrNotFetched) {
+	if errors.Is(err, port.ErrNotFetched) || errors.Is(err, port.ErrCacheUnread) {
 		held, err = medium.Release(ctx, want.Source, want.Version)
 		fresh = true
 	}

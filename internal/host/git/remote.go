@@ -1,6 +1,7 @@
 package git
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/hex"
@@ -264,7 +265,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	// read by gitrun, before the first verb that reads objects
 	commit, err := g.cacheResolve(ctx, repo, ref)
 	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
-		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
+		return "", g.noCachedTag(from, t.text, repo)
 	}
 	if err != nil {
 		return "", err
@@ -276,6 +277,27 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 		return "", fmt.Errorf("%w: the tag %s of %s has no folder in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	return model.Root(folder), nil
+}
+
+// noCachedTag is what a read of the cache answers for a tag git resolved to
+// nothing in repo: port.ErrNotFetched when repo holds no ref of it, and else
+// port.ErrCacheUnread, since git says nothing too of a ref it cannot read and
+// of one whose commit is gone.
+func (g *Git) noCachedTag(from, tag, repo string) error {
+	name := "refs/tags/" + tag
+	_, err := os.Lstat(filepath.Join(repo, filepath.FromSlash(name)))
+	if errors.Is(err, fs.ErrNotExist) {
+		var packed []byte
+		packed, err = os.ReadFile(filepath.Join(repo, "packed-refs"))
+		if errors.Is(err, fs.ErrNotExist) || err == nil && !bytes.Contains(packed, []byte(" "+name+"\n")) {
+			return fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
+		}
+	}
+	if err == nil {
+		err = errors.New("the tag is there and git read no commit from it")
+	}
+	what := fmt.Sprintf("the releases cache could not be read at the tag %s of %s; remove %s and run gragas fetch --apply", tag, clip(g.cfg.Say, []byte(from)), clip(g.cfg.Say, []byte(repo)))
+	return marked{g.failed(what, err), port.ErrCacheUnread}
 }
 
 // tagInfo answers the commit and the message of the tag of from, as the
@@ -314,7 +336,7 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	}
 	commit, err := g.cacheResolve(ctx, repo, ref)
 	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
-		return model.TagInfo{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
+		return model.TagInfo{}, g.noCachedTag(from, t.text, repo)
 	}
 	if err != nil {
 		return model.TagInfo{}, err
