@@ -149,13 +149,15 @@ func repoRules(b model.Book, parts []string) map[string]string {
 // boundKey is the rule that binds a key of the program, none where no rule of
 // the parts does, and whether a must rule does.
 type boundKey struct {
-	rule string
-	must bool
+	rule        string
+	must, trial bool
 }
 
 // keyOf is how the rules of the parts bind key.
 func keyOf(b model.Book, parts []string, key string) boundKey {
-	return boundKey{rule: repoRules(b, parts)[key], must: slices.Contains(mustKeys(b, parts), key)}
+	out := boundKey{rule: repoRules(b, parts)[key], must: slices.Contains(mustKeys(b, parts), key)}
+	out.trial = slices.ContainsFunc(b.Rules, func(r model.Rule) bool { return string(r.ID) == out.rule && r.Status == model.Trial })
+	return out
 }
 
 // mustKeys is the keys of the program a must rule of the parts binds at rung 0.

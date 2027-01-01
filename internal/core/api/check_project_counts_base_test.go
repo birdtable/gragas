@@ -76,17 +76,22 @@ func TestTheRecordIsReadWhereTheCheckEndsEarly(t *testing.T) {
 func bindsBaselines(t *testing.T, strength string) func(string) string {
 	t.Helper()
 	standin := boundStandin(t)
+	status := "active"
+	if strength == "trial" {
+		strength, status = "must", "trial"
+	}
 	return func(book string) string {
 		t.Helper()
 		const rules = `"rules": [`
-		return strings.Replace(standin(book), rules, rules+`{"id": "go.ratchets.4", "statement": "Counts only shrink.", "strength": "`+strength+`", "status": "active",
+		return strings.Replace(standin(book), rules, rules+`{"id": "go.ratchets.4", "statement": "Counts only shrink.", "strength": "`+strength+`", "status": "`+status+`",
 			"reasoning": {}, "origin": "authored", "scope": {"parts": ["go"]},
 			"bindings": [{"tool": "gragas", "target": "source", "key": "baselines", "value": true, "severity": "error", "rung": 0, "run_point": "commit"}]},`, 1)
 	}
 }
 
 // TestAGrownCountIsAFindingOfTheBaselinesKey: a count above the merge base's
-// is a finding of the rule that binds the baselines key, and with no merge
+// is a finding of the rule that binds the baselines key, and of none where
+// that rule is on trial, and with no merge
 // base check says under that key that it could not judge. A record with no
 // count of old findings, and one whose counts did not grow, say neither.
 // Risk: the rule is in force and nothing is said under it.
@@ -103,11 +108,14 @@ func TestAGrownCountIsAFindingOfTheBaselinesKey(t *testing.T) {
 	}{
 		"a raised count":                  {record: tool + row("4"), base: tool + row("3"), strength: "must", grown: true},
 		"a raised count of a should rule": {record: tool + row("4"), base: tool + row("3"), strength: "should", grown: true},
-		"as at the base":                  {record: tool + row("3"), base: tool + row("3"), strength: "must"},
-		"no merge base":                   {record: tool + row("3"), strength: "must", unsure: true},
-		"no merge base, a should rule":    {record: tool + row("3"), strength: "should", unsure: true},
-		"no merge base and no counts":     {record: otherTool, strength: "must"},
-		"no record":                       {strength: "must"},
+		// a rule on trial turns off nothing that fails with no rule at all
+		"a raised count, the rule on trial": {record: tool + row("4"), base: tool + row("3"), strength: "trial", grown: true},
+		"as at the base":                    {record: tool + row("3"), base: tool + row("3"), strength: "must"},
+		"no merge base":                     {record: tool + row("3"), strength: "must", unsure: true},
+		"no merge base, a should rule":      {record: tool + row("3"), strength: "should", unsure: true},
+		"no merge base, on trial":           {record: tool + row("3"), strength: "trial", unsure: true},
+		"no merge base and no counts":       {record: otherTool, strength: "must"},
+		"no record":                         {strength: "must"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -119,11 +127,17 @@ func TestAGrownCountIsAFindingOfTheBaselinesKey(t *testing.T) {
 				base = map[string]string{weakerFile: c.base}
 			}
 			got := weakerChecked(t, files, base, bindsBaselines(t, c.strength))
-			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return f.Rule == "go.ratchets.4" })
+			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "where the merge base counted") })
 			if (at >= 0) != c.grown {
-				t.Errorf("a finding of the rule: %v, want %v: %+v", at >= 0, c.grown, got.Findings)
-			} else if at >= 0 && (got.Findings[at].Advisory || !got.Findings[at].New || !strings.Contains(got.Findings[at].Msg, "where the merge base counted")) {
-				t.Errorf("the finding %+v: want it failing, of the grown count", got.Findings[at])
+				t.Errorf("a finding of the grown count: %v, want %v: %+v", at >= 0, c.grown, got.Findings)
+			} else if at >= 0 {
+				want := model.RuleID("go.ratchets.4")
+				if c.strength == "trial" {
+					want = ""
+				}
+				if f := got.Findings[at]; f.Advisory || !f.New || f.Rule != want {
+					t.Errorf("the finding %+v: want it failing, of the rule %q", f, want)
+				}
 			}
 			rows := rowsWith(got, "baselines")
 			if (len(rows) > 0) != c.unsure {
