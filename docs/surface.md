@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:72b4a96b60530d6a6d3c0de33a232b521d2a41b9c7177f8011e329c82468941f`
+Listing digest: `sha256:76245a5f52a21554b183dbd4ff8070b853ece986914dc1e28a553c2696c15868`
 
-Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
+Listing sum: `cef4467699aeb8002acad3befb3fe83f534fafec267baa0a12a6acad607c7d19`
 
 ## internal/port
 
-217 exported names.
+218 exported names.
 
 - `Answers` (type) **internal**: `interface{}` - Answers is where a check keeps what a plugin's module answered to plan, entries, compare and build, for a later run to decode and judge again.
 - `Answers.Answered` (method) **internal**: `func(m plugin.Tool) bool` - Answered is whether an earlier run kept an answer of the module of m, whatever it was asked.
@@ -192,6 +192,7 @@ Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 - `SoleName` (const) **internal**: `Names = iota` - SoleName reads a file only by its one name, and refuses one with more.
 - `StepRunner` (type) **internal**: `interface{}` - StepRunner is the steps of one read, bound to one scope (Steps.Bind): the manifest's grants, the root, the scratch folder and the floor.
 - `StepRunner.Granted` (method) **internal**: `func(s plugin.Step) error` - Granted answers nil for a read, and for a run whose program is one of the manifest's grants; one that is not matches ErrGrant.
+- `StepRunner.LeftOut` (method) **internal**: `func() string` - LeftOut says which folders of the PATH the runs of this read were given without because each is not trusted, cannot be judged or has a form no PATH keeps, and why: text to put after what a report says of a run that failed, and with nothing else.
 - `StepRunner.Ready` (method) **internal**: `func(ctx context.Context, round int, steps []plugin.Step) (Readied, int, error)` - Ready readies the steps of round round to be started side by side, for a plan that says they don't depend on each other.
 - `StepRunner.Run` (method) **internal**: `func(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error)` - Run runs or reads step s, the step-th of round round, and answers what it gave: a run's exit code, its stdout and stderr of at most plugin.MaxStream bytes each, cut true when either reached it (and no exit code then), and the files it named to collect that it wrote; a read's files.
 - `StepRunner.Tool` (method) **internal**: `func() model.Found` - Tool is the program of the grant whose id is the manifest's tool, as Bind found it: its absolute path and the version it printed, which a plan request carries as tool_version.
@@ -2938,3 +2939,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3c32d020b8b2de0a4b2f50b3cd9194337134a2df07e3a94af25cb5ebcf753dc6` model.ProjectWiring gains NoPackageLine (json no_package_line, omitempty), the configs whose path a line cannot hold, and model.PluginApproval gains RunLineConfig (json run_line_config, omitempty), the line a plugin gives for running its tool on one config below the root (the feature run-line-config). Experimental.
 - step `bb9d78dc2f369b9064edc37ac1038a8de87d655ec3f62217b78ee5916854814c` model.Copied gains Whole, which keeps every line unbroken at any width, for a command a person pastes. Internal.
 - step `453f8e48a273fd3815d4c336966a66d0c3934679c56ad49bc65ab04ff165dd49` port gains ErrCacheUnread, what Medium's Held matches for a tag the releases cache holds and could not read. Internal.
+- step `f987898d5be683fd2989738259e08653b32be899cc5289d97368ca70b3877e2f` port.StepRunner.LeftOut says which folders of the PATH a read's runs were given without and why, so a report of a failed run can name them; internal

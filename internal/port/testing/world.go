@@ -94,6 +94,7 @@ type World struct {
 	binaries   map[string]string
 	tryCommand func(model.TryCommand) (model.Output, error)
 	steps      map[string]plugin.Result
+	leftOut    string
 	// folders is, for a scratch folder's path, how often ReplaceFolder put
 	// another folder there.
 	folders map[string]int

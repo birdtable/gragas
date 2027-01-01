@@ -114,6 +114,9 @@ func (t *Tool) judged(target, script string, in within) error {
 type within struct {
 	path string
 	root model.Root
+	// leftOut is each folder the PATH was made without that the project does
+	// not hold, with why (pinnedPath).
+	leftOut []string
 }
 
 // within is the PATH and root a find for root, pinned or not, runs with.
@@ -121,7 +124,8 @@ func (t *Tool) within(root model.Root, pinned bool) within {
 	if !pinned {
 		return within{path: t.cfg.Path}
 	}
-	return within{path: t.pinnedPath(root), root: root}
+	path, leftOut := t.pinnedPath(root)
+	return within{path: path, root: root, leftOut: leftOut}
 }
 
 // empty is whether w is a pinned find's and its PATH keeps no folder:
@@ -139,23 +143,38 @@ func (w within) empty() bool { return w.root != "" && w.path == "" }
 // never one the project holds. A folder is absolute by filepath.IsAbs and its
 // volume, as pathFault judges: on Windows C:\Go\bin is kept in
 // the form the PATH gives it, compared with root in its slash form, and
-// \bin or C:bin is left out as relative.
-func (t *Tool) pinnedPath(root model.Root) string {
-	var kept []string
+// \bin or C:bin is left out as relative. It answers too, in PATH order, each
+// folder it left out that the project does not hold and why, for a run that
+// fails to say (port.StepRunner's LeftOut).
+func (t *Tool) pinnedPath(root model.Root) (string, []string) {
+	var kept, leftOut []string
+	leave := func(why string) {
+		if said := why + ", so it is left out"; !slices.Contains(leftOut, said) {
+			leftOut = append(leftOut, said)
+		}
+	}
 	// Split at every list separator and keep each part as written: filepath.SplitList
 	// on Windows reads a quoted part as one and strips its quotes, so a folder the
 	// PATH wrote with a quote would reach pathFolder without one and be kept.
 	for dir := range strings.SplitSeq(t.cfg.Path, string(filepath.ListSeparator)) {
+		what := "the folder " + hosttrust.Quote(dir) + " of the PATH a run is given"
 		slash, ok := pathFolder(dir)
 		if !ok {
+			leave(what + " " + pathForm(dir))
 			continue
 		}
-		if in, err := t.folderInRoot(slash, root, "the folder "+hosttrust.Quote(dir)+" of the PATH a run is given"); err != nil || in {
+		in, err := t.folderInRoot(slash, root, what)
+		if r, ok := errors.AsType[*Refused](err); ok {
+			leave(strings.TrimSuffix(r.Observed(), notRun))
+		} else if err != nil {
+			leave(what + " cannot be compared with the root: " + err.Error())
+		}
+		if err != nil || in {
 			continue
 		}
 		kept = append(kept, dir)
 	}
-	return strings.Join(kept, string(filepath.ListSeparator))
+	return strings.Join(kept, string(filepath.ListSeparator)), leftOut
 }
 
 // pathFolder is a folder of the PATH in the slash form a root is compared
@@ -166,10 +185,25 @@ func (t *Tool) pinnedPath(root model.Root) string {
 // run is in. A quote is read as part of one folder on one system and kept as
 // a letter on another, so the folder is left out on every system.
 func pathFolder(dir string) (string, bool) {
-	if strings.ContainsRune(dir, filepath.ListSeparator) || strings.ContainsRune(dir, '"') || !filepath.IsAbs(dir) || slices.Contains(strings.Split(filepath.ToSlash(dir), "/"), "..") {
+	if pathForm(dir) != "" {
 		return "", false
 	}
 	return filepath.ToSlash(filepath.Clean(dir)), true
+}
+
+// pathForm is what in dir's form keeps it off a pinned PATH, "" for none.
+func pathForm(dir string) string {
+	switch {
+	case strings.ContainsRune(dir, filepath.ListSeparator):
+		return "holds the list separator in its name"
+	case strings.ContainsRune(dir, '"'):
+		return "holds a double quote in its name"
+	case !filepath.IsAbs(dir):
+		return "is relative"
+	case slices.Contains(strings.Split(filepath.ToSlash(dir), "/"), ".."):
+		return "has a .. segment"
+	}
+	return ""
 }
 
 // emptyPinnedPath is why a pinned find, or a run of what one answered, has

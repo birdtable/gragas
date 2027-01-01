@@ -133,7 +133,7 @@ func (t *Tool) locateGrant(ctx context.Context, root, folder model.Root, g grant
 		}
 		got, err := t.versionBy(ctx, root, f, versionAsk{name: g.id, runs: g.runs(), want: cmp.Or(p.want, g.versions), argv: g.argv, pattern: g.pattern, env: in.path})
 		if err != nil {
-			return model.Found{}, err
+			return model.Found{}, withLeftOut(err, in.leftOut)
 		}
 		if err := g.holds(p, cmp.Or(f.Script, f.Path), got); err != nil {
 			return model.Found{}, err

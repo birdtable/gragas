@@ -52,6 +52,8 @@ type bound struct {
 	stood []stood
 	mu    sync.Mutex
 	found map[string]model.Found
+	// leftOut is what LeftOut answers, kept as a run is started.
+	leftOut []string
 }
 
 // Bind is the runner of the steps of one read under s (port.Steps). A scope
@@ -101,6 +103,21 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 
 // Tool is the program of the manifest's tool, as Bind found it.
 func (b *bound) Tool() model.Found { return b.tool }
+
+// LeftOut is port.StepRunner's.
+func (b *bound) LeftOut() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return leftOutSaid(b.leftOut)
+}
+
+// starting keeps for LeftOut what the PATH of the run about to start was made
+// without.
+func (b *bound) starting(in within) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.leftOut = in.leftOut
+}
 
 // Granted answers nil for a read, and for a run whose program is one of the
 // manifest's grants; port.ErrGrant for one that is not. It looks for nothing.
@@ -186,6 +203,7 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	if err != nil {
 		return plugin.Result{}, err
 	}
+	b.starting(j.path)
 	out, err := b.t.start(ctx, l)
 	return stepResult(root, r.Collect, out, err)
 }
