@@ -4,7 +4,7 @@
 # set up by the functions of birdtable/rulebook's .github/ci, at the commit the workflow names. It approves plugins, so
 # it runs on a GitHub-hosted runner alone. It may end red: the red lines are what it is for.
 #
-# usage, from the rulebook checkout's root: bash walk-netblock.sh <setup|plain|said|with|back> <web|cli|goparts>
+# usage, from the rulebook checkout's root: bash walk-netblock.sh <control|setup|plain|said|with|back> <web|cli|goparts>
 # The variables and functions of the sourced files, and the phases called by name, are more than the shell check sees.
 # shellcheck disable=SC1091,SC2034,SC2154,SC2329
 set -euo pipefail
@@ -15,6 +15,8 @@ guard walk-netblock.sh
 phase=${1:?the phase}
 project=${2:?web, cli or goparts}
 work=${RUNNER_TEMP:?}/walk-netblock
+# the control, main's gragas, has every file of its own
+[ "$phase" != control ] || work=$work-control
 root=$PWD
 p=$work/project
 home=$work/home-project
@@ -161,9 +163,13 @@ back() {
 	commit_through_hook back
 }
 
-if [ "$phase" = setup ]; then
+if [ "$phase" = setup ] || [ "$phase" = control ]; then
 	# not through the || below, which would turn errexit off inside it
 	setup
+	if [ "$phase" = control ]; then
+		run_check plain
+		echo "CONTROL: gragas ${GRAGAS_SHA}, without the setting: the first check ends $code"
+	fi
 	exit
 fi
 # shellcheck disable=SC1091 # written by setup on this runner

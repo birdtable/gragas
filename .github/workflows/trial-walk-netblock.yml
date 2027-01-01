@@ -13,7 +13,7 @@ permissions:
 
 env:
   # The one line that names the gragas walked.
-  GRAGAS_SHA: 8fa5f0c0e64789ebf394eff72e8346f014f5d09d
+  GRAGAS_SHA: 02a288f16a3c1e3472dda819e2bb6cf9761eeb09
   # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
   RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
 
@@ -56,6 +56,14 @@ jobs:
       # the block needs a user namespace, which this image restricts by default
       - name: user namespaces for the block
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # the same first check by main's gragas, in folders of its own: printed, and it judges nothing
+      - name: control, main without the setting
+        if: matrix.project == 'web'
+        continue-on-error: true
+        env:
+          GRAGAS_SHA: dc459a01e4a4eaf849cba58407038649ffb38f3c
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" control ${{ matrix.project }}
       - name: gragas built, and the project set up from an empty folder
         working-directory: ${{ runner.temp }}/rulebook-src
         run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" setup ${{ matrix.project }}
