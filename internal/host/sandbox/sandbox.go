@@ -177,6 +177,15 @@ func (s *Sandbox) fill(ctx context.Context, top *os.Root, dir string, p model.Pr
 	return s.startCheck(ctx, dir)
 }
 
+// Floor is sandboxed with the sandbox setting netblock, which holds every
+// program of a tool, and isolated otherwise (port.Sandbox).
+func (s *Sandbox) Floor() model.Level {
+	if s.cfg.Block {
+		return model.Sandboxed
+	}
+	return model.Isolated
+}
+
 // Works runs the start check in a scratch folder of its own, whatever the
 // sandbox setting is (port.Sandbox), and removes the folder. Once a check
 // passed, of Works or of Prepare, it answers nil and makes none. The setting is not

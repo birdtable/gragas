@@ -180,7 +180,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
-		if err != nil && name != "" {
+		// With every program held, the level is not the missing statement's.
+		if err != nil && name != "" && r.sandbox.Floor() != model.Sandboxed {
 			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
@@ -276,9 +277,10 @@ func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir str
 	return c
 }
 
-// atLeast raises a read of the project's files to the sandboxed level.
+// atLeast raises a read of the project's files, and any read where the
+// settings hold every program, to the sandboxed level.
 func (r pluginRead) atLeast(floor plugin.Level, level model.Level) (plugin.Level, model.Level) {
-	if r.project {
+	if r.project || r.sandbox.Floor() == model.Sandboxed {
 		return plugin.LevelSandboxed, model.Sandboxed
 	}
 	return floor, level

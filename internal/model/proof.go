@@ -100,3 +100,7 @@ type CellKey struct {
 
 // Key is the key of c.
 func (c Cell) Key() CellKey { return CellKey{Binding: c.Binding, ToolVersion: c.ToolVersion} }
+
+// WithoutBlock is the end of a fix said where the sandbox setting netblock
+// holds a program that cannot run behind the block.
+const WithoutBlock = "the settings key sandbox set to none runs a tool without the block, but never a tool whose config counts as code, as go's does: that one has no way"

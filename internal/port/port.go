@@ -825,6 +825,12 @@ type Sandbox interface {
 	// which may be lower than asked. No fixtures is an empty folder. A level
 	// the platform cannot reach matches ErrUnavailable and makes no folder.
 	Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error)
+	// Floor is the level below which no program of a tool runs, as the
+	// settings say: model.Sandboxed with the sandbox setting netblock, and
+	// model.Isolated otherwise. It says nothing of whether this machine can
+	// reach it, which Prepare answers. A caller that chooses a level raises it
+	// to this one before it reads it, so a result says the level it ran at.
+	Floor() model.Level
 	// Release removes a scratch folder Prepare answered, an absolute folder, and every file in
 	// it. A folder that is already gone is not an error; one that cannot be
 	// removed is, and the zero model.Scratch is refused.

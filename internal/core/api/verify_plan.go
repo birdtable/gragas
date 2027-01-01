@@ -107,7 +107,7 @@ func planVerify(ctx context.Context, p port.Ports, start, pinFile string, ask ve
 		out.plan.Jobs[i].Trees = takesTrees(served[j.Tool].Manifest())
 	}
 	jobs := proveWriting{p: p, served: served}.byName(out.plan.Jobs)
-	out.plan.Jobs = verifyLevels(p.FileNames, jobs, func(tool string) plugin.Tool { return served[tool].Manifest() })
+	out.plan.Jobs = verifyLevels(p.FileNames, p.Sandbox.Floor(), jobs, func(tool string) plugin.Tool { return served[tool].Manifest() })
 	out.cells, out.faults, err = verifyRun(ctx, p, l.Root, served, out.plan.Jobs, ask)
 	if err != nil {
 		return verifyPlanned{}, err

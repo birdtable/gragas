@@ -329,13 +329,20 @@ func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func()
 // machine lacks, and the step is not ready.
 func (b *bound) level(asked *plugin.Level) (plugin.Level, error) {
 	floor, reached := b.scope.Floor, plugin.Level(b.scope.Scratch.Level)
+	if b.t.cfg.Block {
+		// the setting netblock holds every program, whatever the caller bound
+		floor = plugin.LevelSandboxed
+	}
 	level := floor
 	if asked != nil && rank(*asked) > rank(floor) {
 		level = *asked
 	}
 	if rank(level) > rank(reached) {
-		return "", notReady("the step runs at the level "+string(level)+", the higher of the engine's floor "+string(floor)+" and its own, and the scratch folder this read was prepared in reached "+string(reached),
-			"run it on a machine whose sandbox reaches "+string(level))
+		fix := "run it on a machine whose sandbox reaches " + string(level)
+		if b.t.cfg.Block {
+			fix += ". Or: " + model.WithoutBlock
+		}
+		return "", notReady("the step runs at the level "+string(level)+", the higher of the engine's floor "+string(floor)+" and its own, and the scratch folder this read was prepared in reached "+string(reached), fix)
 	}
 	return level, nil
 }

@@ -18,9 +18,10 @@ import (
 // file the tool runs as code (code_configs); and a job of a tool whose manifest
 // does not list those. manifest answers the manifest of a tool's plugin, the
 // zero one for none, which holds the job too. gragas's own job loads nothing and
-// keeps its level. A job held is never lowered again, and jobs itself is left as
+// keeps its level. every is the floor the settings set for every program
+// (port.Sandbox.Floor): sandboxed holds each job of a tool. A job held is never lowered again, and jobs itself is left as
 // it was.
-func verifyLevels(names port.FileNames, jobs []proof.Job, manifest func(tool string) plugin.Tool) []proof.Job {
+func verifyLevels(names port.FileNames, every model.Level, jobs []proof.Job, manifest func(tool string) plugin.Tool) []proof.Job {
 	out := slices.Clone(jobs)
 	for i, j := range out {
 		if j.Level == "" {
@@ -35,7 +36,7 @@ func verifyLevels(names port.FileNames, jobs []proof.Job, manifest func(tool str
 			files[k] = f.Path
 		}
 		_, floor := configsFloor(files, loadsCode(m))
-		if j.Resolve != (model.Link{}) || floor == model.Sandboxed || m.CodeConfigs == nil ||
+		if every == model.Sandboxed || j.Resolve != (model.Link{}) || floor == model.Sandboxed || m.CodeConfigs == nil ||
 			slices.ContainsFunc(files, func(f string) bool { return namesCodeConfig(names, m.CodeConfigs, f) }) {
 			out[i].Level = model.Sandboxed
 		}
