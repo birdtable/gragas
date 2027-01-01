@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testkit "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/model"
@@ -26,7 +27,18 @@ func TestAScratchFolderIsNamedAsTheSystemNamesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	names := map[string]string{"as the system spells the temp folder": filepath.Join(top, "cache")}
+	// Private answers the folder by its long name, so it is spelled again
+	// from the temp folder as the system hands that out.
+	spelled := testkit.SystemTemp()
+	long, err := sandbox.SystemName(spelled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	below, err := filepath.Rel(long, filepath.Join(top, "cache"))
+	if err != nil || !filepath.IsLocal(below) {
+		t.Fatalf("%s is not below the temp folder %s: %v", top, long, err)
+	}
+	names := map[string]string{"as the system spells the temp folder": filepath.Join(spelled, below)}
 	upper := filepath.Join(top, "CACHE")
 	if there, err := os.Stat(upper); err == nil {
 		here, err := os.Stat(filepath.Join(top, "cache"))
