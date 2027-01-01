@@ -1,0 +1,141 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, on one gragas commit.
+# web names its two places twice over: before a file lies in either, as the rulebook's own try does, and after one does.
+# The control walks the commit below the change the same way and judges nothing. It holds no token that could write and
+# uploads nothing. It may end red: the red lines are what it is for.
+name: trial-walk-named-place
+
+on:
+  push:
+    branches: [walk-named-place]
+
+permissions:
+  contents: read
+
+env:
+  # The gragas walked, and the commit below the change.
+  HEAD_SHA: d0247d54ed9bc1d1204b86712cf80c6f11bb6944
+  BASE_SHA: 8b10edaa7
+  # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
+  RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the walk, written
+        run: |
+          BASE_FULL=$(git rev-parse --verify "$BASE_SHA^{commit}")
+          echo "BASE_FULL=$BASE_FULL" >>"$GITHUB_ENV"
+          cat >"$RUNNER_TEMP/walk.sh" <<'WALK'
+          # usage, from the rulebook checkout's root: bash walk.sh <head|base> <web|cli|goparts> <gragas sha>
+          set -euo pipefail
+          . .github/ci/gragas-tries-lib.sh
+          guard walk.sh
+          . .github/ci/gragas-project.sh
+          side=$1 project=$2 sha=$3
+          work=${RUNNER_TEMP:?}/walk-$side
+          root=$PWD
+          p=$work/project
+          mkdir "$work"
+          build_gragas "$sha"
+          rulebook_source
+          source=$work/build/source
+          # a build from a sha has no version stamp, and calls itself older than the release asks for.
+          engine=v$(jq -er .min_engine "$work/rulebook/rulebook.json")
+          stamped "$work/stamped/gragas" ""
+          gragas=$work/stamped/gragas
+          fetch_tools
+
+          # run_check <stage>: check's screen and its rows that were not checked; its exit code is printed and kept.
+          run_check() {
+            code=0
+            gg "$p" check >"$work/$1.txt" 2>&1 || code=$?
+            cat "$work/$1.txt"
+            gg "$p" check --json >"$work/$1.json" 2>"$work/$1.err" || true
+            jq '.not_checked' "$work/$1.json" || cat "$work/$1.json" "$work/$1.err"
+            echo "WALK $side $project $1: gragas check ended $code"
+          }
+          moved() {
+            committed "$p" "$1"
+            git -C "$p" branch -f base
+          }
+
+          case $project in
+          web)
+            set_up "$p" react all
+            moved set-up
+            run_check no-places
+            name_places "$p"
+            moved named
+            run_check named-no-file
+            mkdir -p "$p/src/views" "$p/src/routes"
+            echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
+            echo "export const home = '/';" >"$p/src/routes/home.ts"
+            moved files
+            ;;
+          cli)
+            set_up "$p" go all
+            moved set-up
+            ;;
+          goparts)
+            set_up "$p" gates all
+            # a project of the part gates names its check folders, or check ends not ready over that alone
+            echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
+            mkdir -p "$p/scripts"
+            echo 'go build ./...' >"$p/scripts/build.sh"
+            # a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
+            echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
+            moved set-up
+            ;;
+          *)
+            echo "no such project: $project"
+            exit 1
+            ;;
+          esac
+          run_check last
+          [ "$code" = 0 ] || { echo "::error::$side $project: the last check ends $code, not 0"; exit 1; }
+          WALK
+      - name: control, the commit below the change
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$RUNNER_TEMP/walk.sh" base ${{ matrix.project }} "$BASE_FULL"
+      - name: the walk
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$RUNNER_TEMP/walk.sh" head ${{ matrix.project }} "$HEAD_SHA"
