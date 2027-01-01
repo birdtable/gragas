@@ -93,6 +93,7 @@ func newAdopter(t *testing.T, plugins string, files map[string]string) *adopter 
 // upgrade where init says to type it. It gives what init --apply said, on one line.
 func (a *adopter) adopt(t *testing.T, part string) string {
 	t.Helper()
+	defer lap(t, "adopt")()
 	args := []string{"init", "--kind", "project", "--rulebook", a.built.name, "--from", a.source.bare,
 		"--version", a.built.version, "--tags", "part:" + part}
 	said := run(t, a.dir, a.env, args...)
@@ -169,6 +170,7 @@ func (a *adopter) shell(t *testing.T, line string) {
 // passes says of each line whether it ends 0.
 func (a *adopter) passes(t *testing.T, lines []string) string {
 	t.Helper()
+	defer lap(t, "passes "+strings.Join(lines, "; "))()
 	var got string
 	for _, line := range lines {
 		out, err := pasted(t, a.dir, a.host, line)
@@ -182,6 +184,7 @@ func (a *adopter) passes(t *testing.T, lines []string) string {
 // matches.
 func (a *adopter) check(t *testing.T, what string, code int, says ...string) string {
 	t.Helper()
+	defer lap(t, "check "+what)()
 	r := run(t, a.dir, a.env, "check")
 	out := r.stdout + r.stderr
 	t.Logf("%s: check ended %d\n%s", what, r.code, out)
@@ -200,6 +203,7 @@ func (a *adopter) check(t *testing.T, what string, code int, says ...string) str
 // check that ends 0.
 func (a *adopter) waived(t *testing.T, rule string) {
 	t.Helper()
+	defer lap(t, "waived "+rule)()
 	ends(t, "waive "+rule, run(t, a.dir, a.env, "waive", rule, "--path", ".", "--reason", "the team keeps its setting",
 		"--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"), 0, "done")
 	ends(t, "preset with the waiver", run(t, a.dir, a.env, "preset", "--apply"), 0, "done")
@@ -409,6 +413,7 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 // typeScriptProject is a TypeScript project with a long ESLint file of its own, its packages installed.
 func typeScriptProject(t *testing.T, plugins string) *adopter {
 	t.Helper()
+	defer lap(t, "typeScriptProject")()
 	const tsconfig = `{"compilerOptions":{"noEmit":true},"include":["src"]}` + "\n"
 	own := ownESLintFile()
 	if n := strings.Count(own, "\n"); n < 400 {
