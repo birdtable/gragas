@@ -1,0 +1,82 @@
+# A throwaway run of one leave case with the real linters, as it is and broken on purpose, on its branch. It is never landed.
+name: try-leave-real
+
+on:
+  push:
+    branches: [try-leave-real-3]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        case:
+          - TestRealPluginsATypeScriptProjectKeepingItsSettingsStillLints
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the plugins at the commit the real-plugin jobs name
+        run: |
+          plugins=$(sed -n 's/^plugins=//p' gate/ci-real-plugins.sh)
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git .gragas/real-plugins
+          git -C .gragas/real-plugins checkout --quiet --detach "$plugins"
+          [ "$(git -C .gragas/real-plugins rev-parse HEAD)" = "$plugins" ]
+      - name: the case
+        env:
+          CASE: ${{ matrix.case }}
+        run: go test -count=1 -v -timeout 6m -run "^${CASE}\$" ./internal/journeys
+
+  red:
+    name: a name missing is seen
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the plugins at the commit the real-plugin jobs name
+        run: |
+          plugins=$(sed -n 's/^plugins=//p' gate/ci-real-plugins.sh)
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git .gragas/real-plugins
+          git -C .gragas/real-plugins checkout --quiet --detach "$plugins"
+          [ "$(git -C .gragas/real-plugins rev-parse HEAD)" = "$plugins" ]
+      - name: break the case on purpose
+        run: |
+          node -e '
+            const fs = require("fs"), f = "internal/journeys/real_leave_test.go";
+            let s = fs.readFileSync(f, "utf8");
+            const sub = (a, b) => { if (!s.includes(a)) throw new Error("missing " + a); s = s.replace(a, () => b); };
+            sub("HasPrefix(install, \"pnpm add \") {", "HasPrefix(install, \"pnpm add \") && !strings.Contains(install, \"@ast-grep/cli\") {");
+            fs.writeFileSync(f, s);'
+      - name: the case is red for its reason
+        run: |
+          red() {
+            if go test -count=1 -v -timeout 6m -run "^$1\$" ./internal/journeys >red.log 2>&1; then cat red.log; echo "$1 passed, and it is broken" >&2; exit 1; fi
+            cat red.log
+            shift
+            for want; do grep -qF "$want" red.log || { echo "not seen: $want" >&2; exit 1; }; done
+          }
+          red TestRealPluginsATypeScriptProjectKeepingItsSettingsStillLints 'ast-grep scan" does not report the planted breach'
