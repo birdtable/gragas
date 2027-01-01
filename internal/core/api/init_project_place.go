@@ -93,6 +93,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
+	o.noteEndings(in, &files)
 	placed, inputs, err := brings.placing(o, files, locked, placeWords{again: o.again, say: o.say, noFresh: true})
 	if err != nil {
 		return nil, model.Plan{}, nil, err
@@ -246,6 +247,7 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		day: o.day, waits: lock.Waits,
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
 			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
+	in.tracks, in.listed = trackedEndings(ctx, o.root, f.OpenHistory)
 	if got.entries != nil {
 		// each check is its own entry's, as at every later build
 		l := project.Loaded{Root: o.root, Pin: f.pin()}

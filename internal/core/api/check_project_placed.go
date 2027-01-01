@@ -101,6 +101,11 @@ type placedCheck struct {
 	lines map[string][]plugin.AddLine
 	// ruled are, by tool and package folder, the rules its build was asked for.
 	ruled map[string]map[string][]string
+	// reads is, by tool built, what its plugin says its tool reads.
+	reads map[string]*plugin.FileEndings
+	// unlinted takes, by rule whose linters read none of its files, those
+	// linters.
+	unlinted map[model.RuleID][]string
 	// off are the tools built to no file.
 	off map[string]bool
 	// tracked lists what the repository tracks.
@@ -186,6 +191,7 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book(), pinned),
 			parted:   partedBy(read.book(), c.l.Folder, project.TakeOf(c.l.Pin, read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			checkers: checkerSiteOf(l, *read, nil)}
+		c.in.tracks, c.in.listed = trackedEndings(ctx, l.Root, c.ask.OpenHistory)
 		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book(), c.in.day)
 	}
 	if err != nil {
@@ -201,12 +207,14 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	c.lines = map[string][]plugin.AddLine{}
 	c.asBuilt = map[string]bool{}
 	c.ruled = map[string]map[string][]string{}
+	c.reads = map[string]*plugin.FileEndings{}
 	if c.off == nil {
 		c.off = map[string]bool{}
 	}
 	c.hookLines(repo, hookTiers(read.book(), packageScopes(ctx, p, l, ask, read.book())))
 	// every other way out of this function leaves unsaid whether all was looked at
 	looked, halt := c.eachTool(ctx, repo)
+	c.sayEndings()
 	c.namedFiles(ctx, repo)
 	c.nearConfigs(ctx)
 	c.dropped()

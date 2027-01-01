@@ -367,7 +367,7 @@ var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 
 // judgeFeatures holds each feature and what needs it to each other.
 func judgeFeatures(m plugin.Tool) error {
-	for _, judge := range []func(plugin.Tool) error{judgeNoProgram, judgeGoModule, judgeCacheFeature, judgeBaselineFeature, judgeAtRepository} {
+	for _, judge := range []func(plugin.Tool) error{judgeNoProgram, judgeGoModule, judgeCacheFeature, judgeBaselineFeature, judgeAtRepository, judgeFileEndings} {
 		if err := judge(m); err != nil {
 			return err
 		}
