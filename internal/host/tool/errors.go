@@ -120,11 +120,13 @@ func withLeftOut(err error, leftOut []string) error {
 }
 
 // leftOutSaid is the text StepRunner.LeftOut answers for leftOut, "" for none.
+// A folder's name comes from the environment, so no control or format character
+// of it is printed as it is: a name with a line break writes no line.
 func leftOutSaid(leftOut []string) string {
 	if len(leftOut) == 0 {
 		return ""
 	}
-	return "; " + strings.Join(leftOut, "; ")
+	return "; " + model.Shown(strings.Join(leftOut, "; "))
 }
 
 // StepNotReady is a step whose program, at a version its grant serves, or

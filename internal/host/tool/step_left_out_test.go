@@ -3,6 +3,7 @@ package tool_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,7 +26,7 @@ func leftOutPath(t *testing.T, root model.Root) (open, inside, pathEnv string) {
 		}
 	}
 	trusttest.Loosen(t, open, trusttest.OthersWrite)
-	return open, inside, pathList(open, "relative", inside, pathFolder())
+	return open, inside, pathList(open, "rela\ntive", inside, pathFolder())
 }
 
 // TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout: after a run, each
@@ -35,7 +36,7 @@ func leftOutPath(t *testing.T, root model.Root) (open, inside, pathEnv string) {
 func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 	t.Parallel()
 	for _, ownPlace := range []bool{false, true} {
-		s, _, prog := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.Exit(3))
+		s, _, prog := steps(t, model.Isolated, plugin.LevelIsolated, &notes{}, fake.PrintEnv("PATH"), fake.Exit(3))
 		open, inside, pathEnv := leftOutPath(t, s.Root)
 		tl := tool.New(tool.Config{Paths: map[string]map[string]string{string(s.Root): {"lint-a@1.2.3": prog}}, Path: pathEnv, Lang: "C", VersionWait: versionWait})
 		s.OwnPlace = ownPlace
@@ -43,8 +44,13 @@ func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 		if got := r.LeftOut(); got != "" {
 			t.Errorf("before a run, own place %v: %q", ownPlace, got)
 		}
-		if _, err := r.Run(t.Context(), 1, 1, runOf()); err != nil {
+		res, err := r.Run(t.Context(), 1, 1, runOf())
+		if err != nil {
 			t.Fatal(err)
+		}
+		// the folder stays left out: only OwnPlace's run is given it
+		if given := filepath.SplitList(strings.TrimSpace(text(t, res.Stdout))); slices.Contains(given, open) != ownPlace || !slices.Contains(given, pathFolder()) {
+			t.Errorf("own place %v: the run's PATH is %q", ownPlace, given)
 		}
 		got := r.LeftOut()
 		side := bind(t, tl, s)
@@ -73,14 +79,14 @@ func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 		if !strings.HasPrefix(got, "; the folder ") || len(parts) != 2 {
 			t.Fatalf("left out %q, want the folder others write and the relative one", got)
 		}
-		for i, want := range [][]string{{filepath.Base(open), "not trusted", "is left out"}, {"'relative'", "is relative", "is left out"}} {
+		for i, want := range [][]string{{filepath.Base(open), "not trusted", "is left out"}, {`'rela\ntive'`, "is relative", "is left out"}} {
 			for _, w := range want {
 				if !strings.Contains(parts[i], w) {
 					t.Errorf("%q lacks %q", parts[i], w)
 				}
 			}
 		}
-		if strings.Contains(got, filepath.Base(inside)+"' of the PATH") || strings.Contains(got, "put ") {
+		if strings.Contains(got, filepath.Base(inside)+"' of the PATH") || strings.Contains(got, "put ") || strings.Contains(got, "\n") {
 			t.Errorf("%q names the project's folder or gives advice", got)
 		}
 	}
