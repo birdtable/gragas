@@ -35,7 +35,7 @@ func TestCheckHoldsAKeyStatedApartAgainstTheValueThePinsChangeGives(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ports, root, ask := apartWorld(t, apartProject{c.parts, c.config, false, model.Active, false, false, false, nil}, c.change, "")
+			ports, root, ask := apartWorld(t, apartProject{c.parts, c.config, false, model.Active, false, false, false, nil, false}, c.change, "")
 			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
 			if err != nil {
 				t.Fatal(err)
@@ -165,6 +165,69 @@ func TestExplainTakesThePackagesTheConfigGoverns(t *testing.T) {
 	}
 }
 
+// TestExplainHoldsAKeyThatIsTheReleasesOnlyOne: a tool whose only release
+// entry is stated two ways is held by explain to the followed side, as by check.
+// Planted failure: explain finds nothing to hold before it asks for the sides,
+// and says the word of the rule's binding.
+func TestExplainHoldsAKeyThatIsTheReleasesOnlyOne(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		config string
+		asSet  bool
+	}{"the side's value": {"max 5\n", true}, "a weaker value": {"max 9\n", false}, "the other side's": {"max 3\n", false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := apartProject{parts: `"part:server"`, config: c.config, server: model.Active, onlyApart: true}
+			ports, root, ask := apartWorld(t, p, "", "")
+			got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "max") })
+			said, err := coreapi.ExplainProject(t.Context(), ports, string(root), pinFile, []string{"lint-a", "max"}, ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := slices.IndexFunc(said.Observations, func(o model.ObservedEntry) bool { return o.Key == "max" })
+			if i < 0 || found == c.asSet || (said.Observations[i].Word == model.ObservedAsSet) != c.asSet ||
+				!c.asSet && !strings.Contains(said.Observations[i].Reason, "differs") {
+				t.Errorf("check has a finding %v; explain says %+v", found, said.Observations)
+			}
+		})
+	}
+}
+
+// TestExplainAsksALineAboutTheGoverningConfigsFolder: a package with no config
+// of its own is held by the root's, so a line for its folder says nothing of
+// it, of a setting the release ships no entry for too.
+// Planted failure: the preset explain compares with is given the line by the
+// package's folder.
+func TestExplainAsksALineAboutTheGoverningConfigsFolder(t *testing.T) {
+	t.Parallel()
+	const line = `{"rule":"react.a.1","tool":"lint-a","key":"max","value":1,"reason":"r","in":["packages/a"]}`
+	p := apartProject{parts: `"part:server"`, config: "max 3\n", server: model.Retired, onlyApart: true, more: map[string]string{
+		"packages/a/.gragas/manifest.json": jsonLine("format: 1\nparts: [server]\n"),
+		"packages/a/main.txt":              "x\n",
+	}}
+	ports, root, ask := apartWorld(t, p, line, "")
+	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "max") }) {
+		t.Errorf("check has a finding about max\n%s", placeRows(got))
+	}
+	said, err := coreapi.ExplainProject(t.Context(), ports, path.Join(string(root), "packages/a"), pinFile, []string{"lint-a", "max"}, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(said.Observations, func(o model.ObservedEntry) bool { return o.Key == "max" })
+	if said.Unit != "packages/a" || i < 0 || !strings.Contains(said.Observations[i].Reason, "the preset sets 3,") {
+		t.Errorf("explain of %q says %+v, want the value the root's config is held to", said.Unit, said.Observations)
+	}
+	t.Logf("said of max: %+v", said.Observations)
+}
+
 // TestExplainNamesTheValueOfALineOnAKeyStatedApart: explain of the rule of the
 // line says its value, and of the config that holds it that it is as set, as
 // check says.
@@ -172,7 +235,7 @@ func TestExplainTakesThePackagesTheConfigGoverns(t *testing.T) {
 // it has no such word of the entry.
 func TestExplainNamesTheValueOfALineOnAKeyStatedApart(t *testing.T) {
 	t.Parallel()
-	ports, root, ask := apartWorld(t, apartProject{`"part:server"`, "max 7\n", false, model.Active, false, false, false, nil}, serverTo7, "")
+	ports, root, ask := apartWorld(t, apartProject{`"part:server"`, "max 7\n", false, model.Active, false, false, false, nil, false}, serverTo7, "")
 	got, err := coreapi.ExplainProject(t.Context(), ports, string(root), pinFile, []string{"server.a.1"}, ask)
 	if err != nil {
 		t.Fatal(err)

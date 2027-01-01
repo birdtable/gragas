@@ -41,7 +41,7 @@ func TestAProjectIsHeldToTheStatementOfTheRuleItFollows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			for _, extends := range []bool{false, true} {
-				got := checkedApart(t, apartProject{c.parts, c.config, extends, model.Active, false, false, false, nil})
+				got := checkedApart(t, apartProject{c.parts, c.config, extends, model.Active, false, false, false, nil, false})
 				if got.Word() != c.word {
 					t.Errorf("the check ends %q, want %q\n%s", got.Word(), c.word, placeRows(got))
 				}
@@ -71,7 +71,7 @@ func TestAProjectIsHeldToTheStatementOfTheRuleItFollows(t *testing.T) {
 func TestAFolderThatFollowsOnlyTheTrialRuleIsHeldToIt(t *testing.T) {
 	t.Parallel()
 	for _, extends := range []bool{false, true} {
-		got := checkedApart(t, apartProject{`"part:server"`, "max 5\n", extends, model.Trial, false, false, false, nil})
+		got := checkedApart(t, apartProject{`"part:server"`, "max 5\n", extends, model.Trial, false, false, false, nil, false})
 		var found []string
 		for _, f := range got.Findings {
 			if strings.Contains(f.Msg, "max") {
@@ -93,7 +93,7 @@ func TestAFolderThatFollowsOnlyTheTrialRuleIsHeldToIt(t *testing.T) {
 func TestASideThatCannotBeBuiltLeavesAnExtendingToolUncompared(t *testing.T) {
 	t.Parallel()
 	for _, placed := range []bool{false, true} {
-		got := checkedApart(t, apartProject{`"part:server"`, "max 3\n", true, model.Trial, true, placed, false, nil})
+		got := checkedApart(t, apartProject{`"part:server"`, "max 3\n", true, model.Trial, true, placed, false, nil, false})
 		named := slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "standin builds no 5") })
 		if got.Word() != model.NotReady || !named {
 			t.Errorf("the check ends %q, the build's error said %v\n%s", got.Word(), named, placeRows(got))
@@ -119,6 +119,8 @@ type apartProject struct {
 	second bool
 	// more are further files of the project.
 	more map[string]string
+	// onlyApart leaves the release no entry but the key stated two ways.
+	onlyApart bool
 }
 
 // checkedApart checks p on a release where react sets max to 3 and server to 5.
@@ -167,6 +169,9 @@ func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, 
 	files["presets/lint-a/standin.conf"] = "other 1\n"
 	if p.second {
 		files["presets/lint-a/standin.conf"] += "min 2\n"
+	}
+	if p.onlyApart {
+		files["presets/lint-a/standin.conf"] = ""
 	}
 	w, root, f := projectInitWorldOf(t, files, "")
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {

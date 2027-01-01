@@ -41,8 +41,12 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 	if err != nil {
 		return unknown(err.Error())
 	}
+	folder, err := r.governingFolder(ctx, row.Tool, dir)
+	if err != nil {
+		return unknown(err.Error())
+	}
 	given := r.given(book)
-	preset = given.preset(dir, preset)
+	preset = given.preset(folder, preset)
 	for _, target := range r.targetsOf(row.Tool, pluginTools{bound: map[string]plugin.Tool{row.Tool: m}}) {
 		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
@@ -55,12 +59,12 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: dir, placed: r.placedFile(row.Tool, got.Files)}, want)
+		want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: folder, placed: r.placedFile(row.Tool, got.Files)}, want)
 		if err != nil {
 			return unknown(err.Error())
 		}
 		r.dropUnjudged(book, row.Tool, target, &want, &got)
-		r.ruleFileEntries(&row, given.book(book, dir), target, heldSides{want, got, side}, preset, tracked)
+		r.ruleFileEntries(&row, given.book(book, folder), target, heldSides{want, got, side}, preset, tracked)
 	}
 	return row
 }
@@ -111,8 +115,8 @@ func (r *projectRead) givenPreset(folder string, preset []model.PresetEntry) []m
 	return r.given(book).preset(folder, preset)
 }
 
-// heldWords are checkedWords of entries, the read of tool at target in the unit
-// at dir, where the
+// heldWords are checkedWords of entries, the read of tool at target by the
+// config of the folder dir, where the
 // release pinned ships the file the tool is held to; none where it ships none,
 // which leaves the words of the rules' bindings.
 func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target model.TargetType, entries []plugin.Entry, placed bool) (map[string]checkedWord, error) {
@@ -131,14 +135,14 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 	}
 	t.unlisted = side.unlisted
 	want, err := t.expected(ctx, plugin.Target(target), side.presets)
-	if err != nil || want.Uncompared != "" || len(want.Entries) == 0 {
+	if err != nil || want.Uncompared != "" {
 		return nil, err
 	}
 	if _, err := r.preset(ctx); err != nil {
 		return nil, err
 	}
 	want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: dir, placed: placed}, want)
-	if err != nil {
+	if err != nil || want.Uncompared == "" && len(want.Entries) == 0 {
 		return nil, err
 	}
 	got := toolConfig{Entries: entries}
@@ -152,8 +156,7 @@ func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target mo
 // follows has it, and each value the pin gives. preset has been asked.
 func (r *projectRead) sidedWant(ctx context.Context, t toolReader, side explainSide, book model.Book, at configAt, want toolConfig) (toolConfig, error) {
 	if side.apart != nil {
-		dir, bs := r.governedBy(book, t.manifest, at.folder)
-		at.folder = folderOr(dir, r.l.Folder)
+		bs := r.governedBy(book, t.manifest, at.folder)
 		at.followed = side.apart.followed(book, t.manifest.Tool, model.TargetType(at.target), bs)
 		var err error
 		if want, err = side.apart.asFollowed(ctx, t, at.target, at.followed, want); err != nil {
@@ -163,35 +166,81 @@ func (r *projectRead) sidedWant(ctx context.Context, t toolReader, side explainS
 	return side.changed.asGiven(ctx, t, at, want)
 }
 
-// governedBy is the folder of the config of m's tool that governs the package
-// at folder, "" for the root's, and the bindings that config is held to, as
+// presetHeld are the folder of the config of tool that governs the package at
+// dir, and the index's preset entries as that config is held to them.
+func (r *projectRead) presetHeld(ctx context.Context, tool, dir string) (string, []model.PresetEntry, error) {
+	preset, err := r.preset(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	folder, err := r.governingFolder(ctx, tool, dir)
+	if err != nil {
+		return "", nil, err
+	}
+	return folder, r.givenPreset(folder, preset), nil
+}
+
+// governingFolder is the folder of the config of tool that governs the package
+// at dir, as check holds it: the one folder a line of the pin is asked about.
+func (r *projectRead) governingFolder(ctx context.Context, tool, dir string) (string, error) {
+	src := audit.Source{Tool: tool, Kind: audit.KindEntries}
+	m, found, err := r.manifestOf(ctx, tool)
+	if err != nil {
+		return "", err
+	}
+	if found && m.Config != nil {
+		src.Files = m.Config.Files
+	}
+	// a row that does not give way to the plugin names the files check reads
+	for _, rd := range r.ask.Readers.Rows {
+		if rd.Tool != tool || len(rd.Files) == 0 || rd.Kind == kindCountOnly {
+			continue
+		}
+		way, err := r.rowGivesWay(ctx, rd)
+		if err != nil {
+			return "", err
+		}
+		if !way {
+			src = sourcesOf([]Reader{rd})[0]
+		}
+		break
+	}
+	if src.WholeRepo() {
+		return r.l.Folder, nil
+	}
+	return folderOr(r.governingOf(src, folderOr(dir, r.l.Folder)), r.l.Folder), nil
+}
+
+// governingOf is governing, where a folder that cannot be looked in is the
+// root's, as check has it.
+func (r *projectRead) governingOf(src audit.Source, dir string) string {
+	d, err := governing(r.p.Tree, r.l, src, dir)
+	if err != nil {
+		return ""
+	}
+	return d
+}
+
+// governedBy are the bindings the config of m's tool at folder is held to, as
 // check groups them (configGroups): the first package is the root's.
-func (r *projectRead) governedBy(book model.Book, m plugin.Tool, folder string) (string, []audit.Binding) {
+func (r *projectRead) governedBy(book model.Book, m plugin.Tool, folder string) []audit.Binding {
 	src := audit.Source{Tool: m.Tool, Kind: audit.KindEntries}
 	if m.Config != nil {
 		src.Files = m.Config.Files
 	}
-	of := func(dir string) string {
-		// a folder that cannot be looked in is the root's, as check has it
-		d, err := governing(r.p.Tree, r.l, src, dir)
-		if err != nil {
-			return ""
-		}
-		return d
-	}
-	at := of(folder)
+	at := r.governingOf(src, folder)
 	inUnit := scopeBook(book, r.taken).inUnit
 	var bs []audit.Binding
 	for i, u := range r.taken {
 		d := ""
 		if i > 0 {
-			d = of(u.dir)
+			d = r.governingOf(src, u.dir)
 		}
 		if d == at {
 			bs = append(bs, inUnit[i]...)
 		}
 	}
-	return at, bs
+	return bs
 }
 
 // dropUnjudged takes from the two sides of tool at target what check takes
