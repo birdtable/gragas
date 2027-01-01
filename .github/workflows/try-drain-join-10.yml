@@ -1,0 +1,62 @@
+# A throwaway run of the four ast-grep proof shards of a public commit of birdtable/rulebook by a gragas built from
+# this head. It is never landed.
+name: try-drain-join-10
+
+on:
+  push:
+    branches: [try-drain-join-10]
+
+permissions:
+  contents: read
+
+jobs:
+  shard:
+    name: rulebook-ast-grep-${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/rulebook
+          ref: 908a60f54140d623e040793342483a7c00804131
+          path: .rulebook-trial
+          fetch-depth: 0
+          persist-credentials: false
+      - run: mv .rulebook-trial "$RUNNER_TEMP/rulebook-trial"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gragas of this head
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: go build -trimpath -buildvcs=true -ldflags "-X main.commit=$GITHUB_SHA" -o "$RUNNER_TEMP/ours/gragas" ./cmd/gragas
+      - name: the rulebook's own prepare script, with this gragas in place of its pinned one
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          set -euo pipefail
+          line='bash .github/ci/gragas-build.sh "$dir"'
+          [ "$(grep -c -x -F -- "$line" .github/ci/prepare.sh)" = 1 ]
+          sed 's#^bash \.github/ci/gragas-build\.sh "\$dir"$#cp -r "$RUNNER_TEMP/ours" "$dir"#' .github/ci/prepare.sh >"$RUNNER_TEMP/prepare-trial.sh"
+          if grep -q -x -F -- "$line" "$RUNNER_TEMP/prepare-trial.sh"; then exit 1; fi
+          bash "$RUNNER_TEMP/prepare-trial.sh"
+      - name: ast-grep shard of 4, under the limit its own CI gives it
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          code=0
+          began=$(date +%s)
+          timeout 55m .github/ci/prove-ast-grep.sh "$SHARD" 4 || code=$?
+          echo "TRIAL ast-grep shard $SHARD ended $code after $(($(date +%s) - began)) s"
+          exit "$code"
