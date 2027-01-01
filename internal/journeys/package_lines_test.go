@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-proc/proc"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -55,7 +56,7 @@ func TestFollowingInitsLinesRunsEachPackagesConfig(t *testing.T) {
 			t.Fatalf("init prints a line this journey does not follow: %+v", line)
 		case line.Kind == "ci" && line.Tool == "golangci-lint":
 			// the line goes in on stdin, as a CI step hands it to its shell
-			out, code, err := toItsEnd(t, proc.Cmd{Path: shPath(t), Args: []string{"-s"}, Dir: dir,
+			out, code, err := toItsEnd(t, proc.Cmd{Path: shPath(t), Args: []string{"-s"}, Dir: dir, Drain: 10 * time.Second,
 				Env: configtest.Inherited(), Stdin: strings.NewReader(line.Text + "\n")})
 			if err != nil || code != 0 {
 				t.Fatalf("%s: exit %d, %v\n%s", line.Text, code, err, out)

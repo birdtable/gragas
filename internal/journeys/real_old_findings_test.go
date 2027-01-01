@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-proc/proc"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -56,7 +57,7 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	baseline := func(findings int, flag string, code int, says ...string) {
 		t.Helper()
 		write(t, dir, "main.go", program(findings))
-		out, exit, err := toItsEnd(t, proc.Cmd{Path: lint, Dir: dir, Env: configtest.Inherited(),
+		out, exit, err := toItsEnd(t, proc.Cmd{Path: lint, Dir: dir, Env: configtest.Inherited(), Drain: 10 * time.Second,
 			Args: []string{"run", "--config", ".golangci.yml", "--output.json.path", "report.json"}})
 		if err != nil || exit != 0 && exit != 1 {
 			t.Fatalf("golangci-lint run: exit %d, %v\n%s", exit, err, out)
