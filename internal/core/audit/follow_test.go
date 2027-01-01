@@ -266,6 +266,10 @@ func TestAPathOfTheProjectIsReadAsNoProgramOfThatName(t *testing.T) {
 	if len(said(got)) != 0 || len(lost(got)) == 0 {
 		t.Errorf("another folder's timeout: steps %q, lost %q, want none and why", said(got), lost(got))
 	}
+	got = followed("/usr/lib/../bin/env vitest run", nil, nil)
+	if len(said(got)) != 0 || len(lost(got)) == 0 {
+		t.Errorf("a way round to env: steps %q, lost %q, want none and why", said(got), lost(got))
+	}
 	got = followed("timeout 60 vitest run\n/usr/bin/env vitest run\n/bin/timeout 60 vitest", nil, nil)
 	if !slices.Equal(said(got), []string{"vitest run", "vitest run", "vitest"}) || len(lost(got)) != 0 {
 		t.Errorf("steps %q, lost %q", said(got), lost(got))
