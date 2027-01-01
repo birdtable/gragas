@@ -166,6 +166,8 @@ func TestARecordedOffExcusesNothingElse(t *testing.T) {
 	ofLimited := strings.Replace(offRecord(ownConfigName, "off"), `"theirs":"\"off\""`, `"theirs":"{\"files\":[\"old/**\"],\"severity\":\"off\"}"`, 1)
 	line, lineRow := numbered()
 	moved, _ := numbered("", "web")
+	second := line
+	second.Line, second.EndLine = 2, 2
 	for name, c := range map[string]ownOffCase{
 		"recorded warn, found off":        {record: offRecord(ownConfigName, "warn"), lines: []plugin.CompareLine{offNamed(off)}, unseen: true},
 		"a value of warn on that line":    {record: strings.Replace(offRecord(ownConfigName, "off"), `\"off\"`, `\"warn\"`, 1), lines: []plugin.CompareLine{offNamed(canon.String("warn"))}},
@@ -173,6 +175,8 @@ func TestARecordedOffExcusesNothingElse(t *testing.T) {
 		"off in a second folder too":      {lines: []plugin.CompareLine{inFolders}},
 		"off for some files only":         {record: ofLimited, lines: []plugin.CompareLine{offNamed(limited)}},
 		"a line with a number":            {record: lineRow, lines: []plugin.CompareLine{line}},
+		"a line with a number, unseen":    {record: lineRow, lines: []plugin.CompareLine{line}, unseen: true},
+		"two lines with a number, held":   {config: "a off\na off\n", record: lineRow + lineRow, lines: []plugin.CompareLine{line, second}},
 		"a numbered line in two folders":  {record: lineRow, lines: []plugin.CompareLine{moved}},
 		"two settings, one recorded":      {lines: []plugin.CompareLine{offNamed(off), offNamed(off)}},
 		"a rule bound to two keys":        {config: "a off\nb on true\n", twoKey: true},
