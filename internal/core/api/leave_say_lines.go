@@ -70,12 +70,33 @@ func (r *leaveRun) jobsSaid(say func(string) string) []string {
 	return out
 }
 
-// loadsKept says whether l loads a file that stays because it was asked to.
+// loadsKept says whether l is what a file that stays, because it was asked to,
+// still needs: a line that loads it, and each line of its linter but those that
+// are for gragas's own run of it.
 func (r *leaveRun) loadsKept(l model.WiringLine) bool {
 	return slices.ContainsFunc(r.out.Kept, func(f project.LeaveFile) bool {
 		if strings.Contains(l.Text, f.Path) {
 			return true
 		}
-		return project.PlacedTool(f.Path) == l.Tool && l.Tool != "" && (l.Kind == model.WiringImport || l.Kind == model.WiringSetting)
+		if l.Tool == "" || project.PlacedTool(f.Path) != l.Tool {
+			return false
+		}
+		return l.Kind != model.WiringInstall || installsBelow(l)
 	})
+}
+
+// installsBelow says whether l is a line that installs its linter for the
+// project's own runs: the other install lines are gragas's way to the program.
+func installsBelow(l model.WiringLine) bool {
+	return l.Kind == model.WiringInstall && l.Place.How == model.WiringAsCommand && !strings.Contains(l.Text, outsideFolder)
+}
+
+// installsKept names each install line whose linter has a file that stays.
+func (r *leaveRun) installsKept(say func(string) string) []string {
+	lines := slices.DeleteFunc(slices.Clone(r.from.lines), func(l model.WiringLine) bool { return !installsBelow(l) || !r.loadsKept(l) })
+	var out []string
+	for _, l := range SaidWiring(say, model.ProjectWiring{Lines: lines}).Lines {
+		out = append(out, "keep installed what this line installed, as long as you use the files of "+l.Tool+" that stay: "+saidText(l))
+	}
+	return out
 }

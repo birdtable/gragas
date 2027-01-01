@@ -118,6 +118,12 @@ var ErrListingLate = errors.New("the source's host did not list its versions in 
 // it is a versions folder is not known.
 var ErrSourceUnread = errors.New("the source could not be read")
 
+// ErrCacheUnread is what an error of Medium's Held matches when the releases
+// cache holds the tag asked for and it could not be read. It never matches
+// ErrNotFetched: a run that goes on without a release never fetched does not
+// go on without this one. A fetch reads the source again.
+var ErrCacheUnread = errors.New("the releases cache could not be read")
+
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
 // another account than the one this process runs as, root included: its
@@ -782,7 +788,8 @@ type Medium interface {
 	// source says, for the version of from, from the releases cache: it never reaches a URL and never writes. A from that is a
 	// path is looked at, and one that cannot be is an error matching
 	// ErrSourceUnread. A version the cache holds no copy of is an error matching
-	// ErrNotFetched.
+	// ErrNotFetched, and one whose tag it holds and cannot read is an error
+	// matching ErrCacheUnread.
 	Held(ctx context.Context, from, version string) (model.Placed, error)
 	// Filled answers the absolute folder of the copy Fill placed for hash, a
 	// release's fingerprint ("t2:" and 64 lowercase hex digits), reading the

@@ -118,7 +118,7 @@ func (g *Git) tagRepo(ctx context.Context, w work) (string, error) {
 		return "", g.failed("the folder the tag is read in could not be made", err)
 	}
 	repo := filepath.Join(w.dir, "tag.git")
-	if _, err := g.run(ctx, repo, verbInit(), input{hooks: w.hooks}); err != nil {
+	if err := g.initBare(ctx, repo, w.hooks); err != nil {
 		return "", g.answer("git init of the folder the tag is read in failed", err)
 	}
 	return repo, nil

@@ -105,7 +105,8 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask l
 	if err != nil {
 		return nil, err
 	}
-	ask.Plugins = ask.Plugins.following(atRelease(p.Tree, l.Rulebook, nil))
+	// where the project lies is ofProject's to say, as it says it for check
+	ask.Plugins = ask.Plugins.ofProject(p.Tree, l, nil)
 	r := &projectRead{p: p, l: l, ask: ask.ProjectAsk, here: here, names: ask.names}
 	var held *model.Book
 	r.book = func() (model.Book, error) {

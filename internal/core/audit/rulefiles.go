@@ -146,10 +146,13 @@ func readRuleFiles(ctx context.Context, in Input, c config) (out ruleRead, why s
 	if why != "" {
 		return out, why, nil
 	}
+	// the folder of the config stands before the name, for the caller: the
+	// plugin's packages are looked for from there, and it is handed As alone
+	as := path.Join(in.Dir, c.RuleFiles.As)
 	ask := func(text string) (plugin.EntriesResponse, error) {
 		return call(ctx, plugin.PlanRequest{
 			ToolVersion: version, Have: []plugin.Result{}, For: plugin.ForConfig, Target: plugin.TargetSource,
-			Config: []plugin.Config{{Path: c.RuleFiles.As, Data: &plugin.Bytes{Text: &text}}},
+			Config: []plugin.Config{{Path: as, Data: &plugin.Bytes{Text: &text}}},
 		})
 	}
 	// A call over no rule tells a plugin that cannot answer from a project

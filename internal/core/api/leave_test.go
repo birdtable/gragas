@@ -391,6 +391,57 @@ func TestLeavingKeepsTheSettingsItIsAskedToKeep(t *testing.T) {
 	}
 }
 
+// TestLeavingSaysToMoveTheProjectsOwnLinesBack: init has a person move the
+// lines of a tool's own config into a file under .gragas/, which stays: the
+// plan says to move them back. With keep the built file holds them and nothing
+// is asked. Risk: a project that left lints without the lines it wrote.
+func TestLeavingSaysToMoveTheProjectsOwnLinesBack(t *testing.T) {
+	t.Parallel()
+	const own = ".gragas/presets/standin/project.json"
+	const says = own + ": where you moved lines here out of a config of standin's own, move them back there, " +
+		"then delete this file and the folders that leaves empty"
+	for name, keep := range map[string]bool{"leaving": false, "keeping the settings": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := asksLines(t, leaveProgram, "", map[string]string{own: "mine\n"})
+			w, _, _, _ := presetIn(t, u)
+			p := planOf(t, u.leaves(t, w, upRepo, keep, "leave-1"))
+			stays := saidIn(p, leaveStays)
+			if got := slices.Contains(stays, says); got == keep {
+				t.Errorf("what stays asks for the lines back: %v, want %v\n%s", got, !keep, strings.Join(stays, "\n"))
+			}
+		})
+	}
+}
+
+// TestLeavingSaysWhatAKeptFilesLinterNeedsInstalled: with keep the line that
+// installed a linter whose file stays is said to be kept installed, and neither
+// it nor the linter's run line is among the lines to take out.
+// Risk: a person takes out the packages and the kept settings load no more.
+func TestLeavingSaysWhatAKeptFilesLinterNeedsInstalled(t *testing.T) {
+	t.Parallel()
+	const install = "npm install --save-dev standin@1.0.0"
+	const says = "keep installed what this line installed, as long as you use the files of standin that stay: " + install
+	for name, keep := range map[string]bool{"leaving": false, "keeping the settings": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := asksLines(t, leaveProgram, "", nil, `"run_line": "standin --all"`,
+				`"run_line": "standin --all", "install": ["npm", "install", "--save-dev", "standin@1.0.0"]`)
+			w, _, _, _ := presetIn(t, u)
+			p := planOf(t, u.leaves(t, w, upRepo, keep, "leave-1"))
+			stays, lines := saidIn(p, leaveStays), strings.Join(saidIn(p, leaveLines), "\n")
+			if got := slices.Contains(stays, says); got != keep {
+				t.Errorf("what stays names what to keep installed: %v, want %v\n%s", got, keep, strings.Join(stays, "\n"))
+			}
+			for _, text := range []string{install, "standin --all"} {
+				if got := strings.Contains(lines, text); got == keep {
+					t.Errorf("%q is among the lines to take out: %v, want %v\n%s", text, got, !keep, lines)
+				}
+			}
+		})
+	}
+}
+
 // TestLeavingHidesAListedName: a name of the names list in a path, a skip or its
 // reason is masked in every section shown and in every note, and the plan's own
 // form, which its digest names, holds it.
@@ -722,7 +773,7 @@ const (
 
 // asksLines is leaver whose tool has its config in file and a command of its own,
 // with setting, "" for a tool whose files are built, and mine beside it.
-func asksLines(t *testing.T, file, setting string, mine map[string]string) upProject {
+func asksLines(t *testing.T, file, setting string, mine map[string]string, spoil ...string) upProject {
 	t.Helper()
 	u := leaver(t)
 	more := []string{`"warning": false, `, `"warning": false, "config": {"files": ["` + file + `"]}, "wiring": {"run_line": "standin --all"}, `}
@@ -731,6 +782,7 @@ func asksLines(t *testing.T, file, setting string, mine map[string]string) upPro
 	} else {
 		u.spoil = append(more, `"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`, `"setting": `+setting)
 	}
+	u.spoil = append(u.spoil, spoil...)
 	tiers, ask := coreapi.LoadTiers(embedded(t).Ports().Assets), u.ask
 	u.ask = func(a *coreapi.ProjectAsk) { ask(a); a.Tiers = tiers }
 	// the project's own files in .gragas/ are another test's

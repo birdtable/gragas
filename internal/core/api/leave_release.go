@@ -71,8 +71,10 @@ func (r *leaveRun) heldRelease(ctx context.Context) error {
 		return nil
 	}
 	r.ask.Roots = places.roots
+	r.owns = map[string]string{}
 	for tool, name := range places.owns {
-		r.ask.Own[path.Join(".gragas", presetsDir, tool, name)] = "holds the project's own settings for " + tool
+		at := path.Join(".gragas", presetsDir, tool, name)
+		r.owns[at], r.ask.Own[at] = tool, "holds the project's own settings for "+tool
 	}
 	if err := r.heldLines(ctx, l, got, scopes); err != nil {
 		r.from.unlined = err.Error()

@@ -1,81 +1,125 @@
 package internal
 
 import (
-	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
 
-// releaseNightProblems is what is wrong with the value release.yml gives go-release's nightly-jobs, beside the
-// jobs long-runs.yml makes: it asks for the newest full night, and each name is a job of that night, spelled as
-// the night shows it.
-func releaseNightProblems(t *testing.T, release, longRuns string) []string {
+// releaseNightProblems is what is wrong with what release.yml asks of a night: its release job reads the
+// vulnerability job of long-runs.yml, and nothing in the file asks a night for any other job (nightly-jobs).
+func releaseNightProblems(t *testing.T, release string) []string {
 	t.Helper()
 	var r releaseWorkflow
 	ciDocInto(t, release, &r)
-	var value struct {
-		Workflow string   `json:"workflow"`
-		Jobs     []string `json:"jobs"`
-		Night    string   `json:"night"`
-	}
-	strict := json.NewDecoder(strings.NewReader(r.Jobs["release"].With["nightly-jobs"]))
-	strict.DisallowUnknownFields()
-	if err := strict.Decode(&value); err != nil {
-		return []string{"release.yml's nightly-jobs cannot be read: " + err.Error()}
-	}
-	// The decoder takes a key in any case, and go-release takes it as written here alone.
-	var keys map[string]any
-	if err := json.Unmarshal([]byte(r.Jobs["release"].With["nightly-jobs"]), &keys); err != nil {
-		return []string{"release.yml's nightly-jobs cannot be read: " + err.Error()}
-	}
 	var out []string
-	for key := range keys {
-		if key != "workflow" && key != "jobs" && key != "night" {
-			out = append(out, "release.yml's nightly-jobs has the key '"+key+"', which go-release does not take")
+	if got := r.Jobs["release"].With["nightly-vuln"]; got != "long-runs.yml" {
+		out = append(out, "release.yml's release job reads the vulnerability job of '"+got+"', not of long-runs.yml")
+	}
+	asks := strings.Contains(strings.ToLower(release), "nightly-jobs")
+	for _, job := range r.Jobs {
+		for key := range job.With {
+			asks = asks || strings.EqualFold(key, "nightly-jobs")
 		}
 	}
-	if value.Workflow != "long-runs.yml" {
-		out = append(out, "release.yml's nightly-jobs reads '"+value.Workflow+"', not long-runs.yml")
+	if asks {
+		out = append(out, "release.yml names nightly-jobs: a tag would wait for a night")
 	}
-	if value.Night != "newest" {
-		out = append(out, "release.yml's nightly-jobs has night '"+value.Night+"', not 'newest': a tag would wait for a night at its own commit")
-	}
-	asked := map[string]bool{}
-	for _, name := range value.Jobs {
-		if asked[name] {
-			out = append(out, "release.yml's nightly-jobs names "+name+" twice")
-		}
-		asked[name] = true
-	}
-	return append(out, nightlyNameProblems(t, release, longRuns)...)
+	return out
 }
 
-// TestTheReleaseReadsTheNewestFullNight: a tag takes the long parts from the newest full night on main, so
-// release.yml says "night": "newest" and names only jobs long-runs.yml makes, each once. Planted: no night,
-// another value of it, the key misspelled or in another case, a name with no job, a name spelled another way and a name twice.
-// Risk: a tag waits for a night of its own, or is red on a name no night can show.
-func TestTheReleaseReadsTheNewestFullNight(t *testing.T) {
+// TestNoTagWaitsForANight: release.yml asks no night for its jobs, and holds the tag to the vulnerability job of
+// long-runs.yml. Planted: the input back as go-release takes it, quoted, with an escape, in capitals, on the npm
+// job and in a comment, and the vulnerability job's workflow gone or another. Risk: a tag waits for a night again,
+// or is published with known vulnerabilities unread.
+func TestNoTagWaitsForANight(t *testing.T) {
 	t.Parallel()
-	release, longRuns := read(t, releaseWorkflowFile), read(t, longRunsFile)
-	for _, p := range releaseNightProblems(t, release, longRuns) {
+	release := read(t, releaseWorkflowFile)
+	for _, p := range releaseNightProblems(t, release) {
 		t.Error(p)
 	}
-	const night, name = `"night": "newest", `, `"nightly / extra-check ci-release-root ubuntu-latest",`
+	const vuln = "      nightly-vuln: long-runs.yml\n"
+	const npm = "      tag: ${{ github.ref_name }}\n      pack-command:"
+	const asked = "names nightly-jobs"
 	for claim, c := range map[string]struct{ from, to, says string }{
-		"no night":             {night, "", "has night ''"},
-		"the commit's night":   {night, `"night": "commit", `, "has night 'commit'"},
-		"night in capitals":    {night, `"night": "Newest", `, "has night 'Newest'"},
-		"the key misspelled":   {night, `"nigth": "newest", `, `unknown field "nigth"`},
-		"the key in capitals":  {night, `"Night": "newest", `, "has the key 'Night'"},
-		"a name with no job":   {name, `"nightly / extra-check ci-release-roots ubuntu-latest",`, "long-runs.yml gives no job"},
-		"a second spelling":    {name, `"nightly/extra-check ci-release-root ubuntu-latest",`, "long-runs.yml gives no job"},
-		"the calling job gone": {name, `"extra-check ci-release-root ubuntu-latest",`, "long-runs.yml gives no job"},
-		"a name twice":         {name, name + "\n        " + name, "twice"},
+		"the input back":      {vuln, vuln + "      nightly-jobs: '{}'\n", asked},
+		"the key quoted":      {vuln, vuln + "      \"nightly-jobs\": '{}'\n", asked},
+		"the key escaped":     {vuln, vuln + "      \"nightly\\u002djobs\": '{}'\n", asked},
+		"the key in capitals": {vuln, vuln + "      Nightly-Jobs: '{}'\n", asked},
+		"on the npm job":      {npm, "      nightly-jobs: '{}'\n" + npm, asked},
+		"in a comment":        {vuln, vuln + "      # nightly-jobs: '{}'\n", asked},
+		"the read gone":       {vuln, "", "job of '', not of long-runs.yml"},
+		"another workflow":    {vuln, "      nightly-vuln: test.yml\n", "job of 'test.yml', not of long-runs.yml"},
 	} {
 		if !strings.Contains(release, c.from) {
 			t.Fatalf("%s: the plant finds no %q", claim, c.from)
 		}
-		got := strings.Join(releaseNightProblems(t, strings.Replace(release, c.from, c.to, 1), longRuns), "\n")
+		got := strings.Join(releaseNightProblems(t, strings.Replace(release, c.from, c.to, 1)), "\n")
+		if !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+}
+
+// releaseScript sets a runner up and runs one part of the release tier: its case names every part.
+const releaseScript = "gate/ci-release.sh"
+
+// releaseScriptParts are the parts releaseScript's case takes, in its order.
+func releaseScriptParts(t *testing.T, script string) []string {
+	t.Helper()
+	_, arms, _ := strings.Cut(script, "\ncase \"$part\" in\n")
+	arms, _, _ = strings.Cut(arms, "\nesac\n")
+	var parts []string
+	for line := range strings.SplitSeq(arms, "\n") {
+		labels, _, ok := strings.Cut(strings.TrimSpace(line), ")")
+		if !ok || strings.HasPrefix(labels, "*") {
+			continue
+		}
+		for label := range strings.SplitSeq(labels, "|") {
+			parts = append(parts, strings.TrimSpace(label))
+		}
+	}
+	if len(parts) == 0 {
+		t.Fatalf("%s: no part read from its case", releaseScript)
+	}
+	return parts
+}
+
+// nightPartProblems: each part of the release tier has its row ci-release-<part> in long-runs.yml, on Linux; a
+// row that names no system runs there.
+func nightPartProblems(t *testing.T, parts []string, longRuns string) []string {
+	t.Helper()
+	entries := nightlyEntries(t, longRuns)
+	var out []string
+	for _, part := range parts {
+		if !slices.ContainsFunc(entries, func(e extraCheck) bool {
+			return e.Task == "ci-release-"+part && (len(e.Systems) == 0 || slices.Contains(e.Systems, "ubuntu-latest"))
+		}) {
+			out = append(out, "long-runs.yml runs no ci-release-"+part+" on Linux")
+		}
+	}
+	return out
+}
+
+// TestNoPartOfTheReleaseTierLeavesTheNight: every part gate/ci-release.sh takes runs in the night on Linux.
+// Planted: a part's row gone, a part without its Linux row, and a tenth part with no row. Risk: a part of the
+// release tier runs nowhere, and nothing says so.
+func TestNoPartOfTheReleaseTierLeavesTheNight(t *testing.T) {
+	t.Parallel()
+	script, longRuns := read(t, releaseScript), read(t, longRunsFile)
+	for _, p := range nightPartProblems(t, releaseScriptParts(t, script), longRuns) {
+		t.Error(p)
+	}
+	const lastArm = "  secrets) target=release-secrets-part ;;\n"
+	for claim, c := range map[string]struct{ script, longRuns, says string }{
+		"a row gone":   {script, strings.Replace(longRuns, `{"task": "ci-release-crash",`, `{"task": "ci-release-gone",`, 1), "no ci-release-crash on Linux"},
+		"no Linux row": {script, strings.Replace(longRuns, `"ci-release-root", "systems": ["ubuntu-latest", `, `"ci-release-root", "systems": [`, 1), "no ci-release-root on Linux"},
+		"a tenth part": {strings.Replace(script, lastArm, lastArm+"  tenth) target=release-tenth-part ;;\n", 1), longRuns, "no ci-release-tenth on Linux"},
+	} {
+		if c.script == script && c.longRuns == longRuns {
+			t.Fatalf("%s: the plant changes nothing", claim)
+		}
+		got := strings.Join(nightPartProblems(t, releaseScriptParts(t, c.script), c.longRuns), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
