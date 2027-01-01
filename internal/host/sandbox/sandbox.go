@@ -33,7 +33,6 @@
 package sandbox
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -411,11 +410,7 @@ func (s *Sandbox) same(base string, root *os.Root) error {
 // words: the platform may well serve it.
 type settingOffError struct{ file string }
 
-func (e settingOffError) Error() string {
-	return "the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in " +
-		cmp.Or(e.file, "the settings file") +
-		", a JSON object that also holds \"version\": 1; gragas may then run code from the project's configs, with no network of its own"
-}
+func (e settingOffError) Error() string { return model.SettingOff(e.file) }
 
 func (settingOffError) Unwrap() error { return port.ErrUnavailable }
 

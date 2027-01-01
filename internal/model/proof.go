@@ -110,3 +110,13 @@ const WithoutBlock = "the settings key sandbox set to none takes the block from 
 // said in the failure's own words, not in a fix line, since a report may keep
 // the words alone.
 const MayBeTheBlock = "the network block may be the cause, which gragas cannot tell; " + WithoutBlock
+
+// SettingOff is why a sandboxed level is refused where the sandbox setting is
+// not netblock; file is the settings file, or "".
+func SettingOff(file string) string {
+	if file == "" {
+		file = "the settings file"
+	}
+	return "the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in " + file +
+		", a JSON object that also holds \"version\": 1; gragas may then run code from the project's configs, with no network of its own"
+}
