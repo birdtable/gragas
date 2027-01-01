@@ -3,10 +3,12 @@ package journeys
 import (
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-proc/proc"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // The root's config leaves two packages out. Somebody who follows every line
@@ -53,10 +55,10 @@ func TestFollowingInitsLinesRunsEachPackagesConfig(t *testing.T) {
 			t.Fatalf("init prints a line this journey does not follow: %+v", line)
 		case line.Kind == "ci" && line.Tool == "golangci-lint":
 			// the line goes in on stdin, as a CI step hands it to its shell
-			c := exec.CommandContext(t.Context(), "sh", "-s")
-			c.Dir, c.Stdin = dir, strings.NewReader(line.Text+"\n")
-			if out, err := c.CombinedOutput(); err != nil {
-				t.Fatalf("%s: %v\n%s", line.Text, err, out)
+			out, code, err := toItsEnd(t, proc.Cmd{Path: shPath(t), Args: []string{"-s"}, Dir: dir,
+				Env: configtest.Inherited(), Stdin: strings.NewReader(line.Text + "\n")})
+			if err != nil || code != 0 {
+				t.Fatalf("%s: exit %d, %v\n%s", line.Text, code, err, out)
 			}
 		}
 	}

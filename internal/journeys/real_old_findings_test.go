@@ -1,13 +1,14 @@
 package journeys
 
 import (
-	"errors"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-proc/proc"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestRealPluginsGolangciLintOldFindingsAreRecorded: a Go program with a
@@ -55,12 +56,10 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	baseline := func(findings int, flag string, code int, says ...string) {
 		t.Helper()
 		write(t, dir, "main.go", program(findings))
-		c := exec.CommandContext(t.Context(), lint, "run", "--config", ".golangci.yml", "--output.json.path", "report.json")
-		c.Dir = dir
-		out, err := c.CombinedOutput()
-		var exit *exec.ExitError
-		if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
-			t.Fatalf("golangci-lint run: %v\n%s", err, out)
+		out, exit, err := toItsEnd(t, proc.Cmd{Path: lint, Dir: dir, Env: configtest.Inherited(),
+			Args: []string{"run", "--config", ".golangci.yml", "--output.json.path", "report.json"}})
+		if err != nil || exit != 0 && exit != 1 {
+			t.Fatalf("golangci-lint run: exit %d, %v\n%s", exit, err, out)
 		}
 		args := []string{"baseline", "report.json", "--tool", "golangci-lint"}
 		if flag != "" {

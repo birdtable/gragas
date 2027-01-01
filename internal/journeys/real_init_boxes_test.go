@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	testenv "github.com/birdtable/go-testkit"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // A project with settings of its own that follows a release with the four real
@@ -150,7 +152,7 @@ func (a *adopter) adopt(t *testing.T, part string) string {
 func (a *adopter) moveOwn(t *testing.T, own string) {
 	t.Helper()
 	put(t, a.dir, map[string]string{ownGolangci: own})
-	if err := os.Remove(filepath.Join(a.dir, ".golangci.yml")); err != nil {
+	if err := confine.Remove(configtest.Root(t, a.dir), ".golangci.yml"); err != nil {
 		t.Fatal(err)
 	}
 	ends(t, "preset with the moved lines", run(t, a.dir, a.env, "preset", "--apply"), 0, "done")
@@ -338,7 +340,7 @@ func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
 	const strict = "node_modules/.bin/eslint --max-warnings 0 src/a.ts src/v.ts"
 	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
 	beforeBroken := a.passes(t, []string{strict})
-	if err := os.Remove(filepath.Join(a.dir, "src", "v.ts")); err != nil {
+	if err := confine.Remove(configtest.Root(t, a.dir), "src/v.ts"); err != nil {
 		t.Fatal(err)
 	}
 

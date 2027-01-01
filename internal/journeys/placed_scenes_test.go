@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	testenv "github.com/birdtable/go-testkit"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // broken is a file a tool must find, run from the folder at.
@@ -130,7 +132,7 @@ func scenes() []scene {
 				own := strings.Replace(read(t, svc, ".golangci.yml"), "^gen/", "^svc/gen/", 1)
 				put(t, svc, map[string]string{".gragas/presets/golangci-lint/project.yml": own})
 				ends(t, "preset in svc", run(t, svc, env, "preset", "--apply"), 0, "done")
-				if err := os.Remove(filepath.Join(svc, ".golangci.yml")); err != nil {
+				if err := confine.Remove(configtest.Root(t, svc), ".golangci.yml"); err != nil {
 					t.Fatal(err)
 				}
 			},

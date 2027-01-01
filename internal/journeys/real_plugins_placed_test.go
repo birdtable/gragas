@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -12,10 +13,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -537,8 +540,27 @@ func toolOutput(t *testing.T, dir string, host []string, tool string, lines []wi
 func pasted(t *testing.T, dir string, host []string, line string) (string, error) {
 	t.Helper()
 	// the line is read from stdin: a line gragas printed, run on a hosted runner alone
-	c := exec.CommandContext(t.Context(), "sh")
-	c.Dir, c.Env, c.Stdin = dir, host, strings.NewReader(line+"\n")
-	out, err := c.CombinedOutput()
-	return string(out), err
+	out, code, err := toItsEnd(t, proc.Cmd{Path: shPath(t), Dir: dir, Env: host, Stdin: strings.NewReader(line + "\n")})
+	if err == nil && code != 0 {
+		err = fmt.Errorf("exit status %d", code)
+	}
+	return out, err
+}
+
+// shPath is the sh a printed line is read by.
+func shPath(t *testing.T) string {
+	t.Helper()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sh
+}
+
+// toItsEnd runs c to its end and gives what it wrote, then its exit code.
+func toItsEnd(t *testing.T, c proc.Cmd) (string, int, error) {
+	t.Helper()
+	c.Timeout, c.Drain, c.MaxOutput = 5*time.Minute, 10*time.Second, 4<<20
+	res, err := proc.Run(t.Context(), c)
+	return string(res.Stdout) + string(res.Stderr), res.Code, err
 }
