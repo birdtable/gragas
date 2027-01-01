@@ -16,7 +16,8 @@
     "empty": "gates.command.1",
     "systems": "gates.command.1",
     "runs": "gates.command.1",
-    "land": "gates.command.1"
+    "land": "gates.command.1",
+    "contract": "gates.command.23"
   },
   "hook": {
     "files": [

@@ -146,7 +146,10 @@ func tierRules(rules *ordered.Map) (audit.TierRules, error) {
 		Tier: rules.Str("tier"), Order: rules.Str("order"), Timeout: rules.Str("timeout"),
 		Background: rules.Str("background"), Parallel: rules.Str("parallel"), Hook: rules.Str("hook"), HookMode: rules.Str("hook_mode"),
 		HookCalls: rules.Str("hook_calls"), Empty: rules.Str("empty"), Systems: rules.Str("systems"), Runs: rules.Str("runs"),
-		Land: rules.Str("land"),
+		Land: rules.Str("land"), Contract: rules.Str("contract"),
+	}
+	if r.Contract != "" && !ruleID(r.Contract) {
+		return r, fmt.Errorf("%q is not a rule id", r.Contract)
 	}
 	for _, id := range []string{r.Tier, r.Order, r.Timeout, r.Background, r.Parallel, r.Hook, r.HookMode, r.HookCalls, r.Empty, r.Systems, r.Runs, r.Land} {
 		if !ruleID(id) {

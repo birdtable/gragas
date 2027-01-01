@@ -218,8 +218,13 @@ func (r testRun) selects() string {
 			return "affected"
 		}
 	}
+	args := r.args
+	if r.runner == "go" {
+		set, _ := variableOf(r.step, "GOFLAGS")
+		args = slices.Concat(strings.Fields(set), args)
+	}
 	for _, n := range names {
-		if _, ok := flag(r.args, n); ok {
+		if _, ok := flag(args, n); ok {
 			return n
 		}
 	}
