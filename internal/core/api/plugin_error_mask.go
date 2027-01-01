@@ -53,6 +53,9 @@ func maskedFrom(p port.Plugin, err error) error {
 	if f, ok := p.(firstCall); ok {
 		p = f.Plugin
 	}
+	if t, ok := p.(toldChecker); ok {
+		p = t.Plugin
+	}
 	if m, ok := p.(maskedPlugin); ok {
 		return maskCall(m.names, err)
 	}

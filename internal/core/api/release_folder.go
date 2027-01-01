@@ -53,6 +53,8 @@ type folderAsk struct {
 	judged []model.CheckerRecord
 	maps   []release.RuleMap
 	before model.Changelog
+	// listed are the rulebook's declarations of checker code
+	listed []model.Checker
 	// taken are the checks of the rulebook's base
 	taken takenCode
 	// proven are the values of the base its rules were proven at.
@@ -98,7 +100,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 			return nil, nil, err
 		}
 	}
-	presets, plugins, err := presetFolder(ctx, p, f.ask.Root, b.Book, b.Chain)
+	presets, plugins, err := presetFolder(ctx, p, f.ask.Root, b.Book, b.Chain, f.listed)
 	if err != nil {
 		return nil, nil, err
 	}

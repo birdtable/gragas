@@ -73,7 +73,8 @@ func closePresetPlugins(by map[string]port.Plugin) error {
 // that chain, the book's own as its check derives it, does not withhold: a
 // tool no plugin serves has none, and presetFiles refuses a book that binds
 // one. The files are in the order of the tool and path, and the notes are those
-// of the entries the plugins were not given (link.Shippable).
+// of the entries the plugins were not given (link.Shippable). A rulebook's own
+// run passes served through toldOwn.
 func generatePresets(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) (link.Generated, error) {
 	files, notes, err := pluginPresetFiles(ctx, p, root, book, chain, served)
 	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused {
