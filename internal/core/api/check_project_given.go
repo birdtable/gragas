@@ -12,8 +12,10 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -115,4 +117,26 @@ func (c *changedSides) sideOf(i int, folder string, placed bool) map[string][]by
 // placedFirst says whether the first file of a config is one of placed.
 func placedFirst(placed, files []string) bool {
 	return len(files) > 0 && slices.Contains(placed, files[0])
+}
+
+// judging is what holds the configs gragas reads itself to book, and what
+// closes its plugins. Where the pin gives values, sc also weighs and holds each
+// folder to book with them.
+func (sc *scoped) judging(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string, followed func(model.RuleID) bool) (audit.Against, func() error) {
+	judgeBy, done := againstBooks(ctx, book, plugins, show, followed)
+	if given := sc.by.given; len(given) > 0 {
+		sc.judges = func(folder string) (audit.Weigh, audit.Against) {
+			changed := given.book(book, folder)
+			return weigh(changed, show, followed), judgeBy(changed)
+		}
+	}
+	return judgeBy(book), done
+}
+
+// judgedAt is in as a config of folder is judged.
+func (sc scoped) judgedAt(in audit.Input, folder string) audit.Input {
+	if sc.judges != nil {
+		in.Weigh, in.Against = sc.judges(folder)
+	}
+	return in
 }
