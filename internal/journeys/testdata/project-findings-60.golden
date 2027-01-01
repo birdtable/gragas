@@ -78,6 +78,7 @@ To paste for Taskfile.yml:2, gates.command.1 (task full):
       - {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}
       - {cmd: govulncheck ./..., timeout: 5m}
       - {cmd: gragas check, timeout: 10m}
+      - {cmd: go mod verify, timeout: 5m}
 To paste for Taskfile.yml:2, gates.command.1 (task release):
   release: {cmds: []}
 To paste for Taskfile.yml:2, gates.command.1 (task land

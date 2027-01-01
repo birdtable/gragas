@@ -17,6 +17,7 @@ tasks:
       - {cmd: gitleaks git, defer: {cmd: "true"}, timeout: 5m}
       - {cmd: govulncheck ./..., for: [], timeout: 5m}
       - {cmd: gragas check, timeout: 2m}
+      - {cmd: go mod verify, timeout: 2m}
   release:
     cmds:
       - {cmd: go test -race ./..., timeout: 30m}
@@ -26,6 +27,7 @@ tasks:
       - grep -q -e EMPTY -e "DONE 0 tests" out.txt && exit 1 || true
       - {cmd: govulncheck ./..., for: [], timeout: 5m}
       - {cmd: gragas check, timeout: 2m}
+      - {cmd: go mod verify, timeout: 2m}
   landing:
     cmds:
       - task: pre-push

@@ -105,8 +105,8 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 		return only(RecordNotChecked, "the run holds no "+recordFile)
 	case by.Exit != 0:
 		return only(RecordRefused, "the command that wrote "+recordFile+" did not exit 0")
-	case !run.Run.generatedByExit0(ask.Judge, run.Record):
-		return only(RecordRefused, "the command whose output "+generatorItem(ask.Judge)+" names did not exit 0")
+	case run.Run.failedGenerator(ask.Judge, run.Record) != "":
+		return only(RecordRefused, "the command whose output "+run.Run.failedGenerator(ask.Judge, run.Record)+" names did not exit 0")
 	case !ask.Example && (ask.Commit == "" || run.Record.Commit != ask.Commit):
 		return only(RecordRefused, "made at another commit than HEAD")
 	case ask.Judge == "selection" && !ask.Example && ask.Facts.Changed == nil:
@@ -134,22 +134,25 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 	return v
 }
 
-// generatorItem is the item of the judge whose output a generator wrote, and empty where the judge has none.
-func generatorItem(judge string) string {
+// generatorItems are the items of the judge whose outputs a generator wrote.
+func generatorItems(judge string) []string {
 	switch judge {
 	case "catalogue-regenerated":
-		return "regenerated"
+		return []string{"regenerated"}
+	case "generated-fresh":
+		return []string{"generated"}
 	case "surface-marks":
-		return "surface-written"
+		return []string{"surface-written"}
 	}
-	return ""
+	return nil
 }
 
-// generatedByExit0 is whether each output such an item names is one of a command that exited 0. A generator that
-// failed can leave the old file, which reads as the committed one.
-func (r *RecordedRun) generatedByExit0(judge string, rec *Record) bool {
+// failedGenerator is the item that names an output of no command that exited 0,
+// and empty where each one does. A generator that failed can leave the old file,
+// which reads as the committed one.
+func (r *RecordedRun) failedGenerator(judge string, rec *Record) string {
 	for _, it := range rec.Items {
-		if it.Name != generatorItem(judge) {
+		if !slices.Contains(generatorItems(judge), it.Name) {
 			continue
 		}
 		name := it.Values.Text("output")
@@ -157,10 +160,10 @@ func (r *RecordedRun) generatedByExit0(judge string, rec *Record) bool {
 		if !slices.ContainsFunc(r.Commands, func(c RecordedCommand) bool {
 			return c.Exit == 0 && slices.ContainsFunc(c.Outputs, named)
 		}) {
-			return false
+			return it.Name
 		}
 	}
-	return true
+	return ""
 }
 
 // unheld is why the run is not one made for ask's tree by its command, and empty where it is.
