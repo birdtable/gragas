@@ -3,6 +3,7 @@ package port
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -160,6 +161,15 @@ var (
 	ErrTrap = errors.New("the plugin's module crashed")
 )
 
+// LeftOutSaid is what a failed run's report says after its own words of
+// StepRunner.LeftOut's folders, "" for none.
+func LeftOutSaid(leftOut []string) string {
+	if len(leftOut) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(leftOut, "; ")
+}
+
 // StepRunner is the steps of one read, bound to one scope (Steps.Bind): the
 // manifest's grants, the root, the scratch folder and the floor. It is safe
 // to call at once from several goroutines.
@@ -169,6 +179,12 @@ type StepRunner interface {
 	// plan request carries as tool_version. For a manifest that starts no
 	// program it is the installed package's version, and no path. It never fails.
 	Tool() model.Found
+	// LeftOut is each folder of the PATH that the runs of this read were given
+	// without because it is not trusted, cannot be judged or has a form no
+	// PATH keeps, each as one text that says which and why. A folder that lies
+	// in the project is none of these. It is said with a run that failed, and
+	// with nothing else. nil until a run step's program was started.
+	LeftOut() []string
 	// Granted answers nil for a read, and for a run whose program is one of
 	// the manifest's grants; one that is not matches ErrGrant. It looks at
 	// nothing on disk, so every step of a plan is judged before any runs.

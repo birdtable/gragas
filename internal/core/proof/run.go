@@ -57,6 +57,9 @@ type Side struct {
 	Read     []string
 	Findings []plugin.Finding
 	Steps    []plugin.Result
+	// LeftOut is the step runner's (port.StepRunner): it is said of a side
+	// that is not counted, and of no other.
+	LeftOut []string
 }
 
 // Case is one binding to prove with the pair that proves it.
@@ -737,10 +740,10 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	// said, and takes up the room its own words need.
 	side.Why = strings.ReplaceAll(side.Why, sc.Dir+"/", "")
 	if err := held(req.Say, side); err != nil {
-		return nil, "", err
+		return nil, "", leftOutSaid(err, side.LeftOut)
 	}
 	if err := unread(side, paths); err != nil {
-		return nil, "", err
+		return nil, "", leftOutSaid(err, side.LeftOut)
 	}
 	got, err := within(req.Say, sc, side.Findings)
 	return got, "", err
@@ -774,6 +777,16 @@ func (uncountedError) Unwrap() error { return ErrOutput }
 func uncounted(format string, args ...any) error {
 	why := fmt.Sprintf(format, args...)
 	return uncountedError{compared: why, said: why}
+}
+
+// leftOutSaid is err with leftOut said after it, in the said text alone: which
+// folders a machine leaves out changes no run, as with the names list.
+func leftOutSaid(err error, leftOut []string) error {
+	if u, ok := errors.AsType[uncountedError](err); ok {
+		u.said += port.LeftOutSaid(leftOut)
+		return u
+	}
+	return err
 }
 
 // held says whether the side can be counted, or refuses the batch (ErrOutput).

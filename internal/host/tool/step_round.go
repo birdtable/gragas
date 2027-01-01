@@ -20,6 +20,8 @@ import (
 
 // readied is a round Ready made: each step's launch, and what to end.
 type readied struct {
+	// in is the PATH the round's steps were judged with, one for all of them.
+	in       within
 	b        *bound
 	root     *os.Root
 	launches []launch
@@ -105,6 +107,7 @@ func (b *bound) Ready(ctx context.Context, round int, steps []plugin.Step) (port
 			return fail(i, err)
 		}
 		r.launches = append(r.launches, l)
+		r.in = j.path
 	}
 	return r, 0, nil
 }
@@ -112,6 +115,7 @@ func (b *bound) Ready(ctx context.Context, round int, steps []plugin.Step) (port
 // Start starts the program of step i and answers its result. Steps of one
 // round may be started at once. A side by side step collects no file.
 func (r *readied) Start(ctx context.Context, i int) (plugin.Result, error) {
+	r.b.starting(r.in)
 	out, err := r.b.t.start(ctx, r.launches[i])
 	return stepResult(r.root, nil, out, err)
 }
