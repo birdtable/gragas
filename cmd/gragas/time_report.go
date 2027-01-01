@@ -211,7 +211,7 @@ func (t timedHost) Open(ctx context.Context, dir string, ref model.PluginRef) (p
 	if err != nil {
 		return nil, err
 	}
-	return timedPlugin{p, t.l}, nil
+	return timed(p, t.l), nil
 }
 
 func (t timedHost) OpenFrom(ctx context.Context, from port.Bundles, dir string, ref model.PluginRef) (port.Plugin, error) {
@@ -220,7 +220,26 @@ func (t timedHost) OpenFrom(ctx context.Context, from port.Bundles, dir string, 
 	if err != nil {
 		return nil, err
 	}
-	return timedPlugin{p, t.l}, nil
+	return timed(p, t.l), nil
+}
+
+// timed is p with its calls counted, and still a Keeper where p is one: a
+// check asks for that, and without it keeps no answer.
+func timed(p port.Plugin, l *ledger) port.Plugin {
+	if k, ok := p.(port.Keeper); ok {
+		return timedKeeper{timedPlugin{k, l}, k}
+	}
+	return timedPlugin{p, l}
+}
+
+type timedKeeper struct {
+	timedPlugin
+	keeper port.Keeper
+}
+
+func (t timedKeeper) Keeping(a port.Answers) port.Keeper {
+	kept := t.keeper.Keeping(a)
+	return timedKeeper{timedPlugin{kept, t.l}, kept}
 }
 
 // timedPlugin counts each call's time, its wait for the module with it. The

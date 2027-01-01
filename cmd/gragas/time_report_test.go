@@ -79,3 +79,17 @@ var (
 	} = timedGit{}
 	_ interface{ StopAhead() } = timedHost{}
 )
+
+type keeperStub struct{ port.Plugin }
+
+func (k keeperStub) Keeping(port.Answers) port.Keeper { return k }
+
+func TestATimedPluginStillKeepsAnswers(t *testing.T) {
+	p, ok := timed(keeperStub{}, newLedger(clock.Clock{}, &strings.Builder{})).(port.Keeper)
+	if !ok {
+		t.Fatal("a timed plugin is no Keeper, so a timed check keeps no answer")
+	}
+	if _, ok := p.Keeping(nil).(port.Keeper); !ok {
+		t.Fatal("the plugin that keeps answers is no longer a Keeper")
+	}
+}

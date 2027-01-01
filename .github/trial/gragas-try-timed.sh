@@ -182,7 +182,9 @@ speed_base() {
 	machine "$work/home-base"
 	jq --arg at "$work/bin/npm/lib/node_modules/agnix/bin/agnix-binary" '.tools["agnix@0.62.0"] = $at' "$tools" >"$work/base-tools.json"
 	cp "$work/base-tools.json" "$tools"
-	set_up "$work/base" base all
+	# The rulebook names its base parts layer:base, which set_up's parts can't say. try_base is a subshell.
+	follow_words() { echo "--tags layer:base,part:ts,kind:cli"; }
+	set_up "$work/base" ts all
 	echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$work/base/.gragas/checks.json"
 	mkdir -p "$work/base/scripts"
 	echo 'npx tsc --noEmit' >"$work/base/scripts/build.sh"
