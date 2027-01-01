@@ -16,7 +16,7 @@ const putBack = "recorded lines of yours that are no longer in your files, to pu
 
 // goneRecordLine is a line of the record of weaker lines in file.
 func goneRecordLine(kind, file, rule, text string) string {
-	return `{"file":"` + file + `","folder":"","format":2,"kind":"` + kind + `","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
+	return `{"file":"` + file + `","folder":"","format":1,"kind":"` + kind + `","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
 }
 
 // TestLeavingPrintsARecordedLineThatWasTakenOut: leave prints each line the
@@ -35,12 +35,15 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 		files  map[string]string
 		want   []string
 	}{
-		"taken out, no write since":       {record: weaker, files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
-		"taken out, then written":         {record: goneRow, files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
-		"put back":                        {record: weaker, files: map[string]string{own: "  a off\r\n"}},
-		"put back after a write":          {record: goneRow, files: map[string]string{own: "a off\n"}},
-		"two equal, one taken out":        {record: weaker + weaker, files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
-		"one held, one kept as gone":      {record: weaker + goneRow, files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
+		"taken out, no write since":            {record: weaker, files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
+		"taken out, then written":              {record: goneRow, files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
+		"put back":                             {record: weaker, files: map[string]string{own: "  a off\r\n"}},
+		"put back after a write":               {record: goneRow, files: map[string]string{own: "a off\n"}},
+		"two equal, one taken out":             {record: weaker + weaker, files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
+		"one held, one kept as gone":           {record: weaker + goneRow, files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
+		"one held, one gone of another folder": {record: weaker + strings.Replace(goneRow, `"folder":""`, `"folder":"web"`, 1), files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
+		"held everywhere, taken out": {record: strings.Replace(strings.Replace(weaker, `"folder":"",`, "", 1), `{"file"`, `{"everywhere":true,"file"`, 1), files: map[string]string{own: "b\n"},
+			want: []string{`own.conf, everywhere: "a off"`}},
 		"one line weaker than two rules":  {record: weaker + goneRecordLine("weaker", own, "base.errors.8", "a off"), files: map[string]string{own: "a off\n"}},
 		"taken out, weaker than two":      {record: weaker + goneRecordLine("weaker", own, "base.errors.8", "a off"), files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
 		"one line in two folders":         {record: weaker + inWeb, files: map[string]string{own: "a off\n"}},
@@ -184,7 +187,7 @@ func TestLeavingAProjectInAFolderReadsWhatInitRecorded(t *testing.T) {
 
 	initiates()
 	recorded, _ := w.File(root, weakerFile)
-	if !strings.Contains(recorded, `"file":"svc/`+ownAt+`","folder":"","format":2,"kind":"weaker"`) {
+	if !strings.Contains(recorded, `"everywhere":true,"file":"svc/`+ownAt+`","format":1,"kind":"weaker"`) {
 		t.Errorf("the record holds %q, want its file named from the repository's root", recorded)
 	}
 	if got := leaveSaid("leave-1"); got != nil {
@@ -209,7 +212,7 @@ func TestLeavingAProjectInAFolderReadsWhatInitRecorded(t *testing.T) {
 	write(t, w, root, weakerFile, recorded)
 	write(t, w, repo, "svc/"+ownAt, "b on\n")
 	write(t, w, root, ownAt, "b on\n")
-	if got, want := leaveSaid("leave-2"), []string{ownAt + `: "a off"`}; !slices.Equal(got, want) {
+	if got, want := leaveSaid("leave-2"), []string{ownAt + `, everywhere: "a off"`}; !slices.Equal(got, want) {
 		t.Errorf("taken out, leave says %q, want %q", got, want)
 	}
 }

@@ -27,6 +27,8 @@
     {"path": "accepted/baseline-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "valid"},
     {"path": "refused/baseline-comment-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "rule"},
     {"path": "refused/baseline-findings-no-rule.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "rule"},
-    {"path": "refused/baseline-weaker-no-folder.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "folder"}
+    {"path": "refused/baseline-weaker-no-folder.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "folder"},
+    {"path": "refused/baseline-weaker-two-places.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "folder"},
+    {"path": "refused/baseline-weaker-everywhere-false.jsonl", "schema": "project/schema/v1/baseline.schema.json", "expect": "refused", "field": "everywhere"}
   ]
 }

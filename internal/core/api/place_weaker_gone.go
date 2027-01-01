@@ -11,12 +11,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// unheldWeaker answers the places in want, each with a text, of the lines their
-// files below root do not hold, and why of each of those files that could not be
-// read, "" where it is not there.
-func unheldWeaker(tree port.Tree, root model.Root, want []project.WeakerLine) (out []int, why map[string]string) {
+// unheldWeaker answers the places in gone, each with a text as those in stay, of
+// the lines their files below root do not hold (project.Unheld), and why of each
+// of those files that could not be read, "" where it is not there.
+func unheldWeaker(tree port.Tree, root model.Root, stay, gone []project.WeakerLine) (out []int, why map[string]string) {
 	at := map[string][]int{}
-	for i, l := range want {
+	for i, l := range gone {
 		at[l.File] = append(at[l.File], i)
 	}
 	why = map[string]string{}
@@ -32,9 +32,10 @@ func unheldWeaker(tree port.Tree, root model.Root, want []project.WeakerLine) (o
 		}
 		of := make([]project.WeakerLine, len(places))
 		for i, p := range places {
-			of[i] = want[p]
+			of[i] = gone[p]
 		}
-		for _, i := range project.Unheld(data, of) {
+		beside := slices.DeleteFunc(slices.Clone(stay), func(l project.WeakerLine) bool { return l.File != file })
+		for _, i := range project.Unheld(data, beside, of) {
 			out = append(out, places[i])
 		}
 	}
@@ -68,11 +69,9 @@ func (s *weakerSeen) goneLines(tree port.Tree, root model.Root, record project.W
 	texts, values := textAndValues(project.EachOnce(all))
 	stayTexts, stayValues := textAndValues(next)
 	var out []project.WeakerLine
-	missing, _ := unheldWeaker(tree, root, slices.Concat(stayTexts, texts))
+	missing, _ := unheldWeaker(tree, root, stayTexts, texts)
 	for _, i := range missing {
-		if i >= len(stayTexts) {
-			out = append(out, texts[i-len(stayTexts)])
-		}
+		out = append(out, texts[i])
 	}
 	notBack, _ := project.MatchWeaker(s.there, slices.Concat(stayValues, values))
 	for _, i := range notBack {

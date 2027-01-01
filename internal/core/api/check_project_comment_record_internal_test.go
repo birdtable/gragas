@@ -160,7 +160,7 @@ func TestARecordedLineStaysWithItsOwnRule(t *testing.T) {
 	}
 	w := porttest.NewWorld(t)
 	root := w.Seed("own", map[string]string{".gragas/baseline.jsonl": `{"format":1,"kind":"tool","tool":"one"}` + "\n" +
-		`{"file":"a.conf","folder":"","format":2,"kind":"weaker","rule":"go.a.1","text":"a off","theirs":"\"off\"","tool":"one"}` + "\n"})
+		`{"file":"a.conf","folder":"","format":1,"kind":"weaker","rule":"go.a.1","text":"a off","theirs":"\"off\"","tool":"one"}` + "\n"})
 	found := project.WeakerLine{Tool: "one", Rule: "go.z.1", File: "a.conf", Text: "a off", Theirs: `"off"`}
 	c := &placedCheck{tree: w.Ports().Tree, out: model.ProjectCheck{Findings: []model.GateFinding{{}}},
 		weak: []weakerFound{{tool: "one", rule: "go.z.1", lines: []project.WeakerLine{found}}}}

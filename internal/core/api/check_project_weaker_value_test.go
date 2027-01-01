@@ -13,7 +13,7 @@ import (
 )
 
 // valueRecord is the record of one weaker value of go.errors.9 in the root.
-const valueRecord = standinRow + `{"file":"` + ownAt + `","folder":"","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
+const valueRecord = standinRow + `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
 
 // TestAWeakerValueIsRecordedByWhatItIs: a config that is code has no line, so
 // its weaker value is recorded by the value and the folder. Another value and
@@ -40,9 +40,13 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 		return l
 	}
 	row := func(folder string) string {
-		return `{"file":"` + ownAt + `","folder":"` + folder + `","format":2,"kind":"weaker","rule":"go.errors.9","text":"b off","theirs":"\"off\"","tool":"standin"}` + "\n"
+		return `{"file":"` + ownAt + `","folder":"` + folder + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	}
 	unseen := []plugin.Unread{{File: ownAt, Why: "a part from a package"}}
+	// the rows of a value and of a line that holds everywhere, and of a value in
+	// the project's own folder
+	everywhere := `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	inOwn := strings.Replace(strings.Replace(valueRecord, `"everywhere":true,`, "", 1), `","format"`, `","folder":"","format"`, 1)
 	for name, c := range map[string]struct {
 		line   plugin.CompareLine
 		two    bool // the line is named twice, as two settings of the rule
@@ -56,7 +60,12 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 		"loosened further":                    {line: off, record: valueRecord, fails: true},
 		"two settings, one record":            {line: warn(), two: true, record: valueRecord, fails: true},
 		"two settings, two records":           {line: warn(), two: true, record: valueRecord + strings.TrimPrefix(valueRecord, standinRow)},
-		"a new folder":                        {line: warn("", "web"), record: valueRecord, fails: true},
+		"a new folder":                        {line: warn("", "web"), record: inOwn, fails: true},
+		"the own folder, named everywhere":    {line: warn(), record: inOwn, fails: true},
+		"everywhere, named for a folder":      {line: warn("web"), record: valueRecord, fails: true},
+		"numbered, everywhere":                {line: numbered(), record: standinRow + everywhere, own: "b off\n"},
+		"numbered, own named everywhere":      {line: numbered(), record: standinRow + row(""), own: "b off\n", fails: true},
+		"numbered, everywhere named for web":  {line: numbered("web"), record: standinRow + everywhere, own: "b off\n", fails: true},
 		"no value":                            {line: none, record: valueRecord, fails: true},
 		"a login":                             {line: login, record: ofLogin, fails: true},
 		"the setting beside a recorded":       {line: warn(), record: valueRecord, own: "b off\n"},

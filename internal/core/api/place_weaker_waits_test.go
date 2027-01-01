@@ -21,7 +21,7 @@ const (
 	// ownStep is init's step for standin.yml, without the command that records
 	ownStep = "standin takes standin.yml when it runs without --config; " +
 		"move its lines to .gragas/presets/standin/project.json and delete it, then type gragas preset --apply"
-	noRuleLine = `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"","text":"b on {\"max\":9}","theirs":"\"none\"","tool":"standin"}` + "\n"
+	noRuleLine = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"","text":"b on {\"max\":9}","theirs":"\"none\"","tool":"standin"}` + "\n"
 	noRuleHeld = standinRow + noRuleLine
 )
 

@@ -18,7 +18,7 @@ const ownConfigName = "standin.yml"
 
 // offRecord is a record of the value of go.errors.9 in file, which is code.
 func offRecord(file, value string) string {
-	return `{"file":"` + file + `","folder":"","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"` + value + `\"","tool":"standin"}` + "\n"
+	return `{"everywhere":true,"file":"` + file + `","format":1,"kind":"weaker-value","rule":"go.errors.9","theirs":"\"` + value + `\"","tool":"standin"}` + "\n"
 }
 
 // offNamed is the weaker value a comparison names of go.errors.9 in the
@@ -30,16 +30,16 @@ func offNamed(theirs canon.Value) plugin.CompareLine {
 }
 
 // numbered is "a off" at the first line of the project's config, holding in
-// folders, with a record of it in each, the project's own where none is named.
+// folders, with a record of it in each, or of everywhere where none is named.
 func numbered(folders ...string) (plugin.CompareLine, string) {
 	line := offNamed(canon.String("off"))
 	line.Line, line.EndLine, line.Folders = 1, 1, folders
-	if len(folders) == 0 {
-		folders = []string{""}
-	}
 	var rows string
+	if len(folders) == 0 {
+		rows = `{"everywhere":true,"file":"` + ownConfigName + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	}
 	for _, folder := range folders {
-		rows += `{"file":"` + ownConfigName + `","folder":"` + folder + `","format":2,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+		rows += `{"file":"` + ownConfigName + `","folder":"` + folder + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	}
 	return line, rows
 }

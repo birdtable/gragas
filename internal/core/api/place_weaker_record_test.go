@@ -17,13 +17,13 @@ import (
 )
 
 const (
-	offLine     = `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	offLine     = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	recordedOff = standinRow + offLine
 	// noFolderOff is recordedOff as written before a line said its folder
 	noFolderOff = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	// keptGone is that line as a write keeps it once it is gone
-	keptGone     = `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker-gone","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
-	recordedGone = standinRow + `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	keptGone     = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker-gone","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	recordedGone = standinRow + `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
 )
 
 // foundRows are the lines of a tool's old findings, which gragas baseline
@@ -70,7 +70,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 		return func(model.Root) canon.Value { return canon.String(text) }
 	}
 	inProject := func(root model.Root) canon.Value { return canon.Object{"at": canon.String(string(root) + "/x")} }
-	warnRow := `{"file":"` + ownAt + `","folder":"","format":1,"kind":"weaker-value","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
+	warnRow := `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker-value","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
 	for _, command := range []string{"init", "upgrade"} {
 		skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"base.errors.9","reason":"r"}],`, 1)
 		for name, c := range map[string]struct {

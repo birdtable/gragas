@@ -1,4 +1,5 @@
-{"format":2,"kind":"weaker","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","text":"- internal/old/","theirs":"\"internal/old/\""}
+{"format":1,"kind":"weaker","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","text":"- internal/old/","theirs":"\"internal/old/\""}
 {"format":1,"kind":"weaker-value","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","theirs":"\"lax\""}
-{"format":2,"kind":"weaker-gone","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","text":"- internal/old/","theirs":"\"internal/old/\""}
+{"format":1,"kind":"weaker-gone","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","text":"- internal/old/","theirs":"\"internal/old/\""}
 {"format":1,"kind":"weaker-value-gone","tool":"golangci-lint","rule":"","file":".golangci.yml","folder":"","theirs":"\"lax\""}
+{"format":1,"kind":"weaker","tool":"golangci-lint","rule":"","file":".golangci.yml","everywhere":true,"text":"- internal/new/","theirs":"\"internal/new/\""}

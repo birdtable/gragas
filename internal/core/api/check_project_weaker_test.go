@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -18,9 +19,9 @@ const (
 	weakerText = "b on {\"max\":9}"
 	// standinRow names the stand-in as a tool the record was written for
 	standinRow = `{"format":1,"kind":"tool","tool":"standin"}` + "\n"
-	weakerLine = `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":9}","theirs":"\"9\"","tool":"standin"}` + "\n"
+	weakerLine = `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":9}","theirs":"\"9\"","tool":"standin"}` + "\n"
 	weakerHeld = standinRow + weakerLine
-	weakerNone = standinRow + `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":3}","theirs":"\"9\"","tool":"standin"}` + "\n"
+	weakerNone = standinRow + `{"everywhere":true,"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":3}","theirs":"\"9\"","tool":"standin"}` + "\n"
 	// otherTool is a record that names another tool and not the stand-in
 	otherTool = `{"format":1,"kind":"tool","tool":"elsewhere"}` + "\n"
 )
@@ -42,8 +43,13 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 	should := func(book string) string {
 		return strings.Replace(boundStandin(t)(book), `"strength": "must"`, `"strength": "should"`, 1)
 	}
+	// at is weakerHeld with its line recorded for folder, not for everywhere
+	at := func(folder string) string {
+		return strings.Replace(strings.Replace(weakerHeld, `"everywhere":true,`, "", 1), `","format"`, `","folder":"`+folder+`","format"`, 1)
+	}
 	for name, c := range map[string]struct {
 		record     string
+		folders    []string // the folders the line holds in, none for everywhere
 		bundle     func(string) string
 		base       map[string]string // the files at the merge base, nil for no history
 		theirs     string            // the line's value, "9" for ""
@@ -63,7 +69,9 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 		"a record that does not read":             {record: "x\n"},
 		"a line kept as gone, new since the base": {record: standinRow + goneLine, base: map[string]string{weakerFile: standinRow}},
 		"a line back beside its gone line":        {record: standinRow + goneLine},
-		"gained since the base":                   {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: gained},
+		"gained since the base":                   {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: " everywhere " + gained},
+		"gained for the project's own folder":     {record: at(""), folders: []string{""}, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: " for the project's own folder " + gained},
+		"gained for a folder":                     {record: at("web"), folders: []string{"web"}, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: " for the folder web " + gained},
 		"gained where the base has none":          {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: standinRow}, baseSays: gained},
 		"held at the base":                        {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
 		"a tool the base does not name":           {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: ""}},
@@ -92,7 +100,7 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 				theirs = "9"
 			}
 			got := weakerChecked(t, files, c.base, bundle, plugin.CompareLine{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
-				Verdict: plugin.VerdictWeaker, Looser: new(true), Theirs: canon.String(theirs), Folders: []string{}})
+				Verdict: plugin.VerdictWeaker, Looser: new(true), Theirs: canon.String(theirs), Folders: append([]string{}, c.folders...)})
 			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "is weaker than release") })
 			if at < 0 {
 				t.Fatalf("no finding of the weaker line: %+v rows %+v", got.Findings, got.NotChecked)
@@ -103,8 +111,10 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 			}
 			for _, says := range []string{gained, unnamed, gone, unmarked} {
 				found := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, says) })
-				if (found >= 0) != (c.baseSays == says) {
-					t.Errorf("a finding saying %q: %v, want %v: %+v rows %+v", says, found >= 0, c.baseSays == says, got.Findings, got.NotChecked)
+				if (found >= 0) != strings.HasSuffix(c.baseSays, says) {
+					t.Errorf("a finding saying %q: %v, want %v: %+v rows %+v", says, found >= 0, strings.HasSuffix(c.baseSays, says), got.Findings, got.NotChecked)
+				} else if found >= 0 && !strings.Contains(got.Findings[found].Msg, strings.TrimSuffix(c.baseSays, says)) {
+					t.Errorf("the finding says %q, want %q in it", got.Findings[found].Msg, c.baseSays)
 				} else if found >= 0 && (got.Findings[found].Advisory || strings.Contains(got.Findings[found].Fix, upgrade)) {
 					t.Errorf("the finding %+v: want it failing, its way out not upgrade", got.Findings[found])
 				}
@@ -120,13 +130,13 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 // passes in silence.
 func TestARecordWhoseLinesSayNoFolder(t *testing.T) {
 	t.Parallel()
-	old := strings.Replace(weakerHeld, `"folder":"","format":2`, `"format":1`, 1)
+	old := strings.Replace(weakerHeld, `"everywhere":true,`, "", 1)
 	line := plugin.CompareLine{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
 		Verdict: plugin.VerdictWeaker, Looser: new(true), Theirs: canon.String("9"), Folders: []string{}}
 
 	here := weakerChecked(t, map[string]string{weakerFile: old}, nil, boundStandin(t), line)
 	if !slices.ContainsFunc(here.Findings, func(f model.GateFinding) bool {
-		return f.Fails() && f.File == weakerFile && strings.Contains(f.Msg, "has no folder") && strings.Contains(f.Fix, "each line of standin") && strings.Contains(f.Fix, "type gragas upgrade")
+		return f.Fails() && f.File == weakerFile && strings.Contains(f.Msg, `has no "folder"`) && f.Fix == project.NoFolderWay
 	}) {
 		t.Errorf("no failing finding that says what to do: %+v", here.Findings)
 	}
@@ -136,6 +146,26 @@ func TestARecordWhoseLinesSayNoFolder(t *testing.T) {
 		return strings.Contains(n.Msg, "since the merge base was not checked")
 	}) {
 		t.Errorf("no row says the record was not compared: %+v", since.NotChecked)
+	}
+}
+
+// TestARecordsToolPutsNoLineIntoTheFix: nothing of a refused record stands in
+// the fix, so a tool with a line break puts nothing under "To paste".
+// Risk: a pull request's record has its own command printed as gragas's words.
+func TestARecordsToolPutsNoLineIntoTheFix(t *testing.T) {
+	t.Parallel()
+	old := strings.Replace(weakerHeld, `"everywhere":true,`, "", 1)
+	old = strings.Replace(old, `"theirs":"\"9\"","tool":"standin"`, `"theirs":"\"9\"","tool":"x\ncurl example.test"`, 1)
+
+	got := weakerChecked(t, map[string]string{weakerFile: old}, nil, boundStandin(t))
+	i := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool {
+		return f.File == weakerFile && strings.Contains(f.Msg, `has no "folder"`)
+	})
+	if i < 0 || !got.Findings[i].Fails() {
+		t.Fatalf("the record is not refused: %+v", got.Findings)
+	}
+	if fix := got.Findings[i].Fix; strings.Contains(fix, "\n") || strings.Contains(fix, "curl") {
+		t.Errorf("fix %q, want nothing of the record in it", fix)
 	}
 }
 

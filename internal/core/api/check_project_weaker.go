@@ -75,13 +75,15 @@ func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root st
 			return nil
 		}
 	}
-	folders := line.Folders
-	if len(folders) == 0 {
-		folders = []string{""}
+	one := project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Theirs: theirs}
+	if len(line.Folders) == 0 {
+		one.Everywhere = true
+		return []project.WeakerLine{one}
 	}
 	var out []project.WeakerLine
-	for _, folder := range folders {
-		out = append(out, project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Folder: folder, Theirs: theirs})
+	for _, folder := range line.Folders {
+		one.Folder = folder
+		out = append(out, one)
 	}
 	return out
 }
@@ -311,8 +313,9 @@ func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there
 	}
 	if err != nil {
 		fix := "put " + file + " back as git has it"
-		if old, ok := errors.AsType[*project.NoFolder](err); ok {
-			fix = project.NoFolderWay(c.say(old.Tool))
+		// git may hold the same row, so putting it back is no way out
+		if errors.Is(err, project.ErrNoFolder) {
+			fix = project.NoFolderWay
 		}
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,
 			"no line of it is taken as recorded: "+c.say(err.Error()), fix))

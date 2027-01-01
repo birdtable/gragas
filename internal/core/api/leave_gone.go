@@ -4,6 +4,7 @@ package coreapi
 // a person who leaves puts back by hand. gragas does not know why a line went.
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -27,10 +28,13 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 	kept, _ := textAndValues(r.record.Lines)
 	texts, values := textAndValues(r.record.Gone)
 	want := slices.Concat(kept, texts)
-	missing, why := unheldWeaker(r.p.Tree, top, want)
+	missing, why := r.unheld(top, kept, texts)
 
 	// one line of a file that was weaker than two rules is said once
-	type row struct{ file, text string }
+	type row struct {
+		file, text string
+		everywhere bool
+	}
 	type of struct {
 		row
 		tool, rule, folder string
@@ -39,7 +43,7 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 	var rows []row
 	for _, i := range missing {
 		l := want[i]
-		k := row{l.File, l.Text}
+		k := row{l.File, l.Text, l.Everywhere}
 		if times[k] == 0 {
 			rows = append(rows, k)
 		}
@@ -50,6 +54,9 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 	var out []string
 	for _, k := range rows {
 		said := at(k.file)
+		if k.everywhere {
+			said += ", everywhere"
+		}
 		if reason, unread := why[k.file]; unread && reason == "" {
 			said += ", which is gone"
 		} else if unread {
@@ -60,9 +67,16 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 			out = append(out, said)
 		}
 	}
+	return valuesSaid(out, values, below, at, say)
+}
+
+// valuesSaid is out with each recorded value that is gone, said once.
+func valuesSaid(out []string, values []project.WeakerLine, below string, at, say func(string) string) []string {
 	for _, l := range values {
 		where := at(l.File)
-		if l.Folder != "" && l.Folder != below {
+		if l.Everywhere {
+			where += ", everywhere"
+		} else if l.Folder != "" && l.Folder != below {
 			where += ", in " + at(l.Folder)
 		}
 		said := where + ": the value " + saidLine(l.Theirs, say) + " was recorded and is gone, and gragas can't tell whether it is back"
@@ -71,6 +85,19 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 		}
 	}
 	return out
+}
+
+// unheld answers the places, in kept followed by texts, of the lines their
+// files don't hold, and why a file was not read. A line a recorded one has is
+// not there for a gone one of another folder.
+func (r *leaveRun) unheld(top model.Root, kept, texts []project.WeakerLine) ([]int, map[string]string) {
+	missing, why := unheldWeaker(r.p.Tree, top, nil, kept)
+	dropped, whyDropped := unheldWeaker(r.p.Tree, top, kept, texts)
+	for _, i := range dropped {
+		missing = append(missing, len(kept)+i)
+	}
+	maps.Copy(why, whyDropped)
+	return missing, why
 }
 
 // repository is the root the record's paths are from, and where the project's
