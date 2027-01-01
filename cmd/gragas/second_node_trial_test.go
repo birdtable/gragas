@@ -64,6 +64,28 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 	if node, err = filepath.EvalSymlinks(node); err != nil {
 		t.Fatal(err)
 	}
+	// The runner's own folder of node is left out of the PATH a pinned find
+	// runs with: who may write each folder on its way.
+	for dir := filepath.Dir(node); ; dir = filepath.Dir(dir) {
+		info, err := os.Lstat(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, _ := exec.CommandContext(t.Context(), "stat", "-c", "%U:%G %a", dir).CombinedOutput()
+		t.Logf("%s %s %s", dir, info.Mode(), strings.TrimSpace(string(owner)))
+		if dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	// node is run from a folder of the test's own, which gragas takes as it is
+	bin, err := os.ReadFile(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	node = filepath.Join(filestest.Private(t), "node")
+	if err := os.WriteFile(node, bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	outside := filepath.Join(filestest.Private(t), "outside")
 	filestest.WriteFile(t, outside, []byte("x"))
 	const wanted = "second-status=7 signal=null error=none"
