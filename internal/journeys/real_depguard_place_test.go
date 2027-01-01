@@ -104,7 +104,7 @@ func TestRealDepguardLetsTheExcludedFolderGoAndNoOther(t *testing.T) {
 func flagged(t *testing.T, linter, at, project string, banned []string, named string) {
 	t.Helper()
 	vars := []string{"PATH=" + os.Getenv("PATH"), homeKey + "=" + testenv.TempDir(t), "GOTOOLCHAIN=local", "GOLANGCI_LINT_CACHE=" + testenv.TempDir(t)}
-	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--config", builtDepguard,
+	out, code, err := toItsEnd(t, proc.Cmd{Path: linter, Dir: at, Env: vars, Args: []string{"run", "--allow-parallel-runners", "--config", builtDepguard,
 		"--max-issues-per-linter=0", "--max-same-issues=0", "--output.text.print-issued-lines=false", "./..."}})
 	if err != nil || code != 1 {
 		t.Fatalf("golangci-lint in %s ended %d, %v:\n%s", at, code, err, out)
