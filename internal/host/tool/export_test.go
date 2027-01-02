@@ -27,6 +27,9 @@ func FreshIn(t *Tool, fresh func(apart []string, prefix string) (string, func() 
 // NoCertificate is what a held run's certificate file holds.
 const NoCertificate = noCertificate
 
+// WriteNoCerts is writeNoCerts.
+func WriteNoCerts(h, name string) (func() error, error) { return writeNoCerts(h, name) }
+
 // CertsIn makes every later held run of t name its certificate file name.
 func CertsIn(t *Tool, name string) { t.certs = func() string { return name } }
 
@@ -58,10 +61,14 @@ func StartOf(t *Tool, ctx context.Context, name, path, dir, home string) (model.
 }
 
 // HeldStartOf starts the program at path behind the block, in the first folder
-// of rw and with the second as its Home. It may write each folder of rw, and
+// of rw and with the second, if there is one, as its Home. It may write each folder of rw, and
 // each of kept is kept as it was found.
 func HeldStartOf(t *Tool, ctx context.Context, path string, rw, kept []string) (model.Output, error) {
-	l := launch{name: "lint-a", shape: shapeStep, path: path, dir: rw[0], home: rw[1], env: t.cfg.Path, wait: time.Minute, hold: heldIn(rw, nil)}
+	home := ""
+	if len(rw) > 1 {
+		home = rw[1]
+	}
+	l := launch{name: "lint-a", shape: shapeStep, path: path, dir: rw[0], home: home, env: t.cfg.Path, wait: time.Minute, hold: heldIn(rw, nil)}
 	for _, dir := range kept {
 		l.stood = append(l.stood, found("the folder", dir))
 	}

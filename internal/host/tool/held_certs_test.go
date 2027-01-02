@@ -1,10 +1,12 @@
 package tool_test
 
 import (
+	"bytes"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -204,25 +207,44 @@ func TestAHeldRunWritesItsCertificateOverNothing(t *testing.T) {
 // Planted: the fault of the write dropped (red).
 func TestAHeldRunWhoseHomeTakesNoFileIsRefused(t *testing.T) {
 	t.Parallel()
-	if !testenv.KeepsModes(t) {
-		return // no mode of a folder keeps a file out of it there
-	}
 	home, mark := private(t), private(t)+"/ran"
 	tl, s, _ := certStep(t, tool.Config{Home: home}, false, fake.AppendFile(mark, "x"))
 	run := bind(t, tl, s)
 	if _, err := stepRunOf(t, run); err != nil {
 		t.Fatalf("the step of a Home that takes files: %v", err)
 	}
-	if err := os.Remove(mark); err != nil {
+	ran, err := os.ReadFile(mark)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(home, 0o500); err != nil {
-		t.Fatal(err)
+	trusttest.DenyWrite(t, home)
+	_, err = stepRunOf(t, run)
+	if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "certificate file") {
+		t.Errorf("the step: %v; want it refused for its certificate file", err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(home, 0o700) })
-	_, err := stepRunOf(t, run)
-	if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "certificate file") || !strings.Contains(err.Error(), "permission denied") {
-		t.Errorf("the step: %v; want it refused, saying the certificate file and why", err)
+	if again, err := os.ReadFile(mark); err != nil || !bytes.Equal(again, ran) {
+		t.Errorf("the mark holds %q, %v; want %q, the tool not started again", again, err, ran)
+	}
+	// the refusal holds the words of the write's fault and does not wrap it
+	if _, err := tool.WriteNoCerts(home, "other.pem"); !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("the write of the file: %v; want it denied", err)
+	}
+}
+
+// TestOnlyTheStartChecksRunGoesWithoutACertificateFile: a held run that is not
+// the start check's, and has no Home, is refused and its tool is not started.
+// Risk: a tool is started behind the block with no certificate file.
+// Planted: a run goes without the file when its Home is "" and not by the
+// start check's mark (red).
+func TestOnlyTheStartChecksRunGoesWithoutACertificateFile(t *testing.T) {
+	t.Parallel()
+	dir := private(t)
+	mark := dir + "/ran"
+	prog := filepath.ToSlash(configtest.OwnSteps().Program(t, private(t), "lint-a", fake.WriteFile(mark, "x")))
+	tl := tool.New(tool.Config{Path: pathFolder(), Lang: "C", Self: self(t)})
+	_, err := tool.HeldStartOf(tl, t.Context(), prog, []string{dir}, []string{dir})
+	if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "certificate file") {
+		t.Errorf("the run: %v; want it refused for its certificate file", err)
 	}
 	if fileThere(mark) {
 		t.Error("the tool was started")

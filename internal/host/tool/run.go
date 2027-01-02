@@ -58,6 +58,9 @@ type launch struct {
 	// go-proc's block, through the held child (held.go); nil is a run with
 	// no block.
 	hold *holding
+	// noCerts marks the one held run that is given no certificate file and is
+	// not told of one: the start check's, which StartCheck alone sets.
+	noCerts bool
 }
 
 // capOf is the bytes kept of each stream of l's run.
@@ -95,7 +98,9 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	}
 	certs := ""
 	if l.hold != nil {
-		certs = t.certsName()
+		if !l.noCerts {
+			certs = t.certsName()
+		}
 		env = append(env, heldEnv(h, certs)...)
 	}
 	// gosec's G204 sees no exec here; proc.Run starts the path the

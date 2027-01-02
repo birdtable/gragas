@@ -36,10 +36,12 @@ g9eFFpWeO/YJU0vMkR4lIroaNO/ZR21tRWh+LGeO
 `
 
 // giveCerts writes a held run's certificate file, certs below its Home h,
-// and answers the call that removes it; a run with no block has none. A file
-// that cannot be written refuses the run.
+// and answers the call that removes it. A run with no block has none, and
+// neither has the start check's (launch.noCerts): its probe reads none, and
+// it has no Home to write one to. Every other held run with no Home is refused,
+// as one whose file cannot be written is.
 func (t *Tool) giveCerts(l launch, h, certs string) (drop func(), err error) {
-	if l.hold == nil {
+	if l.hold == nil || l.noCerts {
 		return func() {}, nil
 	}
 	remove, err := writeNoCerts(h, certs)
