@@ -20,6 +20,8 @@ func (r toolReader) presetNames() (names []string, as string) {
 		}
 	} else if n := r.placedName(); n != "" {
 		names = []string{n}
+	} else if s := r.manifest.Setting; s != nil && s.At != nil {
+		names = []string{s.At.File}
 	} else if len(r.manifest.Place) == 1 {
 		names = r.manifest.Place
 	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil {

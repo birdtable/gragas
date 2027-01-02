@@ -118,6 +118,21 @@ func TestExpectedReadsTheReleasesOwnPreset(t *testing.T) {
 	}
 }
 
+// TestExpectedReadsTheFileAnAtSettingNames: a tool that places two files and
+// names one by a key of its own config is compared with that one. Risk: the
+// tool is said to have no file in the release, and no value of it is held.
+func TestExpectedReadsTheFileAnAtSettingNames(t *testing.T) {
+	t.Parallel()
+	r := toolReader{entries: lineEntries, manifest: plugin.Tool{Tool: "spell", Place: []string{"words.txt", "spell.json"},
+		Setting: &plugin.Setting{At: &plugin.SettingAt{File: "spell.json", At: "/import", Form: plugin.WiringFormList}}}}
+	for _, shipped := range []string{"level-5", "level-6"} {
+		got, err := r.expected(t.Context(), plugin.TargetSource, map[string][]byte{"words.txt": []byte("word"), "spell.json": []byte(shipped)})
+		if err != nil || got.Uncompared != "" || !slices.Equal(got.Files, []string{"spell.json"}) || !slices.Equal(entryKeys(got.Entries), []string{shipped}) {
+			t.Errorf("with %s shipped: got %+v, %v", shipped, got, err)
+		}
+	}
+}
+
 // TestBoundInJoinsTheBindingsOfOneEntry: one entry for a tool, target and key,
 // with each rule behind it. Risk: two rules on one linter become two entries,
 // each held against half of what the release sets.

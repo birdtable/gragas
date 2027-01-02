@@ -58,6 +58,9 @@ type launch struct {
 	// go-proc's block, through the held child (held.go); nil is a run with
 	// no block.
 	hold *holding
+	// noCerts marks the one held run that is given no certificate file and is
+	// not told of one: the start check's, which StartCheck alone sets.
+	noCerts bool
 }
 
 // capOf is the bytes kept of each stream of l's run.
@@ -93,8 +96,12 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	if err != nil {
 		return model.Output{}, err
 	}
+	certs := ""
 	if l.hold != nil {
-		env = append(env, heldEnv(h)...)
+		if !l.noCerts {
+			certs = t.certsName()
+		}
+		env = append(env, heldEnv(h, certs)...)
 	}
 	// gosec's G204 sees no exec here; proc.Run starts the path the
 	// grant's find checked, with the words of the plan's step.
@@ -115,6 +122,11 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	// The limits are set on the run as it starts, the held child's included,
 	// so they hold the tool once the child execs it behind the block.
 	c, judgedAfter, err := memoryHold(l, cmd)
+	drop := func() {}
+	if err == nil {
+		drop, err = t.giveCerts(l, h, certs)
+	}
+	defer drop()
 	if err == nil {
 		err = l.stillThere()
 	}

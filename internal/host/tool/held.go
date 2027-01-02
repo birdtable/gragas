@@ -75,10 +75,56 @@ const noOpenSSLConf = "no-openssl.cnf"
 // most of Linux; behind the block that file is there and may not be read, and
 // node then ends with 13 before it reads its script, where it goes on when
 // there is no such file. The other way is to grant the machine's folder,
-// which holds its keys too, so nothing is granted for this. It comes last, so
-// no cache variable of a grant replaces it.
-func heldEnv(home string) []string {
-	return []string{envOpenSSLConf + "=" + filepath.Join(filepath.FromSlash(home), noOpenSSLConf)}
+// which holds its keys too, so nothing is granted for this.
+//
+// It is told too that its certificates are in the file certs of that Home
+// (writeNoCerts). A program that reads the machine's finds none behind the
+// block, and some end at their start for that though they reach no server. No
+// folder is granted for this either. Both come last, so no cache variable of a
+// grant replaces them. The start check's run is told of no certificates, certs
+// "": its probe reads none, and it has no Home for the file.
+func heldEnv(home, certs string) []string {
+	below := filepath.FromSlash(home)
+	told := []string{envOpenSSLConf + "=" + filepath.Join(below, noOpenSSLConf)}
+	if certs != "" {
+		told = append(told, envSSLCertFile+"="+filepath.Join(below, certs))
+	}
+	return told
+}
+
+// writeNoCerts writes noCertificate to the file name below
+// the Home h, which must not be there yet, at mode 0600, with no link
+// followed (confine.Open), and answers the call that removes it.
+func writeNoCerts(h, name string) (remove func() error, err error) {
+	root, err := os.OpenRoot(filepath.FromSlash(h))
+	if err != nil {
+		return nil, fmt.Errorf("open root: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := confine.Open(root, name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("confine open: %w", err)
+	}
+	remove = func() error { return removeNoCerts(h, name) }
+	_, err = f.WriteString(noCertificate)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	return remove, nil
+}
+
+// removeNoCerts removes the file name below the Home h, with no link followed
+// (confine.Remove).
+func removeNoCerts(h, name string) (err error) {
+	root, err := os.OpenRoot(filepath.FromSlash(h))
+	if err != nil {
+		return fmt.Errorf("open root: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	if err := confine.Remove(root, name); err != nil {
+		return fmt.Errorf("confine remove: %w", err)
+	}
+	return nil
 }
 
 // wrap turns cmd, the tool's run, into the held child's: Config.Self with
@@ -661,7 +707,7 @@ func (t *Tool) StartCheck(ctx context.Context, dir string) (err error) {
 	}
 	defer func() { err = errors.Join(err, closed("its file's folder", remove())) }()
 	l := launch{name: "gragas's start check", shape: "probe", path: filepath.ToSlash(real), argv: []string{exit.ProbeWord, nonce, ln.addr(), file},
-		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256, stood: []stood{at}}
+		dir: filepath.ToSlash(dir), env: t.cfg.Path, wait: probeWait, max: 256, stood: []stood{at}, noCerts: true}
 	if err := t.probe(ctx, l, ln, exit.ProbeReached, 1); err != nil {
 		return notPassed("the control, gragas's own binary with no block, did not reach the listener and the file", err)
 	}
