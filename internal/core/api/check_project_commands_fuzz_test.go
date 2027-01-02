@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"encoding/json"
+	"path"
 	"strings"
 	"testing"
 )
@@ -11,11 +12,13 @@ import (
 func FuzzStretchesOf(f *testing.F) {
 	f.Add("package.json", `{"scripts":{"a":"x"},"lint-staged":{"*":["y"]}}`)
 	f.Add("package.json", `{`)
+	f.Add("a/package.json", `{`)
+	f.Add("a/package.json", `{}`)
 	f.Add("lefthook.yml", "pre-commit:\n  commands:\n    a:\n      run: x # y\n")
 	f.Add(".github/workflows/ci.yml", "- run: x \\\n    y\r\n- run: z")
 	f.Fuzz(func(t *testing.T, name, text string) {
 		got := stretchesOf(name, text)
-		if name == npmScriptsFile {
+		if path.Base(name) == npmScriptsFile {
 			if !json.Valid([]byte(text)) && len(got) != 0 {
 				t.Errorf("a file that is no JSON has commands: %q", got)
 			}
