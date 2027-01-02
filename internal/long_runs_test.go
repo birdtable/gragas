@@ -805,10 +805,10 @@ func TestTheNightScansTheWholeHistoryOnLinux(t *testing.T) {
 }
 
 // tryProblems is what is wrong with the way from the night to its try in empty projects: the nightly's row, on Linux alone
-// (no systems), the target that runs the script, and the script, which refuses any runner but a hosted one before it
-// fetches anything, takes the rulebook by one full commit and checks it has it, drops the clone's release tags above
-// the version that commit declares, and starts its script without the Go
-// settings and the tools of this repository.
+// (no systems), the target that runs the script within 59 minutes of the row's 60, and the script, which refuses any
+// runner but a hosted one before it fetches anything, takes the rulebook by one full commit and checks it has it, drops
+// the clone's release tags above the version that commit declares, and starts its script without the Go settings and the
+// tools of this repository.
 func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	var out []string
 	rows := 0
@@ -822,6 +822,9 @@ func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	}
 	if !strings.Contains(targetSection(taskfile, "ci-try-empty"), "      - cmd: sh gate/ci-try-empty.sh\n") {
 		out = append(out, "ci-try-empty does not run gate/ci-try-empty.sh")
+	}
+	if !strings.Contains(targetSection(taskfile, "ci-try-empty"), "gate/ci-try-empty.sh\n        timeout: 59m\n") {
+		out = append(out, "ci-try-empty does not give its script 59 of the row's 60 minutes")
 	}
 	guard := strings.Index(script, "[ \"${RUNNER_ENVIRONMENT:-}\" != github-hosted ]; then\n")
 	fetch := min(strings.Index(script, "mktemp"), strings.Index(script, " clone --quiet"))
@@ -866,6 +869,7 @@ func TestTheNightTriesTheCommitInEmptyProjects(t *testing.T) {
 		{"the row gone", cut(workflow, `{"task": "ci-try-empty"`, `{"task": "ci-try-gone"`), taskfile, script},
 		{"the row on every system", cut(workflow, `{"task": "ci-try-empty", `, `{"task": "ci-try-empty", "systems": ["ubuntu-latest", "macos-latest"], `), taskfile, script},
 		{"the target runs nothing", workflow, cut(taskfile, "cmd: sh gate/ci-try-empty.sh\n", "cmd: echo\n"), script},
+		{"the step cut short of the row", workflow, cut(taskfile, "gate/ci-try-empty.sh\n        timeout: 59m", "gate/ci-try-empty.sh\n        timeout: 44m"), script},
 		{"the script run by another target", workflow, cut(taskfile, "\n  ci-try-empty:\n", "\n  ci-try-other:\n"), script},
 		{"a self-hosted runner let in", workflow, taskfile, cut(script, "!= github-hosted ]", "= none ]")},
 		{"the refusal does not end it", workflow, taskfile, cut(script, "  exit 1\nfi", "fi")},

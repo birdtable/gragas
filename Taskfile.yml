@@ -2362,7 +2362,7 @@ tasks:
     desc: this commit tried in empty projects, as the night's extra check on Linux
     cmds:
       - cmd: sh gate/ci-try-empty.sh
-        timeout: 44m
+        timeout: 59m
 
   # The night's time of the edit lint (long-runs.yml's go-nightly extra-checks), on GitHub's Linux runner alone: the
   # script refuses any other machine, because the server it starts keeps its caller's environment.
