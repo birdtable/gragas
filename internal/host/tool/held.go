@@ -75,10 +75,37 @@ const noOpenSSLConf = "no-openssl.cnf"
 // most of Linux; behind the block that file is there and may not be read, and
 // node then ends with 13 before it reads its script, where it goes on when
 // there is no such file. The other way is to grant the machine's folder,
-// which holds its keys too, so nothing is granted for this. It comes last, so
-// no cache variable of a grant replaces it.
-func heldEnv(home string) []string {
-	return []string{envOpenSSLConf + "=" + filepath.Join(filepath.FromSlash(home), noOpenSSLConf)}
+// which holds its keys too, so nothing is granted for this.
+//
+// It is told too that its certificates are in the file certs of that Home
+// (writeNoCerts). A program that reads the machine's finds none behind the
+// block, and some end at their start for that though they reach no server. No
+// folder is granted for this either. Both come last, so no cache variable of a
+// grant replaces them.
+func heldEnv(home, certs string) []string {
+	below := filepath.FromSlash(home)
+	return []string{envOpenSSLConf + "=" + filepath.Join(below, noOpenSSLConf), envSSLCertFile + "=" + filepath.Join(below, certs)}
+}
+
+// writeNoCerts writes noCertificate to the file name below
+// the Home h, which must not be there yet, at mode 0600, with no link
+// followed (confine.Open), and answers the call that removes it.
+func writeNoCerts(h, name string) (remove func() error, err error) {
+	root, err := os.OpenRoot(filepath.FromSlash(h))
+	if err != nil {
+		return nil, fmt.Errorf("open root: %w", err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	f, err := confine.Open(root, name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("confine open: %w", err)
+	}
+	remove = func() error { return os.Remove(filepath.Join(filepath.FromSlash(h), name)) }
+	_, err = f.WriteString(noCertificate)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return nil, errors.Join(err, remove())
+	}
+	return remove, nil
 }
 
 // wrap turns cmd, the tool's run, into the held child's: Config.Self with

@@ -24,6 +24,12 @@ func FreshIn(t *Tool, fresh func(apart []string, prefix string) (string, func() 
 	t.fresh = fresh
 }
 
+// NoCertificate is what a held run's certificate file holds.
+const NoCertificate = noCertificate
+
+// CertsIn makes every later held run of t name its certificate file name.
+func CertsIn(t *Tool, name string) { t.certs = func() string { return name } }
+
 // Outcome is what a run of lint-a, held to the deadline Bound set and to a
 // memory limit of mib (none below 1), comes to when go-proc's Run answers
 // res and err under ctx: start's mapping past proc.Run, with go-proc's
