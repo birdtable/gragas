@@ -40,13 +40,14 @@ func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.Functio
 	if err := withinLocalsLimit(wasm); err != nil {
 		return nil, 0, err
 	}
-	if _, err := withinFrameLimit(wasm, FrameLimit); err != nil {
+	read, err := readModule(wasm, FrameLimit, productBounds())
+	if err != nil {
 		return nil, 0, err
 	}
 	if err := withinItsBytes(wasm); err != nil {
 		return nil, 0, err
 	}
-	cm, err := compileWithin(ctx, rt, wasm, limit)
+	cm, err := compileWithin(context.WithValue(ctx, picksKey{}, picksOf(wasm, read)), rt, wasm, limit)
 	if err != nil {
 		return nil, 0, err
 	}

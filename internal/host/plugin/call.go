@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unicode"
 
 	"github.com/tetratelabs/wazero"
@@ -34,7 +35,7 @@ type opened struct {
 	answers port.Answers
 
 	// mu is held over the compile, and taken before the host's. wasm is the
-	// module's bytes until it has compiled or been refused; rt, cm, least and
+	// module's bytes until it has been refused; rt, cm, least and
 	// held are set by a compile and read after it, and refused is a module's
 	// refusal.
 	mu      sync.Mutex
@@ -44,6 +45,55 @@ type opened struct {
 	cm      wazero.CompiledModule
 	least   int
 	held    bool
+	// every is the module compiled with a listener on every function, nil
+	// until a call first needs it (everyFrame). It is set under the host's
+	// turn and mu.
+	every wazero.CompiledModule
+}
+
+// everyFrame is o's module compiled with a listener on every function, which
+// counts a call's depth exactly: compiled at the first call that needs it, in
+// a turn of the host's and under a compile's own deadline, once however many
+// calls need it side by side, each of which waits for no longer than its ctx.
+// A compile that failed is not kept.
+func (o *opened) everyFrame(ctx context.Context) (wazero.CompiledModule, error) {
+	if cm, err := o.keptEvery(); cm != nil || err != nil {
+		return cm, err
+	}
+	done, err := o.host.takeTurn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if cm, err := o.keptEvery(); cm != nil || err != nil {
+		return cm, err
+	}
+	o.host.compiles++
+	cm, err := compileWithin(ctx, o.rt, o.wasm, o.host.timeLimit())
+	switch {
+	case ctx.Err() != nil && err != nil:
+		return nil, ctx.Err()
+	case err != nil:
+		return nil, fmt.Errorf("the module could not be compiled to count every frame of a call: %w", err)
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed.Load() {
+		return nil, errors.Join(errPluginClosed, cm.Close(context.WithoutCancel(ctx)))
+	}
+	o.every = cm
+	return cm, nil
+}
+
+// keptEvery is the copy everyFrame kept, nil for none, and errPluginClosed
+// once o is closed.
+func (o *opened) keptEvery() (wazero.CompiledModule, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closed.Load() {
+		return nil, errPluginClosed
+	}
+	return o.every, nil
 }
 
 // ready compiles the module of an installed plugin at its first call, and
@@ -261,7 +311,11 @@ func (o *opened) Close() error {
 	if o.cm == nil || o.held {
 		return nil
 	}
-	if err := o.cm.Close(o.opened); err != nil {
+	err := o.cm.Close(o.opened)
+	if o.every != nil {
+		err = errors.Join(err, o.every.Close(o.opened))
+	}
+	if err != nil {
 		return fmt.Errorf("close compiled module: %w", err)
 	}
 	return nil
@@ -314,7 +368,7 @@ func (o *opened) call(ctx context.Context, req []byte, told func() Call) ([]byte
 		return nil, err
 	}
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, told, func() error { return o.readyThenAhead(ctx) }, func() ([]byte, error) {
-		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
+		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say, every: o.everyFrame})
 	})
 }
 
@@ -393,6 +447,10 @@ type limited func(context.Context) (context.Context, context.CancelFunc, *memory
 type input struct {
 	stdin []byte
 	say   func(log string) string
+	// every is the module with a listener on every function, asked for where a
+	// call ends for a depth that may be over the real one; nil runs none
+	// again.
+	every func(context.Context) (wazero.CompiledModule, error)
 }
 
 // run is one call: a fresh instance of cm, with
@@ -405,6 +463,13 @@ type input struct {
 // closed when run returns, so nothing of it is seen by another call. It is
 // held to the limits of limit and ResponseLimit, and the answer is the
 // module's only when it exits with code 0.
+//
+// Where cm has functions with no listener, a call's depth is counted over, and
+// a call ended for it is run once more by in.every, which counts every frame:
+// that run's answer or end is the call's. Nothing of the first run is kept,
+// and no third run follows. The second is a fresh instance with what the first
+// left of its time, so both share one time limit; the compile in.every may
+// make has its own deadline, outside it.
 //
 // A module whose memory is least bytes past MemoryLimit is refused as over
 // memory before it is instantiated: wazero v1.12.0 slices the allocator's
@@ -419,6 +484,34 @@ func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.Compil
 	}
 	callCtx, cancel, mem := limit(ctx)
 	defer cancel()
+	out, err := once(ctx, callCtx, rt, cm, mem, in)
+	past, ok := callCtx.Value(pastKey{}).(*bool)
+	// A call ended for its depth is a crash: every other end ended reads first
+	// is another error.
+	if in.every == nil || !ok || !*past || !errors.Is(err, port.ErrTrap) {
+		return out, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	deadline, limited := callCtx.Deadline()
+	left := time.Until(deadline)
+	every, err := in.every(ctx)
+	if err != nil {
+		return nil, err
+	}
+	next, stop, mem := limit(ctx)
+	defer stop()
+	if limited {
+		var cut context.CancelFunc
+		next, cut = context.WithTimeout(next, left)
+		defer cut()
+	}
+	return once(ctx, next, rt, every, mem, in)
+}
+
+// once is one instance of cm run under callCtx, whose memory is mem.
+func once(ctx, callCtx context.Context, rt wazero.Runtime, cm wazero.CompiledModule, mem *memory, in input) ([]byte, error) {
 	out := &capped{limit: ResponseLimit}
 	log := &capped{limit: LogLimit, cut: true, say: in.say}
 	cfg := wazero.NewModuleConfig().
@@ -431,6 +524,8 @@ func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.Compil
 	if err == nil {
 		_, err = mod.ExportedFunction("_start").Call(callCtx)
 		err = errors.Join(err, mod.Close(context.WithoutCancel(ctx)))
+	} else {
+		mem.Free() // no module to close, and wazero frees none it did not make
 	}
 	if err := ended(ctx, callCtx, err, mem, out, log); err != nil {
 		return nil, err

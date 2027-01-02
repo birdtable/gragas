@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -116,7 +117,7 @@ func (o *opened) compiled(ctx context.Context, by compiler) error {
 		}
 		return err
 	}
-	o.rt, o.cm, o.least, o.wasm = rt, cm, least, nil
+	o.rt, o.cm, o.least = rt, cm, least
 	return nil
 }
 
@@ -125,15 +126,37 @@ func (o *opened) compiled(ctx context.Context, by compiler) error {
 // TimeLimit, starts when its turn does. It is a call's: it goes before each
 // module that is still to be compiled ahead, and waits for the one that runs.
 func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
+	done, err := h.takeTurn(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer done()
+	return h.inThisTurn(ctx, rt, wasi, wasm)
+}
+
+// takeTurn is the host's turn to compile, as a call waits for it (inTurn),
+// and what gives it back; a ctx that ends first is its own error.
+func (h *Host) takeTurn(ctx context.Context) (func(), error) {
 	h.asks()
-	defer h.asked()
 	select {
 	case h.turn <- struct{}{}:
 	case <-ctx.Done():
-		return nil, 0, ctx.Err()
+		h.asked()
+		return nil, ctx.Err()
 	}
-	defer func() { <-h.turn }()
-	return h.inThisTurn(ctx, rt, wasi, wasm)
+	return func() {
+		<-h.turn
+		h.asked()
+	}, nil
+}
+
+// timeLimit is the host's time limit of a call, which a compile's deadline is
+// as long as.
+func (h *Host) timeLimit() time.Duration {
+	if h.cfg.TimeLimit == 0 {
+		return TimeLimit
+	}
+	return h.cfg.TimeLimit
 }
 
 // inThisTurn is compile under the host's turn, which the caller has. A module
@@ -143,10 +166,7 @@ func (h *Host) inThisTurn(ctx context.Context, rt wazero.Runtime, wasi map[strin
 	if err := h.slow[string(wasm)]; err != nil {
 		return nil, 0, err
 	}
-	limit := h.cfg.TimeLimit
-	if limit == 0 {
-		limit = TimeLimit
-	}
+	limit := h.timeLimit()
 	h.compiles++
 	cm, least, err := compile(ctx, rt, wasi, wasm, limit)
 	if over := (*plugin.LimitError)(nil); errors.As(err, &over) && over.What == plugin.LimitTime {
@@ -175,5 +195,5 @@ func (t *trial) Raw(ctx context.Context, request []byte) ([]byte, error) {
 	if t.closed.Load() {
 		return nil, errPluginClosed
 	}
-	return run(ctx, callsWithin(t.host.cfg.TimeLimit), t.rt, t.cm, t.least, input{stdin: request, say: t.host.cfg.Say})
+	return run(ctx, callsWithin(t.host.cfg.TimeLimit), t.rt, t.cm, t.least, input{stdin: request, say: t.host.cfg.Say, every: t.everyFrame})
 }

@@ -28,6 +28,11 @@ const (
 	// sets no other: Config.TimeLimit sets one only for a test, in process or
 	// by a binary a test's build stamped (gragas-dev preset-plugins
 	// -call-limit), which no release build does.
+	//
+	// A call ended for a depth that may be over the real one is run once more
+	// (run): the second run has what the first left of this time, and the
+	// compile it may need first has a deadline of its own of this length, so
+	// such a call may take this long and once the compile's deadline.
 	TimeLimit = 30 * time.Second
 	// MemoryLimit is the most linear memory one instance may hold, in bytes.
 	MemoryLimit = 256 << 20
@@ -168,7 +173,8 @@ const (
 //
 // A call's context ending closes the module. wazero ends a loop of a closed
 // module at its head, and stopped, which every module is compiled under, ends a
-// recursion at the next function it enters or leaves, and a call of a WASI
+// recursion at the next function with a listener it enters or leaves, which
+// every cycle of calls has, and a call of a WASI
 // function at the next one it calls, so code that never yields ends near
 // TimeLimit. The page limit is the whole of a 32-bit memory, written out: the
 // memory limit is the allocator's (callContext), because wazero refuses a grow
@@ -207,6 +213,7 @@ func within(ctx context.Context, limit time.Duration) (context.Context, context.
 	mem := &memory{}
 	ctx = experimental.WithMemoryAllocator(ctx, experimental.MemoryAllocatorFunc(func(_, _ uint64) experimental.LinearMemory { return mem }))
 	ctx = context.WithValue(ctx, depthKey{}, new(int))
+	ctx = context.WithValue(ctx, pastKey{}, new(bool))
 	return ctx, cancel, mem
 }
 
