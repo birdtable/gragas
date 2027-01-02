@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"math"
 	"reflect"
+	"runtime/debug"
 	"slices"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/clock"
@@ -15,13 +19,28 @@ import (
 )
 
 // TestTheStandingQueries asks both sets of the queries that judge standing
-// of the real store, one set after the other: the product's limit on a query is
-// the wall clock's, and under the race detector the two sets beside each other
-// on a hosted runner pass it.
+// of the real store. Their time is asked by a run without -race, which holds
+// each query to the product's limit: the unit jobs of test.yml's go-lib call and
+// of the night's go-nightly call in long-runs.yml. Their races are asked by the
+// night's race jobs, where the limit is a test's own (standingStore).
 func TestTheStandingQueries(t *testing.T) {
 	t.Parallel()
 	theFakeAnswersAsTheViewDoes(t)
 	theStandingQueriesAnswerAtScale(t)
+}
+
+// standingStore is the store both sets are asked of: the product's, with its
+// limit on a query. Under the race detector a hosted runner's shared machine can
+// pass that limit, so there it is QueryTime's 2 minutes, and no copy is kept.
+func standingStore() port.Store {
+	info, ok := debug.ReadBuildInfo()
+	if !ok || !slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		return hoststore.New(scaletest.TableFiles(), nil, coreapi.StoreFill()...)
+	}
+	return hoststore.WithCache(scaletest.TableFiles(), &hoststore.Cache{
+		Threshold: func(context.Context, []model.StoreFile) int { return math.MaxInt },
+		QueryTime: 2 * time.Minute,
+	}, coreapi.StoreFill()...)
 }
 
 // theFakeAnswersAsTheViewDoes holds the fake of port/testing, which judges standing in Go, to rule_standing on a rule for
@@ -29,8 +48,7 @@ func TestTheStandingQueries(t *testing.T) {
 // wiring makes it, so its fill runs on the empty rulebook too. Risk: the tests
 // of the core pass on the fake while the view says another standing, or the
 // fill reads a table that load did not declare. The rules are asked for a few at
-// a time, a rule's standing reading its own rows alone: a query of a whole batch
-// can pass the limit on a query under the race detector.
+// a time, a rule's standing reading its own rows alone.
 func theFakeAnswersAsTheViewDoes(t *testing.T) {
 	t.Helper()
 	rules, grid, chain := scaletest.StandingRules()
@@ -45,7 +63,7 @@ func theFakeAnswersAsTheViewDoes(t *testing.T) {
 		}
 		return held
 	}
-	view := answer(hoststore.New(scaletest.TableFiles(), nil, coreapi.StoreFill()...))
+	view := answer(standingStore())
 	fake := answer(porttest.NewWorld(t).Ports().Store)
 	if len(view) != len(rules) || len(fake) != len(rules) {
 		t.Fatalf("the fake against the view: %d rules: the view has %d, the fake %d", len(rules), len(view), len(fake))
@@ -83,7 +101,7 @@ func theStandingQueriesAnswerAtScale(t *testing.T) {
 		rules[i] = each[i%len(each)]
 	}
 	start := clock.Clock{}.Now()
-	held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: hoststore.New(scaletest.TableFiles(), nil, coreapi.StoreFill()...)}, nil, model.Book{Rules: rules}, grid, chain)
+	held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: standingStore()}, nil, model.Book{Rules: rules}, grid, chain)
 	if err != nil || len(held) != scaleRules {
 		t.Fatalf("at scale: %d rows of %d rules, %v", len(held), scaleRules, err)
 	}
