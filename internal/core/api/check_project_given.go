@@ -57,7 +57,7 @@ func (f *placeFill) buildGiven(ctx context.Context, tree port.Tree, held release
 		}
 		var built map[string][]byte
 		if err == nil {
-			built, err = builtPreset(ctx, pl, req)
+			built, err = builtPreset(ctx, toldBound(pl, f.book), req)
 		}
 		files := maps.Clone(side.presets)
 		maps.Copy(files, built)
