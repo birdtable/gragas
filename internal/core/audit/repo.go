@@ -24,6 +24,12 @@ const (
 	KeyNodeMajor = "node-major"
 	KeyRace      = "go-race"
 	KeyScripts   = "uncalled-scripts"
+	// KeyCached and the three after it are what the gates
+	// run, through every call.
+	KeyCached     = "cached-tests"
+	KeySelected   = "selected-tests"
+	KeyGolden     = "golden-written"
+	KeyOwnScripts = "own-scripts-gated"
 	// KeyLayout is declared with the file sets.
 
 	// KeyInstalled and KeyPlaced name findings check makes by digest: of a
@@ -54,9 +60,9 @@ func Computed(key string) bool {
 }
 
 // ComputedKeys are the keys Computed says yes to, in the order they are
-// declared: the list the gragas preset's computes keys are held equal to.
+// declared. A rule binds one by a check row with tool gragas.
 func ComputedKeys() []string {
-	return []string{KeyLink, KeyFold, KeyNames, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyLayout, KeyInstalled, KeyPlaced, KeyBaselines}
+	return []string{KeyLink, KeyFold, KeyNames, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyCached, KeySelected, KeyGolden, KeyOwnScripts, KeyLayout, KeyInstalled, KeyPlaced, KeyBaselines}
 }
 
 // RepoRules are the rule ids the checks report under, by the key of the gragas

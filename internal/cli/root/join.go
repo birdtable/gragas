@@ -139,6 +139,9 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	ask := coreapi.CheckAsk{Root: root, BaseRef: k.s.p.Config.BaseRef, NamesFile: k.s.p.Config.NamesFile,
 		OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Contracts: k.s.p.Contract,
 		Cache: config.ReleasesDir(k.s.p.Config.CacheDir), Line: k.s.line}
+	if err := k.s.askCompilerForBook(root); err != nil {
+		return model.RulebookCheck{}, nil, err
+	}
 	got, ref, err := coreapi.CheckRulebook(ctx, world, ask)
 	if err != nil {
 		return got, ref, fmt.Errorf("check rulebook: %w", err)
@@ -685,10 +688,11 @@ func (k kitSession) withdrawnDays() int {
 	return days
 }
 
-// askCompiler asks for the compiler for a run that does enough work in a
-// project's plugins to pay the compile, check, preset, upgrade and init, and for
-// a rulebook's prove, which runs a plugin over every case. Each asks once,
-// before a plugin opens; every other command stays on the interpreter.
+// askCompiler asks for the compiler for a run that does enough work in plugins
+// to pay the compile: a project's check, preset, upgrade and init; a rulebook's
+// prove, which runs a plugin over every case; and its check, preset and release,
+// which have the plugins write every preset of the book. Each asks once, before
+// a plugin opens; every other command stays on the interpreter.
 func (s *session) askCompiler() error {
 	if s.p.Compile == nil {
 		return nil
@@ -697,4 +701,13 @@ func (s *session) askCompiler() error {
 		return fmt.Errorf("ask for the compiler: %w", err)
 	}
 	return nil
+}
+
+// askCompilerForBook is askCompiler where the folder at root holds a rulebook.
+// Where it holds none the command refuses by itself, and nothing is compiled.
+func (s *session) askCompilerForBook(root model.Root) error {
+	if !coreapi.HoldsBook(s.p.World.Tree, root) {
+		return nil
+	}
+	return s.askCompiler()
 }

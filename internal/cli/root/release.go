@@ -62,6 +62,9 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	if err != nil {
 		return s.releaseFailed(err)
 	}
+	if err := s.askCompilerForBook(root); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	plan, err := coreapi.PlanRelease(ctx, world, ask)
 	if err != nil {
 		// the error may quote the first finding, which may quote a row

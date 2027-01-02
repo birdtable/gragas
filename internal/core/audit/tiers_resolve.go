@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	"path"
@@ -29,6 +30,8 @@ type scope struct {
 	parent   string
 	flatten  bool
 	excludes []string
+	// away is the folder the include's dir: gives its tasks.
+	away string
 }
 
 // loadScopes reads the Taskfile's includes, local ones from the repository and remote ones from the
@@ -74,7 +77,11 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 			continue
 		}
 		flatten, excludes, aliases := includeShape(v)
-		child := &scope{doc: doc, data: data, file: name, parent: strings.TrimSuffix(prefix, ":"), flatten: flatten, excludes: excludes}
+		away := sc.away
+		if m, ok := v.(*ordered.Map); ok {
+			away = below(away, m.Str("dir"))
+		}
+		child := &scope{away: away, doc: doc, data: data, file: name, parent: strings.TrimSuffix(prefix, ":"), flatten: flatten, excludes: excludes}
 		t.scopes[prefix+ns] = child
 		for _, a := range aliases {
 			t.alias[prefix+a] = prefix + ns
@@ -271,6 +278,9 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 	if sc == nil {
 		return nil
 	}
+	if _, ok := task.Get("dotenv"); ok {
+		t.dotenv = true
+	}
 	own := varNames(task)
 	t.push(own)
 	defer t.pop(own)
@@ -305,8 +315,14 @@ func (t *tierRun) members(prefix, name string, task *ordered.Map, top bool, call
 	// the tasks it calls (each of those has its own). go-task joins the root's set: to every task and
 	// drops the set: of an included file when it merges it in.
 	pipefail := setsPipefail(t.scopes[""].doc) || setsPipefail(task)
+	away := below(sc.away, task.Str("dir"))
 	for i, v := range task.List("cmds") {
-		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail, lists: listed(task)}, seen)...)
+		out = append(out, t.cmdOf(prefix, v, at("cmds", i), cmdCtx{top: top, pipefail: pipefail, lists: listed(task), away: away}, seen)...)
+	}
+	if env := envOf(task); len(env) > 0 {
+		for i := range out {
+			out[i].env = slices.Concat(env, out[i].env)
+		}
 	}
 	if !top {
 		out = t.heldBy(task, name, out)
@@ -321,6 +337,26 @@ type cmdCtx struct {
 	// lists are the keys sources and generates the task lists a file under: a for: over one runs its command
 	// for each, so for none it runs it never.
 	lists map[string]bool
+	// away says the task's commands run in a folder that is not the root.
+	away string
+}
+
+// below is the folder a dir: gives under the folder outer, which it holds in its
+// words: two of the same name below two includes are two folders.
+func below(outer, dir string) string {
+	inner := folderOf(dir)
+	if inner == "" || outer == "" {
+		return cmp.Or(inner, outer)
+	}
+	return inner + ", " + outer
+}
+
+// folderOf is how a dir: takes a command from the root, "" where it does not.
+func folderOf(dir string) string {
+	if slices.Contains([]string{"", ".", "./", "{{.ROOT_DIR}}"}, dir) {
+		return ""
+	}
+	return "in the dir: " + dir
 }
 
 // cmdOf is the commands one entry of cmds: gives: a string, a mapping with cmd:, or a call. A command
@@ -333,7 +369,7 @@ func (t *tierRun) cmdOf(prefix string, v any, line int, h cmdCtx, seen map[strin
 		if top {
 			line = lineOfText(t.scopes[prefix].data, line, m)
 		}
-		return []command{{text: m, line: line, system: systemOf(m), pipefail: pipefail}}
+		return []command{{text: m, line: line, system: systemOf(m), pipefail: pipefail, away: h.away}}
 	case *ordered.Map:
 		text := m.Str("cmd")
 		if text == "" {
@@ -346,7 +382,7 @@ func (t *tierRun) cmdOf(prefix string, v any, line int, h cmdCtx, seen map[strin
 		}
 		_, hasTimeout := m.Get("timeout")
 		own := command{text: text, line: line, timeout: hasTimeout && m.Str("timeout") != "", system: systemOf(text), skip: t.skipOf(m, h.lists),
-			pipefail: pipefail || setsPipefail(m), systems: forSystems(m, text)}
+			pipefail: pipefail || setsPipefail(m), systems: forSystems(m, text), away: h.away}
 		out := []command{own}
 		if callee := budgeted(text); callee != "" && own.skip == "" {
 			// A tier's budget runs the tier's members as one command (hatch budget ... -- task <members>); hatch ends red when
@@ -451,10 +487,22 @@ func (t *tierRun) call(prefix, name string, line int, seen map[string]bool) []co
 	}
 	t.varCall = t.varCall || strings.Contains(name, "{{")
 	key, task, in := t.taskOf(prefix, name)
-	if task == nil || seen[key] {
+	if task == nil {
+		if !strings.Contains(name, "{{") {
+			t.missing = name
+		}
+		return nil
+	}
+	if i := slices.Index(t.stack, key); i >= 0 {
+		t.ring = "the tasks " + strings.Join(t.stack[i:], " and ") + " call each other"
+		return nil
+	}
+	if seen[key] {
 		return nil
 	}
 	seen[key] = true
+	t.stack = append(t.stack, key)
+	defer func() { t.stack = t.stack[:len(t.stack)-1] }()
 	return t.members(in, taskLocal(key, in), task, false, line, seen)
 }
 

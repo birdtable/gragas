@@ -51,6 +51,30 @@
     "          }}",
     "          EOF"
   ],
+  "script_linters": [
+    "eslint",
+    "biome",
+    "oxlint"
+  ],
+  "script_interpreters": [
+    "node",
+    "python",
+    "ruby",
+    "deno",
+    "perl",
+    "php",
+    "tsx",
+    "ts-node",
+    "zsh",
+    "fish",
+    "pwsh",
+    "csh",
+    "tcsh",
+    "xonsh"
+  ],
+  "go_checkers": [
+    "golangci-lint"
+  ],
   "program_ends": [
     ".exe"
   ],

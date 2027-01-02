@@ -1,6 +1,7 @@
 package audit_test
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -48,25 +49,34 @@ func TestAFlagTheShellPassesIsNotLost(t *testing.T) {
 // shippedProgramEnds is program_ends of the words file the product ships.
 func shippedProgramEnds(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
+	out, err := shippedList("program_ends")
 	if err != nil {
 		t.Fatal(err)
+	}
+	return out
+}
+
+// shippedList is a list of the words file the product ships.
+func shippedList(key string) ([]string, error) {
+	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
+	if err != nil {
+		return nil, err
 	}
 	v, err := ordered.ParseStrict(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
-		t.Fatalf("the words file is no mapping: %v", err)
+		return nil, fmt.Errorf("the words file is no mapping: %w", err)
 	}
 	var out []string
-	for _, e := range doc.List("program_ends") {
+	for _, e := range doc.List(key) {
 		if s, ok := e.(string); ok {
 			out = append(out, s)
 		}
 	}
 	if len(out) == 0 {
-		t.Fatal("the words file lists no program_ends")
+		return nil, fmt.Errorf("the words file lists no %s", key)
 	}
-	return out
+	return out, nil
 }
 
 // statedLine is the one line testdata/name states.

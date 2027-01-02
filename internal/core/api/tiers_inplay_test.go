@@ -55,6 +55,14 @@ func TestTheTierContractIsNotInPlayInATreeWithNoGoMod(t *testing.T) {
 				rows = append(rows, n)
 			}
 		}
+		// with no Taskfile the rule of the three tiers is said to be not judged
+		if _, ok := files["Taskfile.yml"]; !ok {
+			if len(rows) == 0 || rows[0].Msg != "tiers: gates.command.23: not judged: the tiers are not in a Taskfile" || rows[0].Tool != "" {
+				t.Errorf("%s: rows of the tiers = %+v, want the one on the three tiers first", name, rows)
+				continue
+			}
+			rows = rows[1:]
+		}
 		if len(rows) != 2 || rows[0].Msg != notInPlay || rows[0].Tool != "" ||
 			!strings.HasPrefix(rows[1].Msg, "tiers: whether a CI job runs what the pre-push hook runs") || rows[1].Tool != "" {
 			t.Errorf("%s: rows of the tiers = %+v, want %q and the one on the pre-push hook", name, rows, notInPlay)

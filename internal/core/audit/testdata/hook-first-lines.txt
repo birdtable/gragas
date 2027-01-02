@@ -1,0 +1,8 @@
+sh #!/bin/sh
+sh-e #!/bin/sh -e
+bash #!/usr/bin/env bash
+node #!/usr/bin/env node
+fish #!/usr/bin/fish
+env-fish #!/usr/bin/env fish
+windows #!/usr/bin/env pwsh
+csh #!/bin/csh

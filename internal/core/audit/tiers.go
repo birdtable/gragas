@@ -99,6 +99,9 @@ type Land struct {
 // TierRules is the rule each kind of tier finding cites.
 type TierRules struct {
 	Tier, Order, Timeout, Background, Parallel, Hook, HookMode, HookCalls, Empty, Systems, Runs, Land string
+	// Contract is the rule that asks for the three tiers in a Taskfile, "" where
+	// the table names none.
+	Contract string
 }
 
 // TierInput is what one read of the tier contract needs: the repository, the
@@ -150,6 +153,7 @@ func CheckTiers(in TierInput) Result {
 	if src == nil || len(in.Tiers.Tiers) == 0 {
 		return res
 	}
+	res.NotChecked = append(res.NotChecked, in.tiersElsewhere(*src)...)
 	if !in.Tiers.PlaysIn(in.Repo) {
 		res.NotChecked = append(append(res.NotChecked, in.Tiers.notInPlay()), pushInCI(in.PushHook, in.CI)...)
 		return res
@@ -159,6 +163,19 @@ func CheckTiers(in TierInput) Result {
 	t.taskfile(c)
 	t.hookModes()
 	return res
+}
+
+// tiersElsewhere says the contract's rule is not judged for a project with no
+// Taskfile that has a pre-push hook or is a package.json one. It ends no run.
+func (in TierInput) tiersElsewhere(src Source) []NotChecked {
+	hooked := in.PushHook != nil || slices.ContainsFunc(in.Tiers.Hook, func(name string) bool {
+		_, err := fs.Stat(in.Repo, name)
+		return err == nil
+	})
+	if in.Tiers.Rules.Contract == "" || !hooked || find(in.Repo, src).Present {
+		return nil
+	}
+	return []NotChecked{{Tool: "tiers", Partial: true, Why: in.Tiers.Rules.Contract + ": not judged: the tiers are not in a Taskfile"}}
 }
 
 // taskfile holds the Taskfile and the hook that calls it to the table.
@@ -389,6 +406,11 @@ type tierRun struct {
 	// unseen is set when an include's tasks could not be read, and varCall when a task is called by a
 	// name that holds a variable.
 	unseen, varCall bool
+	// stack are the tasks being read, ring and missing what the walk found of
+	// them, and dotenv that one of them reads variables from a file.
+	stack         []string
+	ring, missing string
+	dotenv        bool
 	// fileNoexec is set when the file's own set: is noexec.
 	fileNoexec bool
 	// scopes are the Taskfile and the files it includes, by namespace ("" is the Taskfile).
@@ -442,6 +464,11 @@ type command struct {
 	// pipefail says a set: of the member, its task or the file turns the shell
 	// option pipefail on, so a pipeline fails when any command of it does.
 	pipefail bool
+	// env are the variables the file and the tasks set for the command, each
+	// NAME=value.
+	env []string
+	// away says the command runs in a folder that is not the root.
+	away string
 }
 
 // setNames are the shell options a set: value names, from a string or a list.

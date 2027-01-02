@@ -256,12 +256,41 @@ func wordText(w *syntax.Word) string {
 	return b.String()
 }
 
-// afterChdir is the words after go, with a leading -C and its folder taken off.
+// afterChdir is the words after go, with -C and its folder taken off.
 func afterChdir(args []string) []string {
-	if len(args) > 1 && args[0] == "-C" {
-		return args[2:]
+	rest, _ := offFolder(args)
+	return rest
+}
+
+// offFolder takes -C off the words after go, right after go or right after the
+// subcommand, as "-C dir" or "-C=dir", with one dash or two.
+func offFolder(args []string) (rest []string, dir string) {
+	for i := range min(2, len(args)) {
+		option, value, joined := strings.Cut(args[i], "=")
+		switch {
+		case option != "-C" && option != "--C":
+		case joined:
+			return slices.Concat(args[:i], args[i+1:]), value
+		case len(args) > i+1:
+			return slices.Concat(args[:i], args[i+2:]), args[i+1]
+		}
 	}
-	return args
+	return args, ""
+}
+
+// goDir is the folder a go command is told to run in, "" for none. gotestsum
+// hands the words after -- to go test.
+func goDir(words []string) string {
+	if path.Base(words[0]) == "go" {
+		if _, dir := offFolder(words[1:]); dir != "" {
+			return dir
+		}
+	}
+	if i := slices.Index(words, "--"); i >= 0 && slices.ContainsFunc(words[:i], isGotestsum) {
+		_, dir := offFolder(words[i+1:])
+		return dir
+	}
+	return ""
 }
 
 // isGotestsum says a word names gotestsum, at a version or not.

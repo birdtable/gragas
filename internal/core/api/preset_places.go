@@ -137,10 +137,14 @@ func holdsReleased(entries []link.Entry) bool {
 	return slices.ContainsFunc(entries, link.Entry.Released)
 }
 
-// presetless says whether a release ships the tool of m no preset: book, the
-// release's own, binds it, and no entry is left for the preset, each left to a
-// project by a place it names or by rules apart of which none stands.
-func presetless(book model.Book, m plugin.Tool) (bool, error) {
+// presetless says whether a project is asked for no file of a release that lists
+// none for the tool of m, by the entries book, the release's own, has of it.
+// With no entry there is no preset: its rules are proposed, at a target the
+// plugin doesn't serve, or none. With each entry left to a project, by a place
+// it names or by rules apart of which none stands, the project's build writes
+// the file, so the tool has to build. An entry a release's preset holds has its
+// file listed.
+func presetless(book model.Book, m plugin.Tool, builds bool) (bool, error) {
 	// joined as the release's build joins them, by what the plugin says
 	book = link.Told(book, func(_, key string) []string {
 		for _, a := range m.MembersAdd {
@@ -152,10 +156,14 @@ func presetless(book model.Book, m plugin.Tool) (bool, error) {
 	})
 	shipped, notes := link.Shippable(book, link.ChainOf(book, nil), func(tool string) bool { return tool == m.Tool },
 		func(string) ([]model.TargetType, bool) { return targetTypes(m), true })
+	// unplaced takes out the entries that wait, so it's asked before that
+	if len(shipped[m.Tool]) == 0 {
+		return true, nil
+	}
 	if _, err := unplaced(book, shipped, notes); err != nil {
 		return false, err
 	}
-	return len(boundTo(book, m.Tool, m.Targets)) > 0 && !holdsReleased(shipped[m.Tool]), nil
+	return builds && !holdsReleased(shipped[m.Tool]), nil
 }
 
 // unfilled refuses e where a binding behind it leaves a place for a project to

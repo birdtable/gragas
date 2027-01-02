@@ -50,7 +50,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		tiers = append(tiers, t.Name)
 	}
 	out := repoJudged(ctx, ask.OpenHistory, RepoAudit{
-		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
+		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread, targets: ask.targets, Words: ask.Readers.Words,
 		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), MustRules: mustRules(rep.Book, l.Pin.Parts(), sets, ask.cleared), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
@@ -121,7 +121,8 @@ func unjudgedKeys(rules map[string]string, released bool, must []string) []model
 
 // repoKeys is the keys the repository checks judge under.
 func repoKeys() []string {
-	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyLayout, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts}
+	return []string{audit.KeyNames, audit.KeyLink, audit.KeyFold, audit.KeyLayout, audit.KeyDebt, audit.KeyDirective, audit.KeyNodeMajor, audit.KeyRace, audit.KeyScripts,
+		audit.KeyCached, audit.KeySelected, audit.KeyGolden, audit.KeyOwnScripts}
 }
 
 // repoRules is the rule each computed key of the program is checked under: the

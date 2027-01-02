@@ -44,6 +44,30 @@ The usual lines of a Go project that add the folder of its programs to PATH.
 The lines init's own workflow writes to GITHUB_ENV or GITHUB_PATH.
 ```
 
+### `script_linters`
+
+```text
+The programs that lint a project's JavaScript. A gate step that runs one
+counts as the lint of the project's own scripts.
+```
+
+### `script_interpreters`
+
+```text
+The programs that run scripts of a language gragas does not read. A gate
+step that names one, or a hook or script whose first line names one, is not
+read as a shell script, whatever the name ends in. A version after the name,
+as in python3.12, is left off.
+```
+
+### `go_checkers`
+
+```text
+The programs a gate may start through go run or go tool that check the
+project and start nothing of it. A step that starts another one this way is
+not followed.
+```
+
 ### `program_ends`
 
 ```text

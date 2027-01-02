@@ -63,6 +63,13 @@ func findBook(tree port.Tree, root model.Root) (bookAt, error) {
 	return bookAt{}, fmt.Errorf("%w: %s and %s; keep one", errBothForms, bookAt{tables, true}.identity(), bookAt{dir: old}.identity())
 }
 
+// HoldsBook is whether a command finds one book it may read in the folder at
+// root or below it. It looks for the identity files and loads nothing.
+func HoldsBook(tree port.Tree, root model.Root) bool {
+	_, err := findBook(tree, root)
+	return err == nil
+}
+
 // oneBook is the book at b as its form's finder answered it.
 func oneBook(b bookAt, err error) (bookAt, error) {
 	switch {

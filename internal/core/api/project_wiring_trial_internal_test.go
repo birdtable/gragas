@@ -61,7 +61,11 @@ func TestNoInstallLineComesOfARefusedRelease(t *testing.T) {
 	line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
 	ask := ProjectWiringAsk{Line: line, OnTrial: []string{"tried"}, Unread: errors.New("refused"), Released: map[string]modelplugin.Tool{
 		"tried": {Tool: "tried", Place: []string{"config.json"}, Wiring: step},
-	}}
+	}, bound: []string{"cached-tests"}}
+	// nor is what a refused release's rules ask of the push hook said
+	if got := ask.OfNoTool().bound; got != nil {
+		t.Errorf("still bound %v", got)
+	}
 	var out model.ProjectWiring
 	if err := trialLines(ask.OfNoTool(), wired{}, &out); err != nil {
 		t.Fatal(err)

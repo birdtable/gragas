@@ -44,6 +44,9 @@ func (k kitSession) Preset(ctx context.Context, cmd kit.Cmd, check bool) int {
 	if !ok {
 		return exit.Failed
 	}
+	if err := s.askCompilerForBook(root); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	rep, err := coreapi.PresetCheck(ctx, s.p.World, root)
 	// a book that makes no preset file can still have a list to write
 	if err != nil && (!errors.Is(err, coreapi.ErrNoPresets) || start == "") {

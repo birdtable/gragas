@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -23,6 +24,26 @@ const toTheRepositorysHooks = "check reads a hook in the repository alone, so on
 	"make them executable, and run once in each clone: git config core.hooksPath .githooks. " +
 	"Git runs a hook in .githooks only once that is set, and from then on runs none that lies in .git/hooks. " +
 	"It then runs whatever hooks the checked-out branch holds, another person's branch too"
+
+// What init says beside the push hook's line where a must rule of the parts
+// binds a key that is judged by what the gates run, which no line it prints
+// does. It names no test command: gragas knows none of the project's.
+const (
+	runTestsSays = "Run the tests from a push hook in the repository or from a workflow step: a rule of this project asks what the test runs are like, and check does not pass where it sees none"
+	gateScripts  = "Lint and test the project's scripts from a push hook in the repository: a rule of this project asks for it"
+)
+
+// gatesSay is what is said of the keys a must rule binds, each sentence once.
+func gatesSay(keys []string) []string {
+	var out []string
+	if slices.ContainsFunc(keys, func(k string) bool { return k == audit.KeyCached || k == audit.KeySelected || k == audit.KeyGolden }) {
+		out = append(out, runTestsSays)
+	}
+	if slices.Contains(keys, audit.KeyOwnScripts) {
+		out = append(out, gateScripts)
+	}
+	return out
+}
 
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and a line for each path of ignore, each with its place in files.
@@ -64,6 +85,9 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 	pointer := model.WiringLine{Kind: model.WiringPointer, Text: PointerLine}
 	out := []model.WiringLine{checkHook(model.TierPreCommit), checkHook(model.TierPrePush)}
 	out = append(append(out, inCI...), atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"))
+	for _, say := range gatesSay(ask.bound) {
+		out[1].Where += ". " + say
+	}
 	// said once, for both hook lines: the setting it names moves every hook
 	if inGitsHooks(out[0].Place.File) {
 		out[0].Where += ". " + toTheRepositorysHooks
