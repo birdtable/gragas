@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -86,10 +87,14 @@ type bounds struct {
 func productBounds() bounds { return bounds{walk: WalkLimit, slots: ModuleSlotSumLimit} }
 
 // reading is the most any function of a module takes of the pass's measures:
-// slots of the value stack in one frame, and walk (WalkLimit).
+// slots of the value stack in one frame, and walk (WalkLimit). Beside them,
+// what each defined function's code calls, and how many functions the module
+// imports (picksOf).
 type reading struct {
-	frame int
-	walk  int64
+	frame    int
+	walk     int64
+	defined  []function
+	imported int
 }
 
 // readModule is withinFrameLimit's pass, answering what it found.
@@ -125,6 +130,7 @@ func readModule(wasm []byte, limit int, held bounds) (reading, error) {
 	if err != nil && !errors.Is(err, port.ErrModule) {
 		err = fmt.Errorf("%w: its sections cannot be read: %w", port.ErrModule, err)
 	}
+	most.imported = s.imported
 	return most, err
 }
 
@@ -221,6 +227,7 @@ func (s *shape) eachFrame(r *reader, limit int, most *reading) error {
 			return fmt.Errorf("%w: function %d of its code section has more than the %d instructions that fill, copy or lay memory or a table that a function may", port.ErrModule, i, BulkLimit)
 		}
 		most.frame, most.walk = max(most.frame, n), max(most.walk, f.walk)
+		most.defined = append(most.defined, function{size: size, direct: slices.Clone(f.direct), indirect: f.indirect, bulk: f.bulk > 0})
 	}
 	return nil
 }
@@ -246,6 +253,10 @@ type frame struct {
 	blocks []block
 	height int
 	bulk   int
+	// direct is the function each call calls, and indirect the calls through
+	// a table.
+	direct   []int
+	indirect int
 	// sum is the slots of every value the body has made and, at each place
 	// that starts a block, of those live there; fixed is the slots of its
 	// parameters and locals.
@@ -273,7 +284,7 @@ type block struct {
 // same.
 func (f *frame) of(s *shape, t funcType, body []byte, limit int) (int, error) {
 	r := &reader{b: body}
-	f.bulk = 0
+	f.bulk, f.direct, f.indirect = 0, f.direct[:0], 0
 	f.locals = append(f.locals[:0], t.params...)
 	r.each(func() {
 		n := r.index()
@@ -499,12 +510,14 @@ func (f *frame) call(s *shape, op byte, r *reader) error {
 		if r.err != nil || i >= len(s.funcs) || s.funcs[i] >= len(s.types) {
 			return errors.New("it calls a function there is not")
 		}
+		f.direct = append(f.direct, i)
 		i = s.funcs[i]
 	} else {
 		r.index()
 		if r.err != nil || i >= len(s.types) {
 			return errors.New("it calls indirectly by a type there is not")
 		}
+		f.indirect++
 		f.pop(1)
 	}
 	f.pop(len(s.types[i].params))

@@ -13,11 +13,16 @@ import (
 // alsoListened is the context's key of a listener a test sets beside stopped.
 type alsoListened struct{}
 
-// listened is ctx as a module is compiled under it. It sets stopped, and keeps
+// listened is ctx as a module is compiled under it. It sets the listeners ctx
+// holds under picksKey, or else one on every function, and keeps
 // the listener under alsoListened too: wazero takes one factory from a context,
 // so a second set over the first would replace it.
 func listened(ctx context.Context) context.Context {
-	var f experimental.FunctionListenerFactory = stopped{}
+	var picks stopped
+	if chosen, ok := ctx.Value(picksKey{}).(stopped); ok {
+		picks = chosen
+	}
+	var f experimental.FunctionListenerFactory = picks
 	if also, ok := ctx.Value(alsoListened{}).(experimental.FunctionListenerFactory); ok {
 		f = experimental.MultiFunctionListenerFactory(f, also)
 	}
@@ -27,6 +32,11 @@ func listened(ctx context.Context) context.Context {
 // depthKey is the context's key of one call's depth, an *int that within puts
 // there: the count is the call's own, so calls side by side share none.
 type depthKey struct{}
+
+// pastKey is the context's key of one call's mark, a *bool that within puts
+// there: a listener sets it where it ends the call for its depth and the
+// module has functions with none, so the depth may be over the real one.
+type pastKey struct{}
 
 // deepest is the most frames a call may have: one under callFrames, so that a
 // WASI function called from the deepest is within the interpreter's ceiling,
@@ -41,42 +51,67 @@ var errTooDeep = errors.New("wasm error: stack overflow")
 // it, so it runs no function.
 var errUncounted = errors.New("a call with no count of its depth")
 
-// stopped ends a call at the next function it enters or leaves once its module
-// is closed, and at the function that would make it deeper than
-// deepest. With it a call of a closed module ends at a function's entry and
-// return, as well as at a loop. wazero's compiler bounds a stack in bytes alone,
-// far past the interpreter's callFrames. A module is compiled under it, so every
-// function of every module is listened to.
-type stopped struct{}
+// stopped is the listeners a module is compiled under: weights is the frames
+// each defined function's listener adds to the depth, 0 for a function with
+// none (picksOf), and imported the functions before the defined ones. With no
+// weights every function has one and adds 1.
+type stopped struct {
+	weights  []int
+	imported int
+}
 
-// NewFunctionListener is the one listener, whatever the function.
-func (s stopped) NewFunctionListener(api.FunctionDefinition) experimental.FunctionListener { return s }
+// NewFunctionListener is the function's listener, or nil for one that has
+// none.
+func (s stopped) NewFunctionListener(def api.FunctionDefinition) experimental.FunctionListener {
+	if s.weights == nil {
+		return counted{frames: 1}
+	}
+	n := s.weights[int(def.Index())-s.imported]
+	if n == 0 {
+		return nil
+	}
+	return counted{frames: n, over: true}
+}
+
+// counted ends a call at the next function it enters or leaves once its module
+// is closed, and at the function that would make it deeper than deepest. With
+// it a call of a closed module ends at a function's entry and return, as well
+// as at a loop. wazero's compiler bounds a stack in bytes alone, far past the
+// interpreter's callFrames. frames is what one entry of its function adds to
+// the depth, and over whether the depth may be over the real one.
+type counted struct {
+	frames int
+	over   bool
+}
 
 // Before ends the call of a closed module, as wazero ends one at a loop, and
 // counts the function entered.
-func (stopped) Before(ctx context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64, _ experimental.StackIterator) {
+func (c counted) Before(ctx context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64, _ experimental.StackIterator) {
 	endClosed(mod)
 	depth, ok := ctx.Value(depthKey{}).(*int)
 	if !ok {
 		panic(errUncounted)
 	}
-	if *depth++; *depth > deepest {
+	if *depth += c.frames; *depth > deepest {
+		if past, ok := ctx.Value(pastKey{}).(*bool); ok && c.over {
+			*past = true
+		}
 		panic(errTooDeep)
 	}
 }
 
 // After ends the call of a closed module, as Before does, and counts the
 // function left. wazero calls it on every return.
-func (stopped) After(ctx context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64) {
+func (c counted) After(ctx context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64) {
 	endClosed(mod)
 	if depth, ok := ctx.Value(depthKey{}).(*int); ok {
-		*depth--
+		*depth -= c.frames
 	}
 }
 
 // Abort does nothing: a call that aborts runs no more, and its count goes with
 // it.
-func (stopped) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
+func (counted) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
 
 // endClosed ends the call of a closed module.
 func endClosed(mod api.Module) {
@@ -115,7 +150,9 @@ func (hosted) Before(_ context.Context, mod api.Module, _ api.FunctionDefinition
 	endClosed(mod)
 }
 
-// After does nothing: the next check is the caller's.
+// After does nothing: a guest function with no listener may call a WASI one,
+// so the next check is at the next function with a listener, loop or WASI
+// call, within the bounds of picksOf.
 func (hosted) After(context.Context, api.Module, api.FunctionDefinition, []uint64) {}
 
 // Abort does nothing.

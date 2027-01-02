@@ -93,7 +93,7 @@ func unmaskedPlaces() map[string]string {
 		"internal/port/contracttest.Schema: nil for the say of Check":              whyDevOnly,
 		"internal/host/jsonschema.Set.Validate: nil for the say of validate":       whyDevOnly,
 		"internal/core/proof.Finding.String: nil for the say of Said":              whyOtherForm,
-		"internal/host/plugin.run: plugin.capped with no say":                      whyOtherForm,
+		"internal/host/plugin.once: plugin.capped with no say":                     whyOtherForm,
 		"internal/core/api.verifyJobs: nil for the say of Jobs":                    whyOtherForm,
 		"internal/core/audit.short: cuts words and holds no say":                   whyCutsSaid,
 		"internal/core/contract.clip: cuts words and holds no say":                 whyCutsSaid,
