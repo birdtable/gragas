@@ -49,7 +49,7 @@ func calls(at ...uint64) []byte {
 // nops is n instructions that do nothing, a byte each.
 func nops(n int) []byte { return slices.Repeat([]byte{checksNop}, n) }
 
-// times is piece n times over.
+// over is piece n times over.
 func over(n int, piece []byte) []byte { return slices.Repeat(piece, n) }
 
 // throughTable is one call, through table 0, of entry 0.
@@ -382,6 +382,26 @@ func newTwoRuns(t *testing.T, m mod) *twoRuns {
 	return &twoRuns{rt: rt, cm: cm, least: least, all: all}
 }
 
+// newTwoRunsIn is newTwoRuns in a runtime of md.
+func newTwoRunsIn(t *testing.T, md mode, m mod) *twoRuns {
+	t.Helper()
+	ctx := context.WithoutCancel(t.Context())
+	rt := wazero.NewRuntimeWithConfig(ctx, md.config())
+	t.Cleanup(func() { _ = rt.Close(ctx) })
+	if err := instantiateWASI(ctx, rt); err != nil {
+		t.Fatal(err)
+	}
+	cm, err := compileWithin(context.WithValue(ctx, picksKey{}, picksFor(t, m.bytes())), rt, m.bytes(), shippedCompile(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := compileWithin(ctx, rt, m.bytes(), shippedCompile(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &twoRuns{rt: rt, cm: cm, least: pageSize, all: all}
+}
+
 func (r *twoRuns) call(ctx context.Context, limit limited) ([]byte, error) {
 	return run(ctx, limit, r.rt, r.cm, r.least, input{every: func(context.Context) (wazero.CompiledModule, error) {
 		r.asked++
@@ -399,6 +419,12 @@ func TestACallCountedTooDeepIsRunAgain(t *testing.T) {
 	if out, err := within.call(t.Context(), callContext); err != nil || string(out) != "a" || within.asked != 1 {
 		t.Errorf("600 levels, counted over = %q, %v after %d second copies; want \"a\", nil, 1", out, err, within.asked)
 	}
+	for _, md := range modes() {
+		in := newTwoRunsIn(t, md, countedOver(600, nil))
+		if out, err := in.call(t.Context(), callContext); err != nil || string(out) != "a" || in.asked != 1 {
+			t.Errorf("%s, 600 levels = %q, %v after %d second copies; want \"a\", nil, 1", md.name, out, err, in.asked)
+		}
+	}
 	crashed := newTwoRuns(t, countedOver(600, op(opUnreachable)))
 	_, err := crashed.call(t.Context(), callContext)
 	if c, ok := errors.AsType[*crash](err); !ok || c.log != "a" || !strings.Contains(c.why, "unreachable") || crashed.asked != 1 {
@@ -412,6 +438,31 @@ func TestACallCountedTooDeepIsRunAgain(t *testing.T) {
 	none.noSecond = errors.New("no second copy")
 	if _, err := none.call(t.Context(), callContext); !errors.Is(err, none.noSecond) {
 		t.Errorf("with no second copy = %v; want its error", err)
+	}
+}
+
+// TestAFirstRunThatEndsInItsStartSectionLetsItsMemoryGo: wazero answers no
+// module where the start section fails, so nothing closes the instance, and
+// its memory is freed before the second run starts.
+func TestAFirstRunThatEndsInItsStartSectionLetsItsMemoryGo(t *testing.T) {
+	t.Parallel()
+	m := countedOver(600, nil)
+	at := startFn
+	m.start = &at
+	r := newTwoRuns(t, m)
+	var mems []*memory
+	keeping := func(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
+		next, cancel, mem := callContext(ctx)
+		mems = append(mems, mem)
+		return next, cancel, mem
+	}
+	held := -1
+	_, err := run(t.Context(), keeping, r.rt, r.cm, r.least, input{every: func(context.Context) (wazero.CompiledModule, error) {
+		held = len(mems[0].buf)
+		return r.all, nil
+	}})
+	if err != nil || held != 0 {
+		t.Errorf("= %v, with %d bytes of the first run held at the second; want nil and none", err, held)
 	}
 }
 
@@ -441,7 +492,7 @@ func TestNoOtherEndIsRunAgain(t *testing.T) {
 			t.Parallel()
 			r := newTwoRuns(t, row.m)
 			_, err := r.call(row.ctx, row.limit)
-			if (err == nil && row.name != "a memory limit") || r.asked != 0 {
+			if err == nil || r.asked != 0 {
 				t.Errorf("= %v after %d second copies; want an error and none", err, r.asked)
 			}
 		})

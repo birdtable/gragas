@@ -524,6 +524,8 @@ func once(ctx, callCtx context.Context, rt wazero.Runtime, cm wazero.CompiledMod
 	if err == nil {
 		_, err = mod.ExportedFunction("_start").Call(callCtx)
 		err = errors.Join(err, mod.Close(context.WithoutCancel(ctx)))
+	} else {
+		mem.Free() // no module to close, and wazero frees none it did not make
 	}
 	if err := ended(ctx, callCtx, err, mem, out, log); err != nil {
 		return nil, err
