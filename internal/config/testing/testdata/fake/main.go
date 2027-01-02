@@ -21,6 +21,7 @@
 //	run-path    a program it starts by name through PATH, its output dropped
 //	exec-instead  a program it starts with a test's words, not its own arguments, on its standard streams; a code
 //	            other than 0 of that program ends it with the same code
+//	named-file  the name of an environment variable: its value, then the text of the file it names; "unset" when it has none
 //	vars-to     a path and variable names (JSON): the values of the variables joined by |, "unset" for one it has not, written to the path
 package main
 
@@ -49,7 +50,26 @@ func main() {
 		"run-path":     runPath,
 		"exec-instead": execInstead,
 		"vars-to":      varsTo,
+		"named-file":   namedFile,
 	})
+}
+
+func namedFile(arg string, _ []string) (int, bool) {
+	var v struct{ Name string }
+	if err := json.Unmarshal([]byte(arg), &v); err != nil {
+		return fail("its named-file step", err)
+	}
+	path, ok := os.LookupEnv(v.Name)
+	if !ok {
+		fmt.Fprint(os.Stdout, "unset")
+		return 0, false
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return fail("the file "+v.Name+" names", err)
+	}
+	fmt.Fprintf(os.Stdout, "%s\n%s", path, b)
+	return 0, false
 }
 
 func fail(what string, err error) (int, bool) {

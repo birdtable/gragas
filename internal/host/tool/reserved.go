@@ -8,7 +8,9 @@ import (
 
 // The names env sets itself, beyond go-proc's: the search path and the
 // language, and the four that keep the go command to the run's Home and
-// folder; and the one heldEnv sets for a run behind the block.
+// folder; and those heldEnv sets for a run behind the block. SSL_CERT_DIR is
+// held back and never set: a program reads the certificates it names beside
+// those of SSL_CERT_FILE.
 const (
 	envPath        = "PATH"
 	envLang        = "LANG"
@@ -17,6 +19,8 @@ const (
 	envGoFlags     = "GOFLAGS"
 	envGoWork      = "GOWORK"
 	envOpenSSLConf = "OPENSSL_CONF"
+	envSSLCertFile = "SSL_CERT_FILE"
+	envSSLCertDir  = "SSL_CERT_DIR"
 )
 
 // Reserved is the one list of the names a step's environment sets itself: env's own, heldEnv's, and go-proc's, the names Needed keeps, the home
@@ -28,7 +32,7 @@ const (
 // regard to case on every system, as Windows reads a name. It is a new list
 // at each call.
 func Reserved() []string {
-	names := []string{envPath, envLang, envGoEnv, envGoToolchain, envGoFlags, envGoWork, envOpenSSLConf}
+	names := []string{envPath, envLang, envGoEnv, envGoToolchain, envGoFlags, envGoWork, envOpenSSLConf, envSSLCertFile, envSSLCertDir}
 	names = append(names, proc.Needed()...)
 	for _, kv := range append(proc.HomeEnv(proc.NeutralDir()), proc.SystemEnv()...) {
 		name, _, _ := strings.Cut(kv, "=")

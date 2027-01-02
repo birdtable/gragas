@@ -163,6 +163,9 @@ type Tool struct {
 	// with no change to the process's temporary variables. It is read only
 	// in a test binary.
 	fresh func(apart []string, prefix string) (string, func() error, error)
+	// certs stands in for noCertsName when a test of this package set it, so
+	// the test knows the name before the run. It is read only in a test binary.
+	certs func() string
 
 	mu  sync.Mutex
 	ran []Ran

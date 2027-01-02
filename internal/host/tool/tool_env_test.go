@@ -74,7 +74,7 @@ func TestReservedHoldsEveryNameTheEnvironmentSets(t *testing.T) {
 	}
 	kinds := map[string][]string{
 		"env's own":         {"PATH", "LANG", "GOENV", "GOTOOLCHAIN", "GOFLAGS", "GOWORK"},
-		"a held run's":      {openSSLConf},
+		"a held run's":      {openSSLConf, "SSL_CERT_FILE", "SSL_CERT_DIR"},
 		"go-proc's Needed":  proc.Needed(),
 		"go-proc's HomeEnv": append(namesOf(proc.HomeEnv(filepath.FromSlash(home))), homeCacheName(t)),
 		// Empty off Windows: the row logs what it holds.

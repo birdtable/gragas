@@ -35,6 +35,11 @@ func VarsTo(path string, names ...string) fake.Step {
 	return custom("vars-to", map[string]any{"Path": path, "Names": names})
 }
 
+// NamedFile is a step that writes the value of the environment variable name
+// and, on the lines after it, the text of the file it names: a file read while
+// the run that was given it still runs.
+func NamedFile(name string) fake.Step { return custom("named-file", map[string]string{"Name": name}) }
+
 // ScriptArgs is a step that writes script=<first argument> and then the other
 // arguments, one to a line: what a program that is handed its script first says.
 func ScriptArgs() fake.Step { return fake.Custom("script", "") }
