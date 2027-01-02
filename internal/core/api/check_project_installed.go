@@ -59,7 +59,8 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 		return nil, nil, nil, ""
 	}
 	// the lock's tool files are the ones gragas placed, the one at the root too
-	out := heldFiles(tree, l.Root, l.Folder, held.Tools, theLock, project.PlacedEntry)
+	tools, out := misplaced(l.Folder, held.Tools)
+	out = append(out, heldFiles(tree, l.Root, l.Folder, tools, theLock, project.PlacedEntry)...)
 	beside, furtherRows := heldFurther(tree, l.Root, units, by.beside)
 	out, rows = append(out, beside...), furtherRows
 	if by.err != nil {

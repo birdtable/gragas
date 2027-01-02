@@ -14,7 +14,7 @@ import (
 
 // dropped adds each placed file the lock holds that the release places no more.
 // What a tool is built into says which those are, so a tool whose build had no
-// answer in this run has none said: its row is already there.
+// answer in this run has none said, and neverSeen ends the run for its files.
 func (c *placedCheck) dropped() {
 	now := toPlace{unused: c.from.unused, off: c.off, roots: c.from.roots}
 	for _, tool := range c.from.tools() {
@@ -23,6 +23,7 @@ func (c *placedCheck) dropped() {
 	gone, err := projectPlaces{l: c.l, files: now}.dropped(c.tree)
 	if err != nil {
 		c.unchecked("the placed files the lock holds were not all checked: " + err.Error())
+		c.neverSeen(false)
 		return
 	}
 	for _, f := range gone.Files {
@@ -38,6 +39,7 @@ func (c *placedCheck) dropped() {
 			c.differs(f.Path, msg, placeAgain)
 		}
 	}
+	c.neverSeen(true)
 }
 
 // beside is why the file at at is none gragas reads, "" for one the release

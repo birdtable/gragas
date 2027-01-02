@@ -33,9 +33,11 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	built, err := own.built(ctx, one, c.in)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
+		c.foundFor(tool)
 		return false, nil
 	}
 	if c.notServed(tool, err) {
+		c.foundFor(tool)
 		return false, nil
 	}
 	if _, refused := errors.AsType[*release.Refused](err); refused {

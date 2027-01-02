@@ -86,6 +86,8 @@ type heldOff struct {
 	elsewhere func(model.RuleID) bool
 	skipped   func(rule string) (string, bool)
 	clears    map[model.RuleID]string
+	// stood is whether the placed files' check said the rule's standing line
+	stood func(model.RuleID) bool
 }
 
 // judged is whether anything but a tool's entry not judged yet holds or fails
@@ -119,7 +121,9 @@ func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out 
 			}
 			missing, standing := weighWaiting(book, id, places, waitingBindings(book, id, by.waits, f.places), look)
 			if missing == "" {
-				said = append(said, model.NotChecked{Msg: standing})
+				if held.stood == nil || !held.stood(id) {
+					said = append(said, model.NotChecked{Msg: standing})
+				}
 				continue
 			}
 			list := strings.Join(places, ", ")

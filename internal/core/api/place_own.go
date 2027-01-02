@@ -113,6 +113,9 @@ type lackingLine struct {
 	ends bool
 	// clash is that a folder follows two rules that set one key two ways.
 	clash bool
+	// without is set on a line of rules left out for a place nobody named, and
+	// says the line of those of them alone.
+	without func(rules []model.RuleID) string
 }
 
 // all are the files to place, those shown and those at the root among them.

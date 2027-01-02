@@ -4,6 +4,7 @@ package coreapi
 
 import (
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -48,6 +49,10 @@ func (c *placedCheck) leftOut(l lackingLine) {
 	must := slices.DeleteFunc(slices.Clone(l.rules), func(id model.RuleID) bool { return !slices.Contains(all, id) })
 	if l.clash {
 		c.clashed(l.tool, l.rules, must, l.msg)
+		return
+	}
+	if l.without != nil && c.waiting != nil {
+		c.leftWaiting(l, must)
 		return
 	}
 	if l.ends {
@@ -109,8 +114,8 @@ func (c *placedCheck) judgedRule(tool string, id model.RuleID) bool {
 
 // notHeldToRelease adds the rows of placed files that were held to no release,
 // for each tool the lock or the project keeps a placed file of. Where err says
-// the cache does not hold the release, fetching it ends that. No other cause is
-// one the project can end.
+// the cache does not hold the release, fetching it ends that. With any other
+// cause a file the lock holds ends the run all the same (notHeldRow).
 func (c *placedCheck) notHeldToRelease(err error, kept []string, msg string) {
 	held := slices.Clone(kept)
 	if record := c.l.Records.Lock; record.ReleaseVersion() != "" {
@@ -126,16 +131,27 @@ func (c *placedCheck) notHeldToRelease(err error, kept []string, msg string) {
 			}
 		}
 	}
-	if len(tools) == 0 {
-		c.unchecked(msg)
+	// fetching ends a release the cache does not hold, and that end is kept
+	fetch := errors.Is(err, port.ErrNotFetched)
+	locked := map[string][]string{}
+	if !fetch {
+		locked = c.lockedPlaced(func(string) bool { return false })
+		tools = slices.AppendSeq(tools, maps.Keys(locked))
 	}
 	slices.Sort(tools)
-	for _, tool := range tools {
-		if errors.Is(err, port.ErrNotFetched) {
+	rows := len(c.out.NotChecked)
+	for _, tool := range slices.Compact(tools) {
+		switch {
+		case fetch:
 			c.unjudgedTool(tool, msg+"; type "+project.FetchLine+" to get the release the lock holds")
-		} else {
+		case len(locked[tool]) > 0 && !c.ends(tool):
+			c.notHeldRow(tool, locked[tool], msg)
+		default:
 			c.counted(tool, msg)
 		}
+	}
+	if len(c.out.NotChecked) == rows {
+		c.unchecked(msg)
 	}
 }
 

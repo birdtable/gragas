@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Where a file the lock holds below `.gragas/presets/` could not be held to the release, because a build gave no answer or the release could not be read, `gragas check` ends not ready and says which file.'
+time: 2027-01-02T07:00:00.000000000Z
