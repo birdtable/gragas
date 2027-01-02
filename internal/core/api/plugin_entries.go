@@ -123,6 +123,9 @@ type pluginRead struct {
 	project bool
 	// printed, when set, takes what the read's steps printed.
 	printed *[]plugin.Result
+	// prints, when set, keeps this read, and answers a print of one made
+	// before.
+	prints *keptPrints
 	// more are the configs a print reads beside the one named, each in that
 	// one's folder or below it.
 	more []plugin.Config
@@ -233,21 +236,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	var untracked error
-	r.untracked = &untracked
-	runner := noting{together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}, &runsSeen{}}
-	got, ran, err := plugins.EntriesRun(ctx, p, runner, plugin.PlanRequest{
-		ToolVersion: steps.Tool().Version,
-		Scratch:     &sc.Dir,
-		Config:      cfg,
-		Target:      target,
-	}, sent...)
-	if err != nil {
-		return plugin.EntriesResponse{}, runner.seen.blockMayBe(ctx, r.sandbox.Floor(), fmt.Errorf("%s could not read the config: %w%s", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)), steps.LeftOut()))
-	}
-	r.keep(ran)
-	got.Held = heldOfRoot(r.placed, sent, got.Held)
-	return got, nil
+	out, err = r.rounds(ctx, p, tool, steps, laidRead{target: target, name: name, dir: dir, files: files, configs: cfg, sent: sent, floor: floor, scratch: sc, links: links, above: above})
+	return out, err
 }
 
 // keep hands what the read's steps printed to whoever asked for it.

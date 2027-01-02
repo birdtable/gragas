@@ -50,7 +50,6 @@ internal/core/api/plugin_closure_own_test.go	gragas-model-root	3	row added in ga
 internal/core/api/plugin_closure_placed_test.go	gragas-model-root	3	row added in gate/oscode-rows.txt
 internal/core/api/plugin_closure_test.go	gragas-model-root	7	row added in gate/oscode-rows.txt
 internal/core/api/plugin_deps.go	gragas-model-root	1	row added in gate/oscode-rows.txt
-internal/core/api/plugin_entries.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/plugin_folder_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/plugin_get_internal_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/plugin_names_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
@@ -59,6 +58,7 @@ internal/core/api/private_marker_upgrade_test.go	gragas-model-root	1	row added i
 internal/core/api/project_wiring_outside_internal_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
 internal/core/api/prove_key_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/read_after_rollback_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
+internal/core/api/read_rounds.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/release_answer_mask_test.go	gragas-model-root	1	row added in gate/oscode-rows.txt
 internal/core/api/release_folder_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt
 internal/core/api/release_tag_test.go	gragas-model-root	2	row added in gate/oscode-rows.txt

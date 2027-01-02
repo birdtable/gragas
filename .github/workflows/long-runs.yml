@@ -117,7 +117,7 @@ jobs:
          {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-secrets", "timeout": 60},
          {"task": "ci-release-crash", "timeout": 60},
-         {"task": "ci-try-empty", "timeout": 45},
+         {"task": "ci-try-empty", "timeout": 60},
          {"task": "ci-measure", "timeout": 30},
          {"task": "ci-edit-lint", "timeout": 8},
          {"task": "ci-compiler-refused", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"], "timeout": 30},

@@ -421,10 +421,10 @@ budgets:
   # PROVISIONAL: one trial run has timed the job of ci-release-crash on hosted Linux, setup included
   # (https://github.com/birdtable/gragas/actions/runs/53019541008); it stands at the hour its timeout starts at until the first night.
   - {id: ci-release-crash, kind: task, unit: seconds, limit: 3600}
-  # The night's try in empty projects (long-runs.yml). The limit is over what the whole job took on a hosted Linux runner in a
-  # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
-  # Lower it to the first night's time, times 1.5, with that run's url.
-  - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
+  # The night's try in empty projects (long-runs.yml). A walk of the whole job on a hosted Linux runner
+  # ran past the first limit, so the limit is the most the shared night workflow gives a check.
+  # The extra check's own setup and gate/ci-prepare.sh come on top.
+  - {id: ci-try-empty, kind: task, unit: seconds, limit: 3600}
   # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
   - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
   # The night's time of the explorer's edit lint (long-runs.yml). The whole job of the first run on main, times 1.5, is

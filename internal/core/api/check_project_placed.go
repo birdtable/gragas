@@ -235,19 +235,26 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	return true, halt
 }
 
-// eachTool holds the files placed for each tool to what its plugin builds.
-// looked says whether every tool's own lines were looked at, and halt is a
-// plugin's run this machine could not hold.
+// eachTool holds the files placed for each tool to what its plugin builds,
+// the tools' turns side by side (turns). looked says whether every tool's own
+// lines were looked at, and halt is a plugin's run this machine could not hold.
 func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, halt error) {
+	return c.eachToolBy(ctx, repo, (*placedCheck).tool)
+}
+
+// eachToolBy is eachTool with job as each tool's turn.
+func (c *placedCheck) eachToolBy(ctx context.Context, repo fs.FS, job toolJob) (looked bool, halt error) {
 	looked = true
-	for _, tool := range c.from.tools() {
-		if c.unheld[tool] {
+	tools, was := c.from.tools(), c.size()
+	turns, halt := c.turns(ctx, tools, job)
+	for i, tool := range tools {
+		if t := turns[i]; t.c == nil {
 			c.unjudgedTool(tool, "the files placed for "+tool+" were not held: the release refuses the pin's places, and rules of "+tool+" fill from places")
 			c.keepToolless(tool)
 			looked = false
 		} else {
-			all, err := c.tool(ctx, tool)
-			looked, halt = looked && all, errors.Join(halt, err)
+			c.take(t.c, was)
+			looked, halt = looked && t.all, errors.Join(halt, t.halt)
 		}
 		if !c.off[tool] {
 			c.second(repo, tool)

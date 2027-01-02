@@ -24,7 +24,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// a release with no bundle holds no content to read its files by: what is
 	// read of it from here on is read as it was walked
 	p, refused := heldUncontained(p, l, got)
-	ask.Plugins = ask.Plugins.ofProject(p.Tree, l, got)
+	ask.Plugins = ask.Plugins.ofProject(p.Tree, l, got).judging()
 	engineRow, ships, err := mayRun(ctx, p, l, ask, rep.Book, got)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err

@@ -53,8 +53,8 @@ type ruleWaits struct {
 	book  model.Book
 	named map[string]link.Place
 	by    waitingLook
-	// stood are the rules whose standing line has been said.
-	stood map[model.RuleID]bool
+	// stood are the rules whose standing line has been said, with that line.
+	stood map[model.RuleID]string
 }
 
 // weighedBy is nil where the release refuses the pin's places, and then no
@@ -64,7 +64,7 @@ func weighedBy(book model.Book, by pluginTools, look waitingLook) *ruleWaits {
 	if err != nil {
 		return nil
 	}
-	return &ruleWaits{book: book, named: f.places, by: look, stood: map[model.RuleID]bool{}}
+	return &ruleWaits{book: book, named: f.places, by: look, stood: map[model.RuleID]string{}}
 }
 
 // weigh is weighWaiting of the rule by every binding of it that waits with the
@@ -86,7 +86,13 @@ func (w *ruleWaits) weigh(id model.RuleID) (places []string, missing, standing s
 }
 
 // said is whether the rule's standing line has been said.
-func (w *ruleWaits) said(id model.RuleID) bool { return w != nil && w.stood[id] }
+func (w *ruleWaits) said(id model.RuleID) bool {
+	if w == nil {
+		return false
+	}
+	_, said := w.stood[id]
+	return said
+}
 
 // aboutFiles are the paths of the project in folder, but those no rule is about:
 // a tool file the lock holds and a tool's own config file, which init puts in an
@@ -264,8 +270,8 @@ func (c *placedCheck) leftWaiting(l lackingLine, must []model.RuleID) {
 // however many tools' files lack it.
 func (c *placedCheck) standing(id model.RuleID, line string) {
 	c.mustUnread([]model.RuleID{id})
-	if !c.waiting.stood[id] {
-		c.waiting.stood[id] = true
+	if !c.waiting.said(id) {
+		c.waiting.stood[id] = line
 		c.unchecked(line)
 	}
 }
