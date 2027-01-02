@@ -207,7 +207,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	bare, stricter, recorded, weaker, off, ownNames := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}, map[ownWeaker]bool{}, map[string]bool{}, map[string]string{} // off: the tools built to no file, which CI is asked no command of
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
 	unlinted := map[model.RuleID][]string{}
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{unlinted: unlinted, counts: keyOf(rep.Book, l.Pin.Parts(), audit.KeyBaselines), ownNames: ownNames, ports: p, said: &waits, modules: standingAt(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, weakerSeen: weaker, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
+	looked := waitingLook{known: tracked().Known, look: sync.OnceValue(func() markLook {
+		return lookAt(p.Dependencies, l.Root, nested, aboutFiles(tracked().Paths, l.Folder, copies.lock, configs), aboutFiles(tracked().Paths, l.Folder, nil, nil))
+	})}
+	waiting := weighedBy(rep.Book, sc.by, looked)
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{unlinted: unlinted, counts: keyOf(rep.Book, l.Pin.Parts(), audit.KeyBaselines), ownNames: ownNames, ports: p, said: &waits, waiting: waiting, modules: standingAt(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, weakerSeen: weaker, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	out.Exempt = slices.Insert(out.Exempt, waitsAt, waitsSaid(waits, date)...)
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep, out)
@@ -253,12 +257,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	reached := (&recordedCheck{ask: ask}).reached
 	elsewhere := judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound})
 	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, elsewhere, checksFile(l, ask), reached, waivedRun)
-	looked := waitingLook{known: tracked().Known, look: sync.OnceValue(func() markLook {
-		return lookAt(p.Dependencies, l.Root, nested, aboutFiles(tracked().Paths, l.Folder, copies.lock, configs), aboutFiles(tracked().Paths, l.Folder, nil, nil))
-	})}
-	unplaced, placeExempt, standing := unplacedRules(rep.Book, bs, sc.by, out, heldOff{elsewhere, skipped, clears}, looked)
-	out.NotChecked = append(out.NotChecked, standing...)
-	out.NotChecked = append(out.NotChecked, emptyPlaces(rep.Book, l.Pin.Places, heldByAny(rep.Book, bs, skipped), l.Folder, aboutFiles(tracked().Paths, l.Folder, nil, nil), looked)...)
+	unplaced, placeExempt, standing := unplacedRules(rep.Book, bs, sc.by, out, heldOff{elsewhere, skipped, clears, waiting.said}, looked)
+	out.NotChecked = append(out.NotChecked, slices.Concat(standing, emptyPlaces(rep.Book, l.Pin.Places, heldByAny(rep.Book, bs, skipped), l.Folder, aboutFiles(tracked().Paths, l.Folder, nil, nil), looked))...)
 	out.Exempt = append(out.Exempt, slices.Concat(exempt, placeExempt)...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)

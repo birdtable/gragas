@@ -44,6 +44,9 @@ type placedProject struct {
 	// shownHeld is the text of a second file, shown.json, which the lock holds
 	// beside no placed file (bare).
 	shownHeld string
+	// byHand is a file the project has and the lock holds with its digest, in a
+	// row no release wrote.
+	byHand string
 
 	files     map[string]string // laid over the project's own
 	unshipped bool              // the release ships no file where its plugin says it places one
@@ -105,6 +108,21 @@ func (c placedProject) lockHeld(t *testing.T, tree map[string]string, sum, place
 			t.Fatalf("the lock holds no second file: %s", lock)
 		}
 	}
+	if c.byHand != "" {
+		row := `{"digest":"` + digest.Prefixed([]byte(byHandText)) + `","path":"` + c.byHand + `"}`
+		had := lock
+		// the lock keeps its rows in the order of their paths
+		if c.bare {
+			lock = strings.Replace(lock, `"tools":[]`, `"tools":[`+row+`]`, 1)
+		} else if c.byHand < placedAt {
+			lock = strings.Replace(lock, `"tools":[`, `"tools":[`+row+`,`, 1)
+		} else {
+			lock = strings.Replace(lock, placedAt+`"}`, placedAt+`"},`+row, 1)
+		}
+		if lock == had {
+			t.Fatalf("the lock holds no row by hand: %s", lock)
+		}
+	}
 	if c.rootHeld != "" {
 		lock = strings.Replace(lock, placedAt+`"}]`, placedAt+`"},{"digest":"`+digest.Prefixed([]byte(c.rootHeld))+`","path":"standin.conf"}]`, 1)
 		if !strings.Contains(lock, `"path":"standin.conf"`) {
@@ -147,6 +165,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		files[placedAt] = cmp.Or(c.have, presetKeys+c.own)
 	}
 	maps.Copy(files, c.files)
+	if c.byHand != "" {
+		files[c.byHand] = byHandText
+	}
 	if c.rooted != "" {
 		files["standin.conf"] = c.rooted
 	}
@@ -376,7 +397,8 @@ func placedSaid(p model.ProjectCheck) string {
 // what the project has, or check names it once, with why and what mends it.
 // Settings changed or taken away since the file was placed, and a lock changed
 // by hand to hold an edited file, are named though the lock's digest holds the
-// file. What cannot be read is a row that ends no run.
+// file. A file the lock holds that the run could not hold to the release has a
+// row that ends it "not ready"; what else cannot be read ends no run.
 // Risk: a rule of the tool off in the file it reads, and a check that is green.
 func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T) {
 	t.Parallel()
@@ -411,9 +433,9 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 			want: []string{"tool-config standin.yml: standin takes standin.yml when it runs without --config"}},
 		"its plugin names a config and none is there": {in: placedProject{manifest: ownConfig()}},
 		"not in the lock, and a person's":             {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
-		"the release does not ship the file":          {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked : the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf"}},
+		"the release does not ship the file":          {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked standin: the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf", "the lock holds was not held"}},
 		"settings no plugin is there to merge": {in: placedProject{own: "d on\n", install: func(*porttest.World, model.Root) *porttest.StandinPlugin { return nil }},
-			want: []string{"not checked standin: the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
+			want: []string{"not checked standin: the placed file " + placedAt + " the lock holds was not held to the release: the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := reads(w, root)
 			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {

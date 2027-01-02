@@ -80,6 +80,10 @@ func (e *PlaceRefused) Error() string {
 // tool's folder in .gragas/presets, or below it.
 func Placed(at string) bool { return PlacedTool(at) != "" }
 
+// Misplaced says whether the file at lies below .gragas/presets and in no
+// tool's folder, where gragas places none.
+func Misplaced(at string) bool { return strings.HasPrefix(at, presetsFolder+"/") && !Placed(at) }
+
 // PlacedEntry says whether a tool file the lock holds is one gragas placed: one
 // in .gragas/presets, or one at the project's root by its name alone.
 func PlacedEntry(at string) bool { return Placed(at) || oneStep(at) }

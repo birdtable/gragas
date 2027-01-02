@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A row of the lock below `.gragas/presets/` that is in no tool''s folder, where gragas places no file, is a finding of `gragas check`: take the row out of the lock and the file away.'
+time: 2027-01-02T07:10:00.000000000Z

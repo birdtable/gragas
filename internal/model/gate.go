@@ -504,7 +504,8 @@ type NotChecked struct {
 	// Contract says the row ends the run whatever the bindings say. It is the tier contract's own for a tool it
 	// reads that no rule binds, or an unreadable Taskfile would switch the contract off, and a plugin that did
 	// not open with no rule of a tool to name it under, unless it is only not approved or not installed. It is also
-	// the row of placed agent files that were not held to what the release renders.
+	// the row of placed files that were not held: agent files, to what the release renders, and a tool's files
+	// that the lock holds below .gragas/presets, to the release.
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`

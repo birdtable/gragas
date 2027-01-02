@@ -689,7 +689,8 @@ func (k kitSession) withdrawnDays() int {
 }
 
 // askCompiler asks for the compiler for a run that does enough work in plugins
-// to pay the compile: a project's check, preset, upgrade and init; a rulebook's
+// to pay the compile: a project's check, preset, plan, upgrade, switch and
+// init; a rulebook's
 // prove, which runs a plugin over every case; and its check, preset and release,
 // which have the plugins write every preset of the book. Each asks once, before
 // a plugin opens; every other command stays on the interpreter.

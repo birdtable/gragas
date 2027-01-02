@@ -67,7 +67,7 @@ func TestAMustRuleThatWaitsForAPlaceIsNotJudged(t *testing.T) {
 			clears["a.b.1"] = "a waiver"
 		}
 		got, exempt, _ := unplacedRules(book, inPlay, pluginTools{waits: c.waits}, model.ProjectCheck{ProjectChecks: c.held},
-			heldOff{func(model.RuleID) bool { return c.elsewhere }, noRow, clears}, look)
+			heldOff{func(model.RuleID) bool { return c.elsewhere }, noRow, clears, nil}, look)
 		if (len(exempt) == 1) != c.waived {
 			t.Errorf("%s: exempt %q", name, exempt)
 		}

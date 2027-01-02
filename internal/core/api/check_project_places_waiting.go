@@ -48,6 +48,46 @@ type waitingLook struct {
 	look func() markLook
 }
 
+// ruleWaits is what the placed files' check weighs a waiting must rule by.
+type ruleWaits struct {
+	book  model.Book
+	named map[string]link.Place
+	by    waitingLook
+	// stood are the rules whose standing line has been said.
+	stood map[model.RuleID]bool
+}
+
+// weighedBy is nil where the release refuses the pin's places, and then no
+// rule is weighed.
+func weighedBy(book model.Book, by pluginTools, look waitingLook) *ruleWaits {
+	f, err := newPlaceFill(book, by.pinned)
+	if err != nil {
+		return nil
+	}
+	return &ruleWaits{book: book, named: f.places, by: look, stood: map[model.RuleID]bool{}}
+}
+
+// weigh is weighWaiting of the rule by every binding of it that waits with the
+// places the pin names, of any tool, with the places they wait for: none where
+// none waits. A tool its plugin does not read has its file placed all the same,
+// so its bindings are asked too, though no read of it counts them as waiting.
+func (w *ruleWaits) weigh(id model.RuleID) (places []string, missing, standing string) {
+	all := map[waitingBinding]bool{}
+	for _, rule := range w.book.Rules {
+		for _, bd := range rule.Bindings {
+			all[waitingBinding{string(rule.ID), bd.Tool, bd.Key}] = true
+		}
+	}
+	if places = waitedFor(w.book, id, all, w.named); len(places) == 0 {
+		return nil, "", ""
+	}
+	missing, standing = weighWaiting(w.book, id, places, waitingBindings(w.book, id, all, w.named), w.by)
+	return places, missing, standing
+}
+
+// said is whether the rule's standing line has been said.
+func (w *ruleWaits) said(id model.RuleID) bool { return w != nil && w.stood[id] }
+
 // aboutFiles are the paths of the project in folder, but those no rule is about:
 // a tool file the lock holds and a tool's own config file, which init puts in an
 // empty folder.
@@ -185,4 +225,47 @@ func waitingBindings(book model.Book, id model.RuleID, waits map[waitingBinding]
 		}
 	}
 	return out
+}
+
+// leftWaiting is leftOut of the rules left out for a place nobody named. Each
+// must rule is weighed as where nothing is placed (unplacedRules), and one the
+// project is not shown to have anything for is said by its standing line alone
+// (docs/spec.md: "`check` is red over a waiting must rule only where the
+// project shows it has the thing, or the release forgot to say what shows it,
+// or the files cannot be read"). The line and its row keep every other rule.
+func (c *placedCheck) leftWaiting(l lackingLine, must []model.RuleID) {
+	var kept, ends []model.RuleID
+	var shown []string
+	for _, id := range l.rules {
+		if !slices.Contains(must, id) {
+			kept = append(kept, id)
+			continue
+		}
+		places, missing, standing := c.waiting.weigh(id)
+		// A release with no marks at all says nothing of what shows a place:
+		// weighWaiting then gives no missing, and here the run ends as it did.
+		// That is the release that forgot to say what shows it.
+		if len(places) > 0 && missing == "" && hasMarks(c.waiting.book) {
+			c.standing(id, standing)
+			continue
+		}
+		kept, ends = append(kept, id), append(ends, id)
+		if missing != "" {
+			shown = append(shown, string(id)+" "+missing)
+		}
+	}
+	if len(kept) == 0 {
+		return
+	}
+	c.unjudged(l.tool, ends, strings.Join(append([]string{l.without(kept)}, shown...), "; "))
+}
+
+// standing counts the rule as not judged and says its standing line, once
+// however many tools' files lack it.
+func (c *placedCheck) standing(id model.RuleID, line string) {
+	c.mustUnread([]model.RuleID{id})
+	if !c.waiting.stood[id] {
+		c.waiting.stood[id] = true
+		c.unchecked(line)
+	}
 }

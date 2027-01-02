@@ -106,3 +106,75 @@ func TestAReleaseNobodyHoldsEndsTheRunNotReady(t *testing.T) {
 		t.Errorf("rows %+v, counted %v", rows, got.Unread)
 	}
 }
+
+// A release that is only not fetched ends as it did, the lock's files or not:
+// fetching it is the step. Planted failure: the row made to end the run.
+func TestANotFetchedReleaseEndsAsItDidOverALockedFile(t *testing.T) {
+	t.Parallel()
+	check := &placedCheck{rulesOf: func(string) (int, []model.RuleID) { return 2, nil }}
+	check.l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: "1.0.0"}},
+		Tools: []model.LockFile{{Path: ".gragas/presets/standin/a.conf"}}}
+	check.notHeldToRelease(fmt.Errorf("the release: %w", port.ErrNotFetched), nil, "why")
+	if rows := check.out.NotChecked; len(rows) != 1 || rows[0].Tool != "" || rows[0].Contract || rows[0].Msg != "why" {
+		t.Errorf("rows %+v", rows)
+	}
+}
+
+// A file the lock holds, whose release is not read for a cause fetching does not
+// end: its tool's row ends the run, and counts the must rules nothing judged.
+// Planted failure: the row without its tool or its rules. Risk: the file is on
+// no row that ends the run.
+func TestALockedFilesRowCountsTheRulesLeftUnjudged(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		must []model.RuleID
+		ends string
+	}{
+		"a must rule bound": {[]model.RuleID{"go.errors.9"}, "; not judged: go.errors.9"},
+		"none":              {nil, "and run gragas check again"},
+	} {
+		check := &placedCheck{rulesOf: func(string) (int, []model.RuleID) { return 2, c.must }}
+		check.l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: "1.0.0"}},
+			Tools: []model.LockFile{{Path: ".gragas/presets/standin/a.conf"}}}
+		check.notHeldToRelease(errors.New("it places nothing readable"), nil, "why")
+		rows := check.out.NotChecked
+		if len(rows) != 1 || rows[0].Tool != "standin" || !rows[0].Contract || rows[0].Bindings != 2 ||
+			!strings.HasSuffix(rows[0].Msg, c.ends) || !slices.Equal(check.out.Unread, c.must) {
+			t.Errorf("%s: rows %+v, counted %v", name, rows, check.out.Unread)
+		}
+	}
+}
+
+// The two ways a locked file is on no row of its own tool: the row that says why
+// names none, and the comparison with the lock that could not be made. Planted
+// failure: either left as it was, and the run done. Risk: a green run over a file
+// nobody looked at.
+func TestALockedFileNoToolsRowSpeaksOfEndsTheRun(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/proj", map[string]string{"README": "x\n"})
+	shut := answering{w.Ports().Tree, nil, errors.New("shut")}
+	for name, hold := range map[string]func(c *placedCheck){
+		"the release refuses the pin's places": func(c *placedCheck) {
+			if _, err := c.eachTool(t.Context(), nil); err != nil {
+				t.Error(err)
+			}
+			c.neverSeen(true)
+		},
+		"the lock's files are not all checked": func(c *placedCheck) { c.dropped() },
+	} {
+		c := &placedCheck{tree: shut, from: toPlace{builds: []string{"lint-a"}}, unheld: map[string]bool{"lint-a": true},
+			off: map[string]bool{}, hooks: &[]model.WiringLine{}, rulesOf: func(string) (int, []model.RuleID) { return 2, nil }}
+		c.l.Root, c.l.Records.Lock = root, &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: "1.0.0"}},
+			Tools: []model.LockFile{{Path: ".gragas/presets/lint-a/a.json"}}}
+		hold(c)
+		rows := c.out.Unjudged()
+		// the row that named no tool is the one made to end the run
+		if name == "the release refuses the pin's places" && len(c.out.NotChecked) != 1 {
+			t.Errorf("%s: a second row %+v", name, c.out.NotChecked)
+		}
+		if len(rows) != 1 || rows[0].Tool != "lint-a" || !strings.Contains(rows[0].Msg, ".gragas/presets/lint-a/a.json the lock holds") {
+			t.Errorf("%s: rows %+v", name, c.out.NotChecked)
+		}
+	}
+}

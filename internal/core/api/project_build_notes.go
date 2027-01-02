@@ -196,9 +196,9 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 		rules[why] = append(rules[why], r.ID)
 	}
 	for _, why := range reasons {
-		said := func(say func(string) string) string {
-			names := make([]string, len(rules[why]))
-			for i, id := range rules[why] {
+		saidOf := func(say func(string) string, ids []model.RuleID) string {
+			names := make([]string, len(ids))
+			for i, id := range ids {
 				names[i] = say(string(id))
 			}
 			line := "the file placed for " + say(m.Tool) + " leaves out "
@@ -221,8 +221,14 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 			return line + "for a kind the project hasn't named: name the project's kinds in the tags of " +
 				project.SaidBy("/", pin, say) + ", as kind:<name>"
 		}
+		ids := rules[why]
+		said := func(say func(string) string) string { return saidOf(say, ids) }
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-		to.lacking = append(to.lacking, lackingLine{tool: m.Tool, rules: rules[why], msg: said(o.say), ends: why.pinCanName()})
+		line := lackingLine{tool: m.Tool, rules: ids, msg: said(o.say), ends: why.pinCanName()}
+		if why.why == leftForPlace {
+			line.without = func(left []model.RuleID) string { return saidOf(o.say, left) }
+		}
+		to.lacking = append(to.lacking, line)
 	}
 }
 

@@ -42,6 +42,14 @@ type placedCheck struct {
 	// said are the rows of the rules that wait that check says: the lock's, and
 	// of several rulebooks today's once they are worked out
 	said *[]model.LockWait
+	// waiting weighs a must rule a placed file lacks for a place, nil where
+	// none is weighed
+	waiting *ruleWaits
+	// toolless is, by tool, the row that names no tool and says why its files
+	// were not held
+	toolless map[string]int
+	// found are the tools whose build ended in a finding of this run
+	found map[string]bool
 	// rootLock is the lock of the repository's root, read the first time above
 	// meets a config there
 	rootLock *model.LockRecord
@@ -235,6 +243,7 @@ func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, ha
 	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
 			c.unjudgedTool(tool, "the files placed for "+tool+" were not held: the release refuses the pin's places, and rules of "+tool+" fill from places")
+			c.keepToolless(tool)
 			looked = false
 		} else {
 			all, err := c.tool(ctx, tool)

@@ -312,6 +312,13 @@ func servedAs(w projWorld, root model.Root, located, builds bool) {
 		pl.Facts.ResolveFrom = &from
 		pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	}
+	if builds {
+		// the file its release places, so that check holds it
+		pl.Facts.Build.Names = []string{"lint-b.conf"}
+		pl.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "lint-b.conf", Role: plugin.RoleBuilt, Text: "a on\n"}}}, nil
+		}
+	}
 	if !builds {
 		pl.Facts.Build = nil
 		pl.Facts.Provides = slices.DeleteFunc(pl.Facts.Provides, func(op plugin.Op) bool { return op == plugin.OpBuild })
