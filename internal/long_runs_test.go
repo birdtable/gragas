@@ -813,12 +813,12 @@ func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	var out []string
 	rows := 0
 	for _, e := range entries {
-		if e.Task == "ci-try-empty" && len(e.Systems) == 0 && string(e.Timeout) == "45" {
+		if e.Task == "ci-try-empty" && len(e.Systems) == 0 && string(e.Timeout) == "60" {
 			rows++
 		}
 	}
 	if rows != 1 {
-		out = append(out, "the nightly has no one extra check ci-try-empty, on Linux alone, of 45 minutes")
+		out = append(out, "the nightly has no one extra check ci-try-empty, on Linux alone, of 60 minutes")
 	}
 	if !strings.Contains(targetSection(taskfile, "ci-try-empty"), "      - cmd: sh gate/ci-try-empty.sh\n") {
 		out = append(out, "ci-try-empty does not run gate/ci-try-empty.sh")
