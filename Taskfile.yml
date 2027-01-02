@@ -756,6 +756,10 @@ tasks:
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
+      # By itself: on a hosted Windows runner go mod verify did not end beside the journeys. It runs once, so
+      # full-checks' own call of it does nothing here.
+      - task: module-verify
+        timeout: 5m
       - task: release-checks-members
         timeout: 60m
       - task: lint
@@ -1488,6 +1492,7 @@ tasks:
 
   module-verify:
     desc: The root module's files in the module cache are the ones first downloaded (go mod verify)
+    run: once
     cmds:
       - cmd: go mod verify
         timeout: 5m
