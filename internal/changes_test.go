@@ -173,6 +173,34 @@ func TestTheChangelogTemplateWritesLintedLists(t *testing.T) {
 	}
 }
 
+// TestTheChangelogChangieMergesHasNoStrayBlankLines merges one made-up release under the repository's own header and
+// settings.
+// Risk: every release writes a changelog with a heading against its text, or two blank lines in a row.
+func TestTheChangelogChangieMergesHasNoStrayBlankLines(t *testing.T) {
+	bin, says := pinnedProgram(t, "changie")
+	saysItsPin(t, bin, says, exec.CommandContext(t.Context(), "changie", "--version"))
+	files := map[string]string{".changes/v0.9.0.md": "## v0.9.0 - 2026-01-02\n\n### Fixed\n\n- words\n"}
+	for _, name := range []string{".changie.yaml", ".changes/header.tpl.md"} {
+		data, err := fs.ReadFile(os.DirFS(root), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = string(data)
+	}
+	dir := writeModule(t, files)
+	if out, err := runIn(t, bin, dir, exec.CommandContext(t.Context(), "changie", "merge")); err != nil {
+		t.Fatalf("changie merge: %v\n%s", err, out)
+	}
+	got, err := fs.ReadFile(os.DirFS(dir), "CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(string(got), "# Changelog\n\n") || strings.Contains(string(got), "\n\n\n") ||
+		!strings.Contains(string(got), ").\n\n## v0.9.0 ") {
+		t.Errorf("the merged changelog starts %q", got)
+	}
+}
+
 // TestTheNextNumberBeforeOne asks the pinned changie for the number after 0.9.0 over one made-up entry of each kind,
 // by the repository's own .changie.yaml.
 // Risk: one noted change answers 1.0.0, a number only the maintainers choose (docs/checks.md, Releases).

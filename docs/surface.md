@@ -384,7 +384,7 @@ Listing sum: `743e8dd982851d3e8fdf879b6026a8e4f2caa94569ad59072ea7cccbd89d77d5`
 - `Closing.Word` (method) **internal**: `func() Word` - Word is the closing word.
 - `Column` (type) **internal**: `struct{Title string; Priority int}` - Column is one column of a Table.
 - `CommandPrefix` (const) **internal**: `= "command-"` - CommandPrefix is the word a command's digest begins with, before the form of a digest.
-- `CommentBlock` (const) **internal**: `CommentSyntax = "block"` - CommentBlock is a text between /* and */.
+- `CommentBlock` (const) **internal**: `CommentSyntax = "block"` - CommentBlock is a text between /\* and \*/.
 - `CommentForm` (type) **internal**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool; Between string; WholeWord bool; Closed bool; Leading bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
 - `CommentHash` (const) **internal**: `CommentSyntax = "hash"` - CommentHash is a line that starts with #.
 - `CommentSlash` (const) **internal**: `CommentSyntax = "slash"` - CommentSlash is a line that starts with //.
