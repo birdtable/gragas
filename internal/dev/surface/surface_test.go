@@ -181,6 +181,17 @@ func TestTheFirstSentenceOfTheCommentIsQuoted(t *testing.T) {
 	}
 }
 
+// Risk: a comment that names Go's comment marks writes emphasis into the listing, and its lint fails.
+func TestACommentMarkIsEscapedOutsideCode(t *testing.T) {
+	t.Parallel()
+	e := surface.Export{Name: "A", Kind: "const", Mark: "internal", Summary: "A is between /* and */, as `/* x */` is."}
+	got := string(surface.Render([]surface.Section{{Dir: "p", Exports: []surface.Export{e}}}, nil))
+	want := "- `A` (const) **internal** - A is between /\\* and \\*/, as `/* x */` is.\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("the listing holds no %q:\n%s", want, got)
+	}
+}
+
 // TestACleanListingPasses is the control: the listing of the code under its
 // marks file, with its change recorded, has no problem.
 func TestACleanListingPasses(t *testing.T) {

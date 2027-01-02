@@ -126,7 +126,6 @@ internal/cgo_system_test.go	os/exec.Cmd	1	found when hatch oscode was first run
 internal/cgo_system_test.go	os/exec.Cmd.Env	1	found when hatch oscode was first run
 internal/cgo_system_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
 internal/cgo_system_test.go	os/exec.CommandContext	4	found when hatch oscode was first run
-internal/changes_test.go	os/exec.CommandContext	2	found when hatch oscode was first run
 internal/cli/root/answer_masked_test.go	os.TempDir	1	found when hatch oscode was first run
 internal/cli/root/fakeroots_test.go	os.TempDir	3	found when hatch oscode was first run
 internal/closure_test.go	os/exec.Cmd.Output	1	found when hatch oscode was first run
