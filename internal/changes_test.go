@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path"
 	"slices"
 	"strings"
@@ -12,6 +11,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/birdtable/go-proc/proc"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -146,6 +148,26 @@ func TestEveryChangeEntryCanBeRead(t *testing.T) {
 	}
 }
 
+// changie holds the pinned changie to its pin, and answers how to run it in a
+// folder.
+func changie(t *testing.T) func(dir string, args ...string) (string, error) {
+	t.Helper()
+	bin, says := pinnedProgram(t, "changie")
+	run := func(dir string, args ...string) (string, error) {
+		res, err := proc.Run(t.Context(), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: configtest.Inherited(),
+			Timeout: time.Minute, MaxOutput: 1 << 20, Drain: 10 * time.Second})
+		out := string(res.Stdout) + string(res.Stderr)
+		if err == nil && res.Code != 0 {
+			err = fmt.Errorf("exit %d", res.Code)
+		}
+		return out, err
+	}
+	if out, err := run("", "--version"); err != nil || !strings.Contains(out, says) {
+		t.Fatalf("%s does not say tools.yaml's %q: %v\n%s", bin, says, err, out)
+	}
+	return run
+}
+
 // TestTheChangelogTemplateWritesLintedLists: changie writes a change as an item of a dash list, with a blank line on
 // each side of the list, as markdownlint's MD004 and MD032 want a list that holds lists of its own.
 // Risk: every release writes a changelog that fails the lint a project's Markdown is held to.
@@ -177,8 +199,7 @@ func TestTheChangelogTemplateWritesLintedLists(t *testing.T) {
 // settings.
 // Risk: every release writes a changelog with a heading against its text, or two blank lines in a row.
 func TestTheChangelogChangieMergesHasNoStrayBlankLines(t *testing.T) {
-	bin, says := pinnedProgram(t, "changie")
-	saysItsPin(t, bin, says, exec.CommandContext(t.Context(), "changie", "--version"))
+	run := changie(t)
 	files := map[string]string{".changes/v0.9.0.md": "## v0.9.0 - 2026-01-02\n\n### Fixed\n\n- words\n"}
 	for _, name := range []string{".changie.yaml", ".changes/header.tpl.md"} {
 		data, err := fs.ReadFile(os.DirFS(root), name)
@@ -188,7 +209,7 @@ func TestTheChangelogChangieMergesHasNoStrayBlankLines(t *testing.T) {
 		files[name] = string(data)
 	}
 	dir := writeModule(t, files)
-	if out, err := runIn(t, bin, dir, exec.CommandContext(t.Context(), "changie", "merge")); err != nil {
+	if out, err := run(dir, "merge"); err != nil {
 		t.Fatalf("changie merge: %v\n%s", err, out)
 	}
 	got, err := fs.ReadFile(os.DirFS(dir), "CHANGELOG.md")
@@ -205,8 +226,7 @@ func TestTheChangelogChangieMergesHasNoStrayBlankLines(t *testing.T) {
 // by the repository's own .changie.yaml.
 // Risk: one noted change answers 1.0.0, a number only the maintainers choose (docs/checks.md, Releases).
 func TestTheNextNumberBeforeOne(t *testing.T) {
-	bin, says := pinnedProgram(t, "changie")
-	saysItsPin(t, bin, says, exec.CommandContext(t.Context(), "changie", "--version"))
+	run := changie(t)
 	config, err := fs.ReadFile(os.DirFS(root), ".changie.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -234,7 +254,7 @@ func TestTheNextNumberBeforeOne(t *testing.T) {
 			".changes/v0.9.0.md":           "",
 			".changes/unreleased/one.yaml": "kind: " + kind + "\nbody: words\ntime: 2026-01-02T15:04:05Z\n",
 		})
-		got, err := runIn(t, bin, dir, exec.CommandContext(t.Context(), "changie", "next", "auto"))
+		got, err := run(dir, "next", "auto")
 		if err != nil || strings.TrimSpace(got) != next[kind] {
 			t.Errorf("after one %s change changie answers %q (%v), want %s", kind, strings.TrimSpace(got), err, next[kind])
 		}

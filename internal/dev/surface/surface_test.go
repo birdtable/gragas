@@ -181,8 +181,6 @@ func TestTheFirstSentenceOfTheCommentIsQuoted(t *testing.T) {
 	}
 }
 
-// TestACleanListingPasses is the control: the listing of the code under its
-// marks file, with its change recorded, has no problem.
 // Risk: a comment that names Go's comment marks writes emphasis into the listing, and its lint fails.
 func TestACommentMarkIsEscapedOutsideCode(t *testing.T) {
 	t.Parallel()
@@ -194,6 +192,8 @@ func TestACommentMarkIsEscapedOutsideCode(t *testing.T) {
 	}
 }
 
+// TestACleanListingPasses is the control: the listing of the code under its
+// marks file, with its change recorded, has no problem.
 func TestACleanListingPasses(t *testing.T) {
 	t.Parallel()
 	mf := recorded(t, noRows, code)
