@@ -104,6 +104,7 @@ func releaseRowProblems(entries []extraCheck) []string {
 type releaseTfTask struct {
 	Cmds []json.RawMessage `json:"cmds"`
 	Deps []json.RawMessage `json:"deps"`
+	Run  string            `json:"run"`
 }
 
 // releaseLeaves are the tasks release-body, or one part of the tier, runs: the lists named in lists are expanded into their members.
@@ -222,6 +223,8 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 			out = append(out, share+" is run "+strconv.Itoa(n)+" times by the parts, not 1")
 		}
 	}
+	// module-verify is full-checks' own, called ahead of it by the checks part alone: it runs once either way (run: once)
+	delete(parts["release-checks-part"], "module-verify")
 	for name := range parts {
 		if every && name == "release-tests-part" {
 			parts[name]["test-uncached"]++
@@ -249,7 +252,7 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 		}
 	}
 	// a red member leaves the self-check's own line unreached: a defer ahead of the members runs it then
-	deferred := false
+	deferred, alone := false, false
 	for _, raw := range tasks["release-checks-part"].Cmds {
 		var cmd struct {
 			Defer string `json:"defer"`
@@ -259,12 +262,19 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 			continue
 		}
 		deferred = deferred || cmd.Defer == "{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}"
+		alone = alone || cmd.Task == "module-verify"
 		if cmd.Task == "release-checks-members" {
 			break
 		}
 	}
 	if !deferred {
 		out = append(out, "release-checks-part does not defer the self-check ahead of its members, so a red member leaves it unrun")
+	}
+	if !alone {
+		out = append(out, "release-checks-part does not run module-verify by itself ahead of its members")
+	}
+	if tasks["module-verify"].Run != "once" {
+		out = append(out, "module-verify is not run: once, so it runs again beside the journeys")
 	}
 	slices.Sort(out)
 	return out
@@ -723,7 +733,9 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
 		{"lint left out of the checks part", "      - task: release-checks-members\n        timeout: 60m\n      - task: lint\n        timeout: 10m\n", "      - task: release-checks-members\n        timeout: 60m\n"},
 		{"the self-check left out of the checks part", "      - task: lint\n        timeout: 10m\n      - task: self-check\n        timeout: 10m\n\n  release-checks-members:", "      - task: lint\n        timeout: 10m\n\n  release-checks-members:"},
-		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n        timeout: 10m\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
+		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n        timeout: 10m\n      # By itself:", "      # By itself:"},
+		{"module-verify left beside the journeys", "      - task: module-verify\n        timeout: 5m\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
+		{"module-verify run a second time beside the journeys", "    run: once\n    cmds:\n      - cmd: go mod verify\n", "    cmds:\n      - cmd: go mod verify\n"},
 	} {
 		planted := strings.Replace(taskfile, plant.from, plant.to, 1)
 		if planted == taskfile {

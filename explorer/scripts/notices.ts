@@ -174,7 +174,7 @@ for (const key of [...seen.keys()].sort()) {
     "",
     `Licence: ${n.license}`,
     "",
-    "```",
+    "```text",
     n.text,
     "```",
     "",

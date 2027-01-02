@@ -121,6 +121,16 @@ describe("the licences", () => {
     expect(readFileSync(here("NOTICES.md"), "utf8")).toBe(printed);
   });
 
+  // A fence with no language fails the tree's own Markdown rule (MD040). The
+  // fences come in pairs, so every other one opens a block.
+  it("name a language on every fence they open", () => {
+    const fences = printed.split("\n").filter((line) => line.startsWith("```"));
+    expect(fences.length).toBeGreaterThan(0);
+    expect(fences.filter((fence, i) => i % 2 === 0 && fence === "```")).toEqual(
+      [],
+    );
+  });
+
   // Risk: a listing that probes the workspace's folders, so every run of this
   // file makes the next push run the Go packages that walk the checkout afresh,
   // which Go's test cache cannot keep. pnpm probes the folder it
