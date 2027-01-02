@@ -16,9 +16,10 @@ type needing struct {
 	port.Plugin
 
 	needs []string
+	tool  string
 }
 
-func (n needing) Manifest() plugin.Tool { return plugin.Tool{Needs: n.needs} }
+func (n needing) Manifest() plugin.Tool { return plugin.Tool{Tool: n.tool, Needs: n.needs} }
 
 // TestOnlyTheRulebooksOwnListedCheckerIsTold: Risk: a plugin's refusal of an
 // entry that names no checker code is skipped by naming code that is not the
@@ -46,6 +47,21 @@ func TestOnlyTheRulebooksOwnListedCheckerIsTold(t *testing.T) {
 		if _, told := got["eslint"].(toldChecker); told != c.told {
 			t.Errorf("%s: told %t, want %t", c.name, told, c.told)
 		}
+	}
+}
+
+// TestACheckTakenFromABaseIsNotNamedToAPlugin: Risk: a project's build names
+// the code of a base's check as the rulebook's own, which its release did not.
+func TestACheckTakenFromABaseIsNotNamedToAPlugin(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Identity: model.RulebookIdentity{Name: "team-book"}, Rules: []model.Rule{{ID: "a.b.1", Bindings: []model.Binding{
+		{Tool: "eslint", Target: "source", Key: "wrap", Checker: "wrap-plugin"},
+		{Tool: "eslint", Target: "source", Key: "based", Checker: "base-plugin", Taken: true},
+	}}}}
+	got := toldBound(needing{tool: "eslint", needs: []string{plugin.FeatureEntryChecker}}, book)
+	told, ok := got.(toldChecker)
+	if !ok || len(told.at) != 1 || told.at[[2]string{"wrap", "source"}] != "wrap-plugin" {
+		t.Errorf("the plugin is %#v, want it told of wrap-plugin alone", got)
 	}
 }
 

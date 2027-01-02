@@ -134,9 +134,17 @@ func checkedApart(t *testing.T, p apartProject) model.ProjectCheck {
 	return got
 }
 
+// apartAlso changes the release's book before it is written, and the installed plugin
+// after it is set up. preset is added to the release's own preset file.
+type apartAlso struct {
+	book   func(*model.Book)
+	preset string
+	plugin func(*porttest.StandinPlugin)
+}
+
 // apartWorld is p set up on that release. change are the lines of the pin's
 // change, and the tool's build leaves out a key it is given the value lost of.
-func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, model.Root, coreapi.ProjectAsk) {
+func apartWorld(t *testing.T, p apartProject, change, lost string, also ...apartAlso) (port.Ports, model.Root, coreapi.ProjectAsk) {
 	t.Helper()
 	const tool = "lint-a"
 	book := followedBook(t)
@@ -164,6 +172,9 @@ func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, 
 			Severity: model.SeverityError, Rung: 1, RunPoint: "commit"}}
 		book.Rules = append(book.Rules, r)
 	}
+	for _, a := range also {
+		a.book(&book)
+	}
 	slices.SortFunc(book.Rules, func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
 	files, _ := parentRelease(bookText(t, book))
 	files["presets/lint-a/standin.conf"] = "other 1\n"
@@ -172,6 +183,9 @@ func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, 
 	}
 	if p.onlyApart {
 		files["presets/lint-a/standin.conf"] = ""
+	}
+	for _, a := range also {
+		files["presets/lint-a/standin.conf"] += a.preset
 	}
 	w, root, f := projectInitWorldOf(t, files, "")
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
@@ -198,7 +212,10 @@ func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, 
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
-	readsApart(w, root, p, lost)
+	installed := readsApart(w, root, p, lost)
+	for _, a := range also {
+		a.plugin(installed)
+	}
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
 	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
@@ -209,7 +226,7 @@ func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, 
 
 // readsApart installs the plugin of lint-a that reads a.json by its lines and
 // builds the release's preset with a line for each entry it is handed.
-func readsApart(w *porttest.World, root model.Root, as apartProject, lost string) {
+func readsApart(w *porttest.World, root model.Root, as apartProject, lost string) *porttest.StandinPlugin {
 	const tool = "lint-a"
 	p := servedBy(w, root, "a-lint", "1.0.0", tool)
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
@@ -251,4 +268,5 @@ func readsApart(w *porttest.World, root model.Root, as apartProject, lost string
 		}
 		return builtConf(text), nil
 	}
+	return p
 }

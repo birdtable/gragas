@@ -34,3 +34,20 @@ func toldOwn(served map[string]port.Plugin, book model.Book, listed []model.Chec
 	tellCheckers(told, book.Rules, rulebook, sent, takes)
 	return told
 }
+
+// toldBound is pl told where each check that a rule of the followed release
+// is bound to stands, as the release's own build told it: a project holds the
+// release's book and no declaration, so the bindings name the checks. A check
+// taken from a base is marked on its binding and, as a release does, not named.
+func toldBound(pl port.Plugin, book model.Book) port.Plugin {
+	var bound []model.Checker
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			if b.Checker != "" && !b.Taken {
+				bound = append(bound, model.Checker{Name: b.Checker})
+			}
+		}
+	}
+	tool := pl.Manifest().Tool
+	return toldOwn(map[string]port.Plugin{tool: pl}, book, bound)[tool]
+}

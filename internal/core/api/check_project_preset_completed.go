@@ -38,7 +38,7 @@ func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, 
 	if err != nil {
 		return nil, err
 	}
-	return builtPreset(ctx, pl, req)
+	return builtPreset(ctx, toldBound(pl, book), req)
 }
 
 // completedRequest asks pl for the release's preset of entries as a release
