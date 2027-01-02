@@ -731,21 +731,19 @@ func (e Export) line() string {
 	return s
 }
 
-var (
-	spanInProse  = regexp.MustCompile("`[^`]*`")
-	commentMarks = strings.NewReplacer("/*", `/\*`, "*/", `\*/`)
-)
+var spanInProse = regexp.MustCompile("`[^`]*`")
 
 // prose is a comment's sentence as Markdown text: the stars of a Go comment's
 // marks are escaped outside code spans, where they would read as emphasis.
 func prose(s string) string {
+	marks := strings.NewReplacer("/*", `/\*`, "*/", `\*/`)
 	var b strings.Builder
 	last := 0
 	for _, at := range spanInProse.FindAllStringIndex(s, -1) {
-		b.WriteString(commentMarks.Replace(s[last:at[0]]) + s[at[0]:at[1]])
+		b.WriteString(marks.Replace(s[last:at[0]]) + s[at[0]:at[1]])
 		last = at[1]
 	}
-	return b.String() + commentMarks.Replace(s[last:])
+	return b.String() + marks.Replace(s[last:])
 }
 
 // codeSpan is s as a Markdown code span, fenced by more backticks than s holds
