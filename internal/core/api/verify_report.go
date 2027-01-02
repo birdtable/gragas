@@ -74,7 +74,7 @@ func verifyOne(r model.Rule, files map[string][]string, not verifyReasons, byBin
 		if slices.ContainsFunc(got, func(c model.Cell) bool { return c.Result == model.TruthFail }) {
 			a.Breaks = append(a.Breaks, model.VerifyBreak{Tool: b.Tool, Files: files[b.Tool], Setting: b.Key})
 		}
-		unchecked, unrun := verifyUnchecked(b.Tool, not.notReady[b.Tool], not.faults.of(b.Tool, proof.BindingText(b.Ref(r.ID))), got)
+		unchecked, unrun := verifyUnchecked(b.Tool, not.notReady[b.Tool], not.faults.of(b.Tool, b.Target, proof.BindingText(b.Ref(r.ID))), got)
 		if why := not.unplaced[proof.BindingText(b.Ref(r.ID))]; why != "" && unrun {
 			unchecked = why
 		}

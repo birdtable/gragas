@@ -99,11 +99,12 @@ func (f verifyFault) Is(target error) bool {
 func (f verifyFault) Unwrap() error { return f.err }
 
 // verifyFaults is why cases were not run: by the text of a binding for a case
-// with a fault of its own, and by the tool where the whole job had one.
+// with a fault of its own, and by askKey where a tool's whole ask of one target
+// had one.
 type verifyFaults struct{ byBinding, byTool map[string]string }
 
 // add keeps what proof.Run tells of j: of one case where err is a
-// proof.CaseError, and of the whole tool otherwise.
+// proof.CaseError, and of the whole tool at the target of j's cases otherwise.
 func (f verifyFaults) add(j proof.Job, err error) {
 	why := err.Error()
 	if fault, ok := errors.AsType[verifyFault](err); ok {
@@ -111,7 +112,7 @@ func (f verifyFaults) add(j proof.Job, err error) {
 	}
 	of, one := errors.AsType[*proof.CaseError](err)
 	if !one {
-		f.byTool[j.Tool] = why
+		f.byTool[askKey(j.Tool, j.Cases[0].Binding.Target)] = why
 		return
 	}
 	for _, c := range j.Cases {
@@ -121,10 +122,13 @@ func (f verifyFaults) add(j proof.Job, err error) {
 	}
 }
 
-// of is why the binding named text, of tool, was not run, or "".
-func (f verifyFaults) of(tool, text string) string {
+// askKey names the ask of tool for target.
+func askKey(tool string, target model.TargetType) string { return tool + " " + string(target) }
+
+// of is why the binding named text, of tool at target, was not run, or "".
+func (f verifyFaults) of(tool string, target model.TargetType, text string) string {
 	if why := f.byBinding[text]; why != "" {
 		return why
 	}
-	return f.byTool[tool]
+	return f.byTool[askKey(tool, target)]
 }

@@ -25,8 +25,8 @@ func TestNoOutputOfAToolIsSaidOfAHeldRule(t *testing.T) {
 	}
 	jobs := []proof.Job{{Tool: "standin", Cases: []proof.Case{{Rule: "a.b.1", Binding: book.Rules[0].Bindings[0]}}}}
 	at := proof.BindingText(book.Rules[0].Bindings[0].Ref("a.b.1"))
-	faults := faultsHeld(verifyFaults{byBinding: map[string]string{at: "MARKERWORD"}, byTool: map[string]string{"standin": "MARKERWORD"}}, book.Rules, jobs)
-	if said := faults.byBinding[at] + faults.byTool["standin"]; strings.Contains(said, "MARKERWORD") {
+	faults := faultsHeld(verifyFaults{byBinding: map[string]string{at: "MARKERWORD"}, byTool: map[string]string{askKey("standin", ""): "MARKERWORD"}}, book.Rules, jobs)
+	if said := faults.byBinding[at] + faults.byTool[askKey("standin", "")]; strings.Contains(said, "MARKERWORD") {
 		t.Errorf("faults say %q", said)
 	}
 }

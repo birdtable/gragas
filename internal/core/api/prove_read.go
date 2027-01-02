@@ -30,10 +30,8 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	if !ok {
 		return proof.Side{}, fmt.Errorf("no plugin serves %s", j.Tool)
 	}
-	target, err := targetOf(j)
-	if err != nil {
-		return proof.Side{}, err
-	}
+	// proof runs the cases of one target at a time, and hands them alone
+	target := plugin.Target(j.Cases[0].Binding.Target)
 	floor := plugin.LevelIsolated
 	if j.Level == model.Sandboxed {
 		floor = plugin.LevelSandboxed
@@ -60,18 +58,6 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 		side.Why = *got.Why
 	}
 	return side, nil
-}
-
-// targetOf is the one target every binding of j names.
-func targetOf(j proof.Job) (plugin.Target, error) {
-	var t model.TargetType
-	for i, c := range j.Cases {
-		if i > 0 && c.Binding.Target != t {
-			return "", fmt.Errorf("%w: %s names %s and %s", ErrProveTargets, j.Tool, t, c.Binding.Target)
-		}
-		t = c.Binding.Target
-	}
-	return plugin.Target(t), nil
 }
 
 // takesTrees is whether m's tool takes a pair whose sides are folders.

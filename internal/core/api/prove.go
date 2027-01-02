@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,11 +10,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
-
-// ErrProveTargets is a job whose bindings name more than one target: a
-// plugin's read over fixtures is asked for one target, so the job is refused
-// whole rather than read under a target some of its examples are not.
-var ErrProveTargets = errors.New("the bindings of one tool name more than one target")
 
 // ProveAsk is what Prove is asked: the rulebook's folder, the run level, and
 // whether every cell is run again (Force) and the grid written (Apply).
