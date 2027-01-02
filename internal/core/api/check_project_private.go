@@ -176,8 +176,8 @@ func faultsHeld(faults verifyFaults, rules []model.Rule, jobs []proof.Job) verif
 			if at := proof.BindingText(c.Binding.Ref(c.Rule)); faults.byBinding[at] != "" {
 				faults.byBinding[at] = said
 			}
-			if faults.byTool[j.Tool] != "" {
-				faults.byTool[j.Tool] = said
+			if of := askKey(j.Tool, c.Binding.Target); faults.byTool[of] != "" {
+				faults.byTool[of] = said
 			}
 		}
 	}

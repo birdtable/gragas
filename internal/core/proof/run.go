@@ -336,13 +336,18 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	}
 	req.judged(j, others)
 	if len(todo) > 0 {
-		results, err := runBatches(ctx, ports, req, j, todo)
-		if err != nil {
-			return nil, err
-		}
-		for k, i := range at {
-			cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
-			cells[i].Reached = reached(j, results[k].truth)
+		// A plugin is asked for one target, so each target's cases are run by
+		// themselves: what one ask found, or why it did not run, is no other's.
+		for _, t := range targetsOf(todo) {
+			one := t.job(j)
+			results, err := runBatches(ctx, ports, req, one, t.todo)
+			if err != nil {
+				return nil, err
+			}
+			for k, i := range t.at {
+				cells[at[i]].Result, cells[at[i]].Reason = results[k].truth, results[k].reason
+				cells[at[i]].Reached = reached(j, results[k].truth)
+			}
 		}
 	}
 	made := cells[:0]
@@ -352,6 +357,35 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 		}
 	}
 	return made, nil
+}
+
+// ofTarget is the cases of one target that a job places, with each one's index
+// among all the job places.
+type ofTarget struct {
+	target model.TargetType
+	todo   []placed
+	at     []int
+}
+
+// targetsOf parts todo by the target its bindings name, in the order each
+// target is first met.
+func targetsOf(todo []placed) []ofTarget {
+	var out []ofTarget
+	for i, p := range todo {
+		k := slices.IndexFunc(out, func(t ofTarget) bool { return t.target == p.c.Binding.Target })
+		if k < 0 {
+			k, out = len(out), append(out, ofTarget{target: p.c.Binding.Target})
+		}
+		out[k].todo, out[k].at = append(out[k].todo, p), append(out[k].at, i)
+	}
+	return out
+}
+
+// job is j with the cases of t's target alone: what a read of a side, and a
+// fault of it, are told of. No cell is keyed by it.
+func (t ofTarget) job(j Job) Job {
+	j.Cases = slices.DeleteFunc(slices.Clone(j.Cases), func(c Case) bool { return c.Binding.Target != t.target })
+	return j
 }
 
 // placements is the cases of j that a run places in folders, in the order of
@@ -618,7 +652,7 @@ func firstWhy(a, b model.Reason) model.Reason {
 // take one folder a run, and a plan holds a bounded number of steps.
 const mostFolders = 16
 
-// batchesOf groups the indexes of cases so that no group places two files at
+// batchesOf groups the indexes of cases so that no group holds two targets, or places two files at
 // one path, at paths that differ in their extension alone, or one inside
 // another, or lies in more than mostFolders folders: of src/a.ts and
 // src/a.tsx a TypeScript project takes one, and a tool that cannot read the
@@ -637,7 +671,7 @@ func batchesOf(todo []placed) [][]int {
 			g, alone[len(groups)] = len(groups), true
 		}
 		for ; g < len(groups); g++ {
-			if !alone[g] && !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
+			if !alone[g] && todo[groups[g][0]].c.Binding.Target == p.c.Binding.Target && !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
 				break
 			}
 		}
